@@ -1,0 +1,65 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks'
+import * as Stories from './Leaving.stories'
+import examples from './Examples.tsx?raw'
+
+<Meta of={Stories} />
+
+# Leaving
+
+React обычно удаляет DOM-узел сразу после изменения условия. С `@neui-tools/leaving` узел остаётся в документе, пока браузер завершает его CSS-переходы. Состоянием по-прежнему управляет приложение, а длительность и свойства задаются в Tailwind.
+
+## Попробовать
+
+Скройте уведомление и сразу покажите его снова. Повторный клик во время перехода возвращает тот же DOM-узел.
+
+<Canvas of={Stories.Fade} />
+
+## Подключить
+
+```sh
+npm install @neui-tools/leaving
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
+import { neuiLeaving } from '@neui-tools/leaving/vite'
+
+export default defineConfig({
+  plugins: [tailwindcss(), neuiLeaving()],
+  esbuild: { jsx: 'automatic' },
+})
+```
+
+```css
+@import "tailwindcss";
+@import "@neui-tools/leaving/tailwind.css";
+```
+
+## Как это работает
+
+В момент сборки плагин Vite находит условный JSX с классом `leaving:` на корневом HTML-элементе. Он также распознаёт классы, в которых этот вариант применён через `@apply`. На время ухода узел получает `data-leaving="true"`, `inert` и `aria-hidden`. React удаляет его после завершения всех CSS-переходов самого узла. Если переходов нет, удаление происходит сразу.
+
+## Раскрытие по высоте
+
+`neui-collapse-block` анимирует строку CSS Grid. Внутреннему контейнеру нужны `min-h-0 overflow-clip`, чтобы его содержимое могло сжаться до нуля. Для горизонтального раскрытия используйте `neui-collapse-inline` и `min-w-0`.
+
+<Canvas of={Stories.Disclosure} />
+
+## Списки и отмена
+
+Уберите файл и нажмите «Восстановить список», пока строка исчезает. Стабильный React-ключ позволяет вернуть ту же строку, даже если изменился порядок соседей.
+
+<Canvas of={Stories.KeyedList} />
+
+## Границы применения
+
+- Условие или прямой `.map()` должны рендерить HTML-элемент со статически видимым классом. Для списка укажите стабильный `key`. Маркер на вложенном узле или передача класса в `<Card />` сами по себе не удерживают родителя.
+- Если размонтируется и родитель, граница исчезнет вместе с ним. Размещайте условие внутри компонента, который останется на экране.
+- Переходы дочерних узлов и CSS keyframes не определяют время удаления. Класс `leaving:opacity-0` требует CSS-перехода с ненулевой длительностью.
+- Встроенные пресеты учитывают `prefers-reduced-motion`. Для своего перехода добавьте `motion-reduce:transition-none`.
+
+## Исходники примеров
+
+<Source language="tsx" code={examples} />
