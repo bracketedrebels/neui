@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "@neui-tools/leaving/tailwind.css";
+
+.neui-example {
+  width: min(27rem, 76vw);
+  padding: clamp(1rem, 4vw, 1.65rem);
+  border: 1px solid #d5dfd9;
+  border-radius: 16px;
+  background: #f7faf8;
+  color: #172e26;
+  font: 400 1rem/1.5 system-ui, sans-serif;
+}
+.neui-example h2 { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 630; line-height: 1.25; }
+.neui-example button {
+  padding: .4rem .8rem; color: white; background: #205e4a; border-radius: .45rem;
+  font: inherit; font-size: .9rem; cursor: pointer;
+}
+.neui-example button:focus-visible { outline: 3px solid #159878; outline-offset: 3px; }
+.neui-example button:disabled { opacity: .46; cursor: default; }
+.neui-example .neui-line { margin-top: .75rem; padding: .7rem .85rem; background: #e2eee6; border-radius: .5rem; }
+.neui-example ul { margin: .9rem 0 0; padding: 0; list-style: none; }
+.neui-example li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
