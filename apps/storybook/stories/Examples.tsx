@@ -3,10 +3,10 @@ import { useState } from 'react'
 export function FadeExample() {
   const [visible, setVisible] = useState(true)
   return <section className="neui-example">
-    <h2>Уведомление</h2>
-    <button onClick={() => setVisible(value => !value)}>{visible ? 'Скрыть' : 'Показать'}</button>
+    <h2>Notification</h2>
+    <button onClick={() => setVisible(value => !value)}>{visible ? 'Hide' : 'Show'}</button>
     {visible && <p className="neui-line transition-opacity duration-500 starting:opacity-0 leaving:opacity-0 motion-reduce:transition-none">
-      Изменения сохранены
+      Changes saved
     </p>}
   </section>
 }
@@ -14,10 +14,10 @@ export function FadeExample() {
 export function DisclosureExample() {
   const [open, setOpen] = useState(true)
   return <section className="neui-example">
-    <h2>Детали сборки</h2>
-    <button aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Свернуть' : 'Развернуть'}</button>
+    <h2>Build details</h2>
+    <button aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Collapse' : 'Expand'}</button>
     {open && <div className="neui-collapse-block duration-500">
-      <div className="min-h-0 overflow-clip"><p className="neui-line">Сборка завершена. Все проверки прошли.</p></div>
+      <div className="min-h-0 overflow-clip"><p className="neui-line">Build complete. All checks passed.</p></div>
     </div>}
   </section>
 }
@@ -31,12 +31,12 @@ const files = [
 export function KeyedListExample() {
   const [rows, setRows] = useState(files)
   return <section className="neui-example">
-    <h2>Файлы релиза</h2>
-    <button disabled={rows.length === files.length} onClick={() => setRows(files)}>Восстановить список</button>
+    <h2>Release files</h2>
+    <button disabled={rows.length === files.length} onClick={() => setRows(files)}>Restore list</button>
     <ul>{rows.map(file => <li key={file.id} className="neui-line transition-opacity duration-500 leaving:opacity-0 motion-reduce:transition-none">
       {file.name}
-      <button aria-label={'Убрать ' + file.name} onClick={() => setRows(current => current.filter(row => row.id !== file.id))}>
-        Убрать
+      <button aria-label={'Remove ' + file.name} onClick={() => setRows(current => current.filter(row => row.id !== file.id))}>
+        Remove
       </button>
     </li>)}</ul>
   </section>

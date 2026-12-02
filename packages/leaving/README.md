@@ -2,7 +2,7 @@
 
 Animate a React element as it unmounts using ordinary conditional JSX and Tailwind CSS. A Vite transform keeps the original DOM node mounted until its CSS transitions finish. No extra DOM wrapper is inserted.
 
-[Interactive examples (RU)](https://bracketedrebels.github.io/neui/?path=/docs/utilities-leaving--docs) · [Source and issues](https://github.com/bracketedrebels/neui) · [Changelog](https://github.com/bracketedrebels/neui/blob/main/packages/leaving/CHANGELOG.md)
+[Interactive examples](https://bracketedrebels.github.io/neui/?path=/docs/utilities-leaving--docs) · [Source and issues](https://github.com/bracketedrebels/neui) · [Changelog](https://github.com/bracketedrebels/neui/blob/main/packages/leaving/CHANGELOG.md)
 
 ## Install
 
