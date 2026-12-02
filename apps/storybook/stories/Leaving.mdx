@@ -6,15 +6,15 @@ import examples from './Examples.tsx?raw'
 
 # Leaving
 
-React обычно удаляет DOM-узел сразу после изменения условия. С `@neui-tools/leaving` узел остаётся в документе, пока браузер завершает его CSS-переходы. Состоянием по-прежнему управляет приложение, а длительность и свойства задаются в Tailwind.
+When a JSX condition becomes false, React normally removes the element immediately. With `@neui-tools/leaving`, the DOM node stays mounted until its CSS transitions finish. Your component controls when the element is visible. Tailwind classes control how it enters and leaves.
 
-## Попробовать
+## Fade a notification
 
-Скройте уведомление и сразу покажите его снова. Повторный клик во время перехода возвращает тот же DOM-узел.
+Click **Hide**, then **Show** while the notification is fading. The transition reverses on the same DOM node.
 
 <Canvas of={Stories.Fade} />
 
-## Подключить
+## Set up the plugin
 
 ```sh
 npm install @neui-tools/leaving
@@ -37,29 +37,29 @@ export default defineConfig({
 @import "@neui-tools/leaving/tailwind.css";
 ```
 
-## Как это работает
+## How it works
 
-В момент сборки плагин Vite находит условный JSX с классом `leaving:` на корневом HTML-элементе. Он также распознаёт классы, в которых этот вариант применён через `@apply`. На время ухода узел получает `data-leaving="true"`, `inert` и `aria-hidden`. React удаляет его после завершения всех CSS-переходов самого узла. Если переходов нет, удаление происходит сразу.
+The Vite plugin looks for a `leaving:` class on the HTML element returned by a supported JSX expression. It also recognizes classes that apply the variant through `@apply`. During exit, the element receives `data-leaving="true"`, `inert`, and `aria-hidden`. In browsers with `getAnimations()`, React removes the node when all its own CSS transitions finish, or immediately if none are running.
 
-## Раскрытие по высоте
+## Animate a disclosure
 
-`neui-collapse-block` анимирует строку CSS Grid. Внутреннему контейнеру нужны `min-h-0 overflow-clip`, чтобы его содержимое могло сжаться до нуля. Для горизонтального раскрытия используйте `neui-collapse-inline` и `min-w-0`.
+Click **Collapse** to see `neui-collapse-block` shrink a CSS Grid row. Give the inner container `min-h-0 overflow-clip` so its content can shrink to zero. For a horizontal disclosure, use `neui-collapse-inline` with `min-w-0` on the inner container.
 
 <Canvas of={Stories.Disclosure} />
 
-## Списки и отмена
+## Restore a list item
 
-Уберите файл и нажмите «Восстановить список», пока строка исчезает. Стабильный React-ключ позволяет вернуть ту же строку, даже если изменился порядок соседей.
+Remove a file, then click **Restore list** while the row is fading. A stable React key lets the runtime reuse the same row, even if its neighbors change order.
 
 <Canvas of={Stories.KeyedList} />
 
-## Границы применения
+## Limits
 
-- Условие или прямой `.map()` должны рендерить HTML-элемент со статически видимым классом. Для списка укажите стабильный `key`. Маркер на вложенном узле или передача класса в `<Card />` сами по себе не удерживают родителя.
-- Если размонтируется и родитель, граница исчезнет вместе с ним. Размещайте условие внутри компонента, который останется на экране.
-- Переходы дочерних узлов и CSS keyframes не определяют время удаления. Класс `leaving:opacity-0` требует CSS-перехода с ненулевой длительностью.
-- Встроенные пресеты учитывают `prefers-reduced-motion`. Для своего перехода добавьте `motion-reduce:transition-none`.
+- Put a statically identifiable class on the HTML element returned by the condition or a direct `.map()` call. For lists, give each element a stable `key`. A class on a descendant or a `<Card />` component cannot retain its parent.
+- Place the condition inside a parent that stays mounted. Removing the parent also removes the exit boundary.
+- Set a nonzero transition duration on the exiting element. The runtime waits for that element's CSS transitions. Child transitions and CSS keyframe animations do not extend its lifetime.
+- The built-in disclosure presets respect `prefers-reduced-motion`. For custom transitions, add `motion-reduce:transition-none`.
 
-## Исходники примеров
+## Example source
 
 <Source language="tsx" code={examples} />
