@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "storybook dev -p 6006 --disable-telemetry",
-    "build:storybook": "storybook build -o storybook-static --disable-telemetry",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "dev": "storybook dev -p 6006 --disable-telemetry --initial-path \"/iframe.html?path=/docs/utilities-leaving--docs\"",
+    "build:storybook": "storybook build --preview-only -o storybook-static --disable-telemetry",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "postbuild:storybook": "node -e \"require('node:fs').copyFileSync('storybook-static/iframe.html', 'storybook-static/index.html')\""
   },
   "dependencies": {
     "@neui-tools/leaving": "*",
