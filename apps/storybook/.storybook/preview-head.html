@@ -1,0 +1,8 @@
+<script>
+  // The published index is the standalone preview. Bookmarks may already select a doc or story.
+  const guideURL = new URL(window.location.href);
+  if (/\/(?:index\.html)?$/.test(guideURL.pathname) && !guideURL.searchParams.has('path') && !guideURL.searchParams.has('id')) {
+    guideURL.searchParams.set('path', '/docs/utilities-leaving--docs');
+    window.history.replaceState(window.history.state, '', guideURL);
+  }
+</script>

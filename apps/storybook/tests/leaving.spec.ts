@@ -1,13 +1,24 @@
 import { expect, test } from '@playwright/test'
 
-test('the published guide renders and embeds an interactive example', async ({ page }) => {
-  await page.goto('./?path=/docs/utilities-leaving--docs')
-  const docs = page.frameLocator('#storybook-preview-iframe')
-  await expect(docs.getByRole('heading', { level: 1, name: /Leaving$/ })).toBeVisible()
-  await expect(docs.getByRole('heading', { name: 'Animate a disclosure' })).toBeVisible()
-  await docs.getByRole('button', { name: 'Hide', exact: true }).click()
-  await expect(docs.getByRole('button', { name: 'Show', exact: true })).toBeVisible()
-})
+for (const [label, url] of [
+  ['project homepage', './'],
+  ['published npm link', './?path=/docs/utilities-leaving--docs'],
+]) {
+  test(`the ${label} opens the standalone guide`, async ({ page }) => {
+    await page.goto(url)
+    await expect(page.getByRole('heading', { level: 1, name: 'Leaving' })).toBeVisible()
+    await expect(page).toHaveTitle('Leaving · NEUI')
+    const github = page.getByRole('link', { name: 'NEUI on GitHub' })
+    await expect(github).toBeInViewport()
+    await expect(github).toHaveAttribute('href', 'https://github.com/bracketedrebels/neui')
+    await expect(page.locator('#storybook-preview-iframe')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Hide', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Show', exact: true })).toBeVisible()
+    const source = page.getByRole('heading', { name: /Example source/ })
+    await source.scrollIntoViewIfNeeded()
+    await expect(source).toBeInViewport()
+  })
+}
 
 test('the same node survives a reversed exit and unmounts after a completed transition', async ({ page }) => {
   await page.goto('./iframe.html?id=utilities-leaving--fade&viewMode=story')

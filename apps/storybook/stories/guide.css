@@ -1,8 +1,26 @@
 @import "tailwindcss";
 @import "@neui-tools/leaving/tailwind.css";
 
+.sbdocs.sbdocs-wrapper { padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 5vw, 2.5rem); }
+.sbdocs.sbdocs-content { max-width: 48rem; min-width: 0; }
+
+.neui-guide-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem 1.5rem;
+  margin-bottom: 1.25rem;
+  color: #172e26;
+  font-family: system-ui, sans-serif;
+}
+.neui-guide-header h1 { margin: 0; font-size: 2rem; font-weight: 650; line-height: 1.2; }
+.neui-guide-header a { color: #205e4a; font-size: 1rem; text-decoration: underline; text-underline-offset: .2em; }
+.neui-guide-header a:hover { color: #123d30; }
+.neui-guide-header a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
 .neui-example {
-  width: min(27rem, 76vw);
+  width: min(27rem, 100%);
   padding: clamp(1rem, 4vw, 1.65rem);
   border: 1px solid #d5dfd9;
   border-radius: 16px;

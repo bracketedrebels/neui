@@ -1,10 +1,11 @@
-import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks'
+import { Meta, Source, Story } from '@storybook/addon-docs/blocks'
 import * as Stories from './Leaving.stories'
+import { GuideHeader } from './GuideHeader'
 import examples from './Examples.tsx?raw'
 
 <Meta of={Stories} />
 
-# Leaving
+<GuideHeader title="Leaving" />
 
 When a JSX condition becomes false, React normally removes the element immediately. With `@neui-tools/leaving`, the DOM node stays mounted until its CSS transitions finish. Your component controls when the element is visible. Tailwind classes control how it enters and leaves.
 
@@ -12,7 +13,7 @@ When a JSX condition becomes false, React normally removes the element immediate
 
 Click **Hide**, then **Show** while the notification is fading. The transition reverses on the same DOM node.
 
-<Canvas of={Stories.Fade} />
+<Story of={Stories.Fade} />
 
 ## Set up the plugin
 
@@ -45,13 +46,13 @@ The Vite plugin looks for a `leaving:` class on the HTML element returned by a s
 
 Click **Collapse** to see `neui-collapse-block` shrink a CSS Grid row. Give the inner container `min-h-0 overflow-clip` so its content can shrink to zero. For a horizontal disclosure, use `neui-collapse-inline` with `min-w-0` on the inner container.
 
-<Canvas of={Stories.Disclosure} />
+<Story of={Stories.Disclosure} />
 
 ## Restore a list item
 
 Remove a file, then click **Restore list** while the row is fading. A stable React key lets the runtime reuse the same row, even if its neighbors change order.
 
-<Canvas of={Stories.KeyedList} />
+<Story of={Stories.KeyedList} />
 
 ## Limits
 
