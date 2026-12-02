@@ -26,6 +26,13 @@ jobs:
       - run: npm run build:storybook
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Upload Storybook for PR review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: storybook
+          path: apps/storybook/storybook-static/
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'push'
         with:
