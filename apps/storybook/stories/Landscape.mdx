@@ -36,7 +36,7 @@ Mark an element with `neui-landscape`, size it with ordinary layout utilities an
 
 ```html
 <div class="neui-landscape size-32 rounded-full border-4 border-transparent
-            neui-contact-contour neui-support-backed neui-elevation-[-2px]
+            neui-contact-contour neui-support-backed neui-elevation-[-2px] neui-cast-shadow neui-receive-light
             neui-light-at-15 neui-light-length-8 neui-light-strength-3 neui-light-color-amber-300"></div>
 ```
 
@@ -45,7 +45,7 @@ For a slider, keep the full class name in source and change a CSS variable on th
 ```tsx
 const [depth, setDepth] = useState(-2)
 return <>
-  <div className="neui-landscape size-32 rounded-full neui-elevation-(--value)"
+  <div className="neui-landscape neui-cast-shadow neui-receive-light size-32 rounded-full neui-elevation-(--value)"
        style={{ '--value': depth + 'px' } as CSSProperties} />
   <input aria-label="Elevation" type="range" min="-24" max="24" value={depth}
          onChange={event => setDepth(event.target.valueAsNumber)} />
@@ -54,7 +54,9 @@ return <>
 
 ### Figure utilities
 
-Every property below also accepts an arbitrary CSS value in brackets and a variable in parentheses. Use complete class names for Tailwind's source scanner.
+Add `neui-cast-shadow` to a figure to let it cast a shadow. Add `neui-receive-light` to let illumination shade its surface. Each marker applies only to that element. Remove it to switch that behaviour off. A figure can still emit light with both markers absent.
+
+The other figure utilities accept an arbitrary CSS value in brackets or a variable in parentheses. Use complete class names for Tailwind's source scanner.
 
 | CSS property | Example class | Accepted values |
 | --- | --- | --- |
@@ -65,8 +67,8 @@ Every property below also accepts an arbitrary CSS value in brackets and a varia
 | `--neui-face-curvature` | `neui-face-curvature-[-0.4]` | −1 to 1 |
 | `--neui-bevel` | `neui-bevel-2` | Nonnegative length. Bare numbers are pixels |
 | `--neui-glyph` | `neui-glyph-[chevron]` | Prepared SVG name, or `neui-glyph-none` for the DOM outline |
-| `--neui-cast-shadow` | `neui-cast-shadow-off` | `on`, `off` |
-| `--neui-receive-light` | `neui-receive-light-on` | `on`, `off` |
+| `--neui-cast-shadow` | `neui-cast-shadow` | Present turns casting on. Absent defaults to off |
+| `--neui-receive-light` | `neui-receive-light` | Present turns receiving on. Absent defaults to off |
 
 The short classes `neui-suspended`, `neui-backed`, `neui-fill` and `neui-contour` also work. For a symbol that scales proportionally with one width control, use `aspect-square w-(--width)`. The renderer preserves the prepared outline's proportions inside this box.
 

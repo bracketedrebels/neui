@@ -14,13 +14,9 @@
   --neui-contact: --value("contour", "fill", [*]);
 }
 
-@utility neui-cast-shadow-* {
-  --neui-cast-shadow: --value("on", "off", [*]);
-}
+@utility neui-cast-shadow { --neui-cast-shadow: on; }
 
-@utility neui-receive-light-* {
-  --neui-receive-light: --value("on", "off", [*]);
-}
+@utility neui-receive-light { --neui-receive-light: on; }
 
 @utility neui-cloth-theme-* {
   --neui-cloth-theme: --value("light", "dark", [*]);

@@ -257,9 +257,9 @@ function apply(i) {
   css.setProperty('corner-shape', corner)
   css.setProperty('--corner-fallback', corner)
   node.dataset.glyph = a.kind === 's' ? 's' : ''
+  node.classList.toggle('neui-cast-shadow', a.castShadow)
+  node.classList.toggle('neui-receive-light', a.receiveLight)
   const vars = {
-    'cast-shadow': a.castShadow ? 'on' : 'off',
-    'receive-light': a.receiveLight ? 'on' : 'off',
     glyph: a.kind === 's' ? 's' : 'none',
     contact: a.contact,
     support: a.support,

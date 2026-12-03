@@ -48,6 +48,78 @@ test('sliders drive real compiled utilities and the guide reports their actual i
   await expect(actor).toHaveCSS('--neui-support', 'suspended')
 })
 
+test('the raised pair overlaps at two heights in all three presets', async ({ page }) => {
+  await page.goto('./?path=/docs/utilities-landscape--docs')
+  const menu = page.getByRole('combobox', { name: 'Example', exact: true })
+  const actors = page.locator('.ls-actor')
+  for (const example of ['overlap', 'shadows', 'playground']) {
+    await menu.selectOption(example)
+    await expect(actors.nth(0)).toHaveCSS('--neui-elevation', '18px')
+    await expect(actors.nth(1)).toHaveCSS('--neui-elevation', '9px')
+    const overlap = await actors.evaluateAll(([a, b]) => {
+      const first = a.getBoundingClientRect()
+      const second = b.getBoundingClientRect()
+      return {
+        width: Math.min(first.right, second.right) - Math.max(first.left, second.left),
+        height: Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top),
+      }
+    })
+    expect(overlap.width).toBeGreaterThan(0)
+    expect(overlap.height).toBeGreaterThan(0)
+  }
+})
+
+test('reset restores the shallow inner ring and raised bevel, and the bevel can still be recessed', async ({ page }) => {
+  await page.goto('./?path=/docs/utilities-landscape--docs')
+  const menu = page.getByRole('combobox', { name: 'Example', exact: true })
+  const reset = page.getByRole('button', { name: 'Reset' })
+  const actors = page.locator('.ls-actor')
+  await menu.selectOption('nested')
+  const depth = page.getByRole('slider', { name: 'Inner ring elevation' })
+  await expect(depth).toHaveValue('-2')
+  await depth.press('ArrowLeft')
+  await expect(actors.nth(1)).toHaveCSS('--neui-elevation', '-3px')
+  await reset.click()
+  await expect(actors.nth(1)).toHaveCSS('--neui-elevation', '-2px')
+  await menu.selectOption('bevel')
+  const elevation = page.getByRole('slider', { name: 'Elevation' })
+  const curvature = page.getByRole('slider', { name: 'Face curvature' })
+  await expect(elevation).toHaveValue('12')
+  await expect(curvature).toHaveValue('-0.5')
+  await elevation.press('Home')
+  await expect(actors).toHaveCSS('--neui-elevation', '-32px')
+  await curvature.press('End')
+  await reset.click()
+  await expect(actors).toHaveCSS('--neui-elevation', '12px')
+  await expect(actors).toHaveCSS('--neui-face-curvature', '-0.5')
+})
+
+test('lighting markers switch independently per figure and do not inherit from the stage', async ({ page }) => {
+  await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--shadows')
+  const actors = page.locator('.ls-actor')
+  const a = actors.nth(0), b = actors.nth(1)
+  const cast = page.getByRole('checkbox', { name: 'Cast shadow' })
+  const receive = page.getByRole('checkbox', { name: 'Receive light' })
+  await page.locator('.ls-stage').evaluate(el => el.classList.add('neui-cast-shadow', 'neui-receive-light'))
+  await expect(a).toHaveCSS('--neui-cast-shadow', 'on')
+  await expect(b).toHaveCSS('--neui-receive-light', 'on')
+  await cast.uncheck()
+  await expect(a).not.toHaveClass(/neui-cast-shadow/)
+  await expect(a).toHaveCSS('--neui-cast-shadow', 'off')
+  await expect(a).toHaveCSS('--neui-receive-light', 'on')
+  await expect(b).toHaveCSS('--neui-cast-shadow', 'on')
+  await receive.uncheck()
+  await expect(b).not.toHaveClass(/neui-receive-light/)
+  await expect(b).toHaveCSS('--neui-receive-light', 'off')
+  await expect(a).toHaveCSS('--neui-receive-light', 'on')
+  await cast.check()
+  await expect(a).toHaveClass(/\bneui-cast-shadow\b/)
+  await expect(a).toHaveCSS('--neui-cast-shadow', 'on')
+  await expect(b).toHaveCSS('--neui-receive-light', 'off')
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(b).toHaveCSS('--neui-receive-light', 'on')
+})
+
 test('the prepared symbol scales its drawing box past the old 108px limit', async ({ page }) => {
   await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--glyph')
   const width = page.getByRole('slider', { name: 'Width' }),

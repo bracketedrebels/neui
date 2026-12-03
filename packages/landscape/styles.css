@@ -73,14 +73,19 @@
 
 @property --neui-cast-shadow {
   syntax: "on | off";
-  inherits: true;
-  initial-value: on;
+  inherits: false;
+  initial-value: off;
 }
 
 @property --neui-receive-light {
   syntax: "on | off";
-  inherits: true;
-  initial-value: on;
+  inherits: false;
+  initial-value: off;
+}
+
+@layer base {
+  :where(.neui-cast-shadow) { --neui-cast-shadow: on; }
+  :where(.neui-receive-light) { --neui-receive-light: on; }
 }
 
 @property --neui-glyph {

@@ -301,7 +301,7 @@ export function LandscapeExample({ example }: { example: Example }) {
                 )}
               </>
             )}
-            {shows('support', 'nested') && (
+            {shows('support', 'bevel', 'nested') && (
               <Range
                 binding={example === 'nested' ? second.elevation : chosen.elevation}
                 label={example === 'nested' ? 'Inner ring elevation' : 'Elevation'}
