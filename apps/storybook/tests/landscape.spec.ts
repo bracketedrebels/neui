@@ -6,10 +6,11 @@ test('the Landscape guide links all individual examples, including the combined 
   await expect(page).toHaveTitle('Landscape · NEUI')
   await expect(page.getByRole('link', { name: 'NEUI on GitHub' })).toBeVisible()
   const menu = page.getByRole('combobox', { name: 'Example', exact: true })
-  await expect(menu.locator('option')).toHaveCount(16)
+  await expect(menu.locator('option')).toHaveCount(15)
   const keys = await menu.locator('option').evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value))
   const index = await (await page.request.get('./index.json')).json()
-  expect(keys).toHaveLength(16)
+  expect(keys).toHaveLength(15)
+  expect(index.entries['utilities-landscape--focus']).toBeUndefined()
   for (const key of keys) {
     const slug = key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
     expect(index.entries['utilities-landscape--' + slug]?.type).toBe('story')
@@ -17,7 +18,7 @@ test('the Landscape guide links all individual examples, including the combined 
   await menu.selectOption('twoArcs')
   const sources = page.getByRole('group', { name: /^Source / })
   await sources.nth(1).getByRole('slider', { name: /Start/ }).press('ArrowRight')
-  const actor = page.locator('[data-neui-landscape]')
+  const actor = page.locator('.neui-landscape')
   await expect(actor).toHaveCSS('--neui-light-at-2', '59%')
   await expect(actor).toHaveCSS('--neui-light-at', '9%')
   await menu.selectOption('playground')
@@ -32,19 +33,32 @@ test('the Landscape guide links all individual examples, including the combined 
   )
 })
 
-test('focus moves both sources under authored grain and keeps both inputs interactive', async ({ page }) => {
-  await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--focus')
-  const first = page.getByRole('textbox', { name: 'First field' }),
-    second = page.getByRole('textbox', { name: 'Second field' })
-  await first.click()
-  await expect(first).toBeFocused()
-  await first.press('Tab')
-  await expect(second).toBeFocused()
-  await expect(page.locator('[data-neui-landscape]')).toHaveCSS('--neui-light-at', '25%')
-  await expect(page.locator('[data-neui-landscape]')).toHaveCSS('--neui-light-at-2', '69%')
-  await expect(page.locator('[data-neui-landscape-layer]')).toHaveCount(0)
-  await expect(page.locator('#landscape-demo-canvas')).toHaveCSS('z-index', '1')
-  await expect(page.locator('.ls-grain')).toHaveCSS('z-index', '2')
+test('sliders drive real compiled utilities and the guide reports their actual inputs', async ({ page }) => {
+  await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--support')
+  const actor = page.locator('.neui-landscape')
+  const before = await actor.getAttribute('class')
+  await page.getByRole('slider', { name: 'Elevation' }).press('ArrowRight')
+  await expect(actor).toHaveCSS('--neui-elevation', '-11px')
+  expect(await actor.getAttribute('class')).toBe(before)
+  expect(await actor.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--neui-elevation'))).toBe('')
+  const readout = page.getByRole('region', { name: 'Applied utilities' })
+  await expect(readout.getByText('neui-elevation-(--value)', { exact: true }).first()).toBeVisible()
+  await expect(readout.getByText('--value = -11px', { exact: true }).first()).toBeVisible()
+  await page.getByRole('combobox', { name: 'Support' }).selectOption('suspended')
+  await expect(actor).toHaveCSS('--neui-support', 'suspended')
+})
+
+test('the prepared symbol scales its drawing box past the old 108px limit', async ({ page }) => {
+  await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--glyph')
+  const width = page.getByRole('slider', { name: 'Width' }),
+    actor = page.locator('.neui-landscape')
+  await width.press('End')
+  await expect(actor).toHaveCSS('width', '224px')
+  await expect(actor).toHaveCSS('height', '224px')
+  await expect(actor).toHaveCSS('--neui-glyph', 'chevron')
+  await width.press('Home')
+  await expect(actor).toHaveCSS('width', '48px')
+  await expect(actor).toHaveCSS('height', '48px')
 })
 
 test('the Vite client follows canvas replacement and paints relief into the selected bitmap', async ({ page }) => {

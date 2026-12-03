@@ -22,7 +22,7 @@ export default {
 The Vite plugin prepares glyph distance fields and contour tracks at build time. It installs the property registrations and the document runtime from the HTML entry. Mark an existing element with the class `neui-landscape` or the attribute `data-neui-landscape`. For Tailwind v4, import `@neui-tools/landscape/tailwind.css` after Tailwind. A React component can use the same class or `ref={useLandscapeRef()}` from `@neui-tools/landscape/react`. All three forms use the same renderer.
 
 ```html
-<div class="neui-landscape groove"></div>
+<div class="neui-landscape medallion"></div>
 ```
 
 ```css
@@ -31,28 +31,15 @@ The Vite plugin prepares glyph distance fields and contour tracks at build time.
   --neui-global-light-power: 1;
   --neui-cloth-theme: dark;
 }
-.groove {
-  width: 14rem;
-  height: 7rem;
-  border: 2px solid transparent;
-  border-radius: 24px;
-  --neui-contact: contour;
-  --neui-support: backed;
-  --neui-elevation: -1px;
-  --neui-bevel: 1px;
-  --neui-light-at: 16%;
-  --neui-light-length: 8%;
-  --neui-light-strength: 5;
+.medallion {
+  width: 8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  --neui-contact: fill;
+  --neui-elevation: 8px;
+  --neui-light-length: 20%;
+  --neui-light-strength: 2;
   --neui-light-color: #ffbd76;
-  --neui-light-at-2: 66%;
-  --neui-light-length-2: 8%;
-  --neui-light-strength-2: 5;
-  --neui-light-color-2: #ffbd76;
-  transition: --neui-light-at 180ms ease, --neui-light-at-2 180ms ease;
-}
-.groove:hover {
-  --neui-light-at: 22%;
-  --neui-light-at-2: 60%;
 }
 ```
 
@@ -68,19 +55,26 @@ neuiLandscape({ canvasSelector: '#relief' })
 
 ```html
 <section data-neui-landscape-stage style="position:relative; isolation:isolate">
-  <button class="neui-landscape groove">Focus me</button>
+  <div class="neui-landscape medallion"></div>
   <canvas id="relief" width="640" height="240" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
 </section>
 ```
 
 ```css
-#relief, .grain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#relief { z-index: 1; }
-.grain { z-index: 2; }
+#relief { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 ```
 
 The client uses the first match of `document.querySelector(canvasSelector)` when it is a canvas. It waits while the target is missing and follows removal and replacement, including React route changes. Your application owns the node, its layout, accessibility, pointer behaviour and bitmap dimensions. Give it a dedicated drawing surface; for a responsive sharp bitmap size its width and height attributes to the CSS content size times the device pixel ratio. A positioning wrapper can carry padding and borders. The nearest stage scopes the actors, or the document supplies them when there is no stage. One selector binds one canvas per document.
+
+## Tailwind v4
+
+Import `@neui-tools/landscape/tailwind.css` after `tailwindcss`. Each runtime property has a functional utility: drop the leading `--` from its property name and add a value. For example, `neui-support-backed`, `neui-light-length-2-25` (25% on the second source), and `neui-light-color-amber-300`. Bare lengths use pixels and bare angles use degrees. For arbitrary values use square brackets, such as `neui-elevation-[-2px]`.
+
+```html
+<div class="neui-landscape aspect-square w-32 rounded-full neui-elevation-(--value)" style="--value: -2px"></div>
+```
+
+A slider can set `element.style.setProperty('--value', depth + 'px')`. Keep the class constant so Tailwind finds it at build time. For an auto-injected overlay, `neui-landscape-z-10` sets its stacking level from the stage or root. The [utility tables and live examples](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs) cover every property, both light sources and the layout of prepared symbols.
 
 ## Runtime properties
 

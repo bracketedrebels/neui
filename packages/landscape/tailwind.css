@@ -5,3 +5,108 @@
 @utility neui-suspended { --neui-support: suspended; }
 @utility neui-contour { --neui-contact: contour; }
 @utility neui-fill { --neui-contact: fill; }
+
+@utility neui-support-* {
+  --neui-support: --value("backed", "suspended", [*]);
+}
+
+@utility neui-contact-* {
+  --neui-contact: --value("contour", "fill", [*]);
+}
+
+@utility neui-cast-shadow-* {
+  --neui-cast-shadow: --value("on", "off", [*]);
+}
+
+@utility neui-receive-light-* {
+  --neui-receive-light: --value("on", "off", [*]);
+}
+
+@utility neui-cloth-theme-* {
+  --neui-cloth-theme: --value("light", "dark", [*]);
+}
+
+@utility neui-smooth-joints-* {
+  --neui-smooth-joints: --value("on", "off", [*]);
+}
+
+@utility neui-glyph-* {
+  --neui-glyph: --value("none", [*]);
+}
+
+@utility neui-elevation-* {
+  --neui-elevation: calc(--value(number) * 1px);
+  --neui-elevation: --value([*]);
+}
+
+@utility neui-contour-width-* {
+  --neui-contour-width: calc(--value(number) * 1px);
+  --neui-contour-width: --value("auto", [*]);
+}
+
+@utility neui-bevel-* {
+  --neui-bevel: calc(--value(number) * 1px);
+  --neui-bevel: --value([*]);
+}
+
+@utility -neui-elevation-* {
+  --neui-elevation: calc(--value(number) * -1px);
+  --neui-elevation: calc(--value([*]) * -1);
+}
+
+@utility neui-face-curvature-* {
+  --neui-face-curvature: --value(number, [*]);
+}
+
+@utility -neui-face-curvature-* {
+  --neui-face-curvature: calc(--value(number, [*]) * -1);
+}
+
+@utility neui-light-at-* {
+  --neui-light-at: calc(--value(number) * 1%);
+  --neui-light-at: --value(percentage, [*]);
+}
+
+@utility neui-light-length-* {
+  --neui-light-length: calc(--value(number) * 1%);
+  --neui-light-length: --value(percentage, [*]);
+}
+
+@utility neui-light-strength-* {
+  --neui-light-strength: --value(number, [*]);
+}
+
+@utility neui-light-color-* {
+  --neui-light-color: --value(--color-*, [*]);
+}
+
+@utility neui-light-at-2-* {
+  --neui-light-at-2: calc(--value(number) * 1%);
+  --neui-light-at-2: --value(percentage, [*]);
+}
+
+@utility neui-light-length-2-* {
+  --neui-light-length-2: calc(--value(number) * 1%);
+  --neui-light-length-2: --value(percentage, [*]);
+}
+
+@utility neui-light-strength-2-* {
+  --neui-light-strength-2: --value(number, [*]);
+}
+
+@utility neui-light-color-2-* {
+  --neui-light-color-2: --value(--color-*, [*]);
+}
+
+@utility neui-global-light-angle-* {
+  --neui-global-light-angle: calc(--value(number) * 1deg);
+  --neui-global-light-angle: --value([*]);
+}
+
+@utility neui-global-light-power-* {
+  --neui-global-light-power: --value(number, [*]);
+}
+
+@utility neui-landscape-z-* {
+  --neui-landscape-z: --value(integer, [*]);
+}

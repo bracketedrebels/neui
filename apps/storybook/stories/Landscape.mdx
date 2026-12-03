@@ -23,43 +23,77 @@ import { neuiLandscape } from '@neui-tools/landscape/vite'
 export default { plugins: [neuiLandscape()] }
 ```
 
-Mark an element with `data-neui-landscape` and give it a size. CSS controls how far it lifts or depresses the surface and where its sources sit.
+## Tailwind utilities
+
+Load the package utilities into your Tailwind v4 stylesheet:
 
 ```css
-[data-neui-landscape] {
-  width: 10rem;
-  height: 7rem;
-  border: 3px solid transparent;
-  border-radius: 24px;
-  --neui-support: backed;
-  --neui-contact: contour;
-  --neui-elevation: -1px;
-  --neui-light-at: 18%;
-  --neui-light-length: 6%;
-  --neui-light-strength: 5;
-  --neui-light-color: #ffbb72;
-}
+@import "tailwindcss";
+@import "@neui-tools/landscape/tailwind.css";
 ```
 
-## Place a canvas below a post-effect
-
-With the default settings, Landscape inserts a pointer-transparent overlay containing `canvas[data-neui-landscape-canvas]`. To supply the canvas, set `neuiLandscape({ canvasSelector: '#relief' })`. The client waits for the matching canvas and follows it through mount and replacement. Position and size this node in CSS and set its bitmap dimensions for the desired resolution.
+Mark an element with `neui-landscape`, size it with ordinary layout utilities and apply the surface and lighting classes to it. Each example shows the classes on its actual figures and scene. Expand **All applied classes and values** to inspect both lamps or copy a binding.
 
 ```html
-<section data-neui-landscape-stage style="position: relative; isolation: isolate">
-  <button data-neui-landscape>Focus me</button>
-  <canvas id="relief" width="640" height="240" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
-</section>
+<div class="neui-landscape size-32 rounded-full border-4 border-transparent
+            neui-contact-contour neui-support-backed neui-elevation-[-2px]
+            neui-light-at-15 neui-light-length-8 neui-light-strength-3 neui-light-color-amber-300"></div>
 ```
 
-```css
-#relief, .grain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#relief { z-index: 1; }
-.grain { z-index: 2; }
+For a slider, keep the full class name in source and change a CSS variable on that element. Tailwind's parenthesized syntax takes a custom property name starting with two hyphens. Include the unit in the variable for lengths, angles and percentages.
+
+```tsx
+const [depth, setDepth] = useState(-2)
+return <>
+  <div className="neui-landscape size-32 rounded-full neui-elevation-(--value)"
+       style={{ '--value': depth + 'px' } as CSSProperties} />
+  <input aria-label="Elevation" type="range" min="-24" max="24" value={depth}
+         onChange={event => setDepth(event.target.valueAsNumber)} />
+</>
 ```
 
-Try both fields in [Focus and grain](./iframe.html?viewMode=story&id=utilities-landscape--focus). Tab focus travels through the real inputs above the light.
+### Figure utilities
+
+Every property below also accepts an arbitrary CSS value in brackets and a variable in parentheses. Use complete class names for Tailwind's source scanner.
+
+| CSS property | Example class | Accepted values |
+| --- | --- | --- |
+| `--neui-support` | `neui-support-suspended` | `suspended`, `backed` |
+| `--neui-contact` | `neui-contact-contour` | `fill`, `contour` |
+| `--neui-contour-width` | `neui-contour-width-auto` | `auto` reads DOM borders. Bare numbers are pixels |
+| `--neui-elevation` | `neui-elevation-(--value)` | Signed length. `neui-elevation-8` raises by 8 px, `-neui-elevation-8` recesses by 8 px |
+| `--neui-face-curvature` | `neui-face-curvature-[-0.4]` | −1 to 1 |
+| `--neui-bevel` | `neui-bevel-2` | Nonnegative length. Bare numbers are pixels |
+| `--neui-glyph` | `neui-glyph-[chevron]` | Prepared SVG name, or `neui-glyph-none` for the DOM outline |
+| `--neui-cast-shadow` | `neui-cast-shadow-off` | `on`, `off` |
+| `--neui-receive-light` | `neui-receive-light-on` | `on`, `off` |
+
+The short classes `neui-suspended`, `neui-backed`, `neui-fill` and `neui-contour` also work. For a symbol that scales proportionally with one width control, use `aspect-square w-(--width)`. The renderer preserves the prepared outline's proportions inside this box.
+
+### Source utilities
+
+| CSS property | First source | Second source | Value |
+| --- | --- | --- | --- |
+| `--neui-light-at` / `--neui-light-at-2` | `neui-light-at-15` | `neui-light-at-2-(--start-b)` | Start along the track, in percent |
+| `--neui-light-length` / `--neui-light-length-2` | `neui-light-length-25` | `neui-light-length-2-0` | 0 is a point, 100 closes the loop |
+| `--neui-light-strength` / `--neui-light-strength-2` | `neui-light-strength-3` | `neui-light-strength-2-4` | Nonnegative number, 0 turns the source off |
+| `--neui-light-color` / `--neui-light-color-2` | `neui-light-color-amber-300` | `neui-light-color-2-[#86ddd4]` | Tailwind theme colour, CSS colour or variable |
+
+### Scene utilities
+
+Apply these to the stage or document root. The overlay stacking utility applies to the auto-injected layer through inheritance.
+
+| CSS property | Class | Value |
+| --- | --- | --- |
+| `--neui-global-light-angle` | `neui-global-light-angle-315` | Clockwise from the top, bare numbers are degrees |
+| `--neui-global-light-power` | `neui-global-light-power-(--key-power)` | Nonnegative number |
+| `--neui-cloth-theme` | `neui-cloth-theme-light` | `light`, `dark` |
+| `--neui-smooth-joints` | `neui-smooth-joints-on` | `on`, `off` |
+| `--neui-landscape-z` | `neui-landscape-z-10` | Integer stacking level |
+
+## Supply your own canvas
+
+The default overlay contains `canvas[data-neui-landscape-canvas]`. Pass `neuiLandscape({ canvasSelector: '#relief' })` to render into an application-owned canvas. The client follows a matching canvas through mounting and replacement. Its layout, stacking order and bitmap size belong to the application.
 
 ## Combine the controls
 

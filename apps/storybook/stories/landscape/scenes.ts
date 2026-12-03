@@ -41,10 +41,6 @@ export const examples = {
     'Casters and receivers',
     'Switch the raised contact’s shadow and the lower contact’s response independently.',
   ],
-  focus: [
-    'Focus and grain',
-    'Focus either field. Two short arcs follow the field along the sides of the groove. The grain sits above the canvas.',
-  ],
   playground: ['Playground', 'Combine two figures, four independent sources and a shared directional light.'],
 } as const
 export type Example = keyof typeof examples
@@ -126,17 +122,6 @@ export function preset(example: Example): Scene {
       if (example === 'arc' || example === 'twoArcs') a.lamps[0].length = 22
       if (example === 'twoArcs') a.lamps[1].length = 32
       break
-    case 'focus':
-      Object.assign(a, {
-        width: 204,
-        height: 140,
-        contact: 'contour',
-        border: 2,
-        radius: 22,
-        elevation: -1,
-        support: 'backed',
-      })
-      for (const lamp of a.lamps) Object.assign(lamp, { length: 6, power: 5, color: '#ffbb72' })
   }
   return scene
 }

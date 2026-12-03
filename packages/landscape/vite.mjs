@@ -1,3 +1,4 @@
+import { bakeGlyphDrape } from './src/glyph-drape.js'
 import { parsePathData } from './src/path-data.mjs'
 import { enclosedTexels, pathMetrics } from './src/geometry.js'
 
@@ -77,9 +78,12 @@ export function prepareGlyph(input) {
     }
   const grid = Int16Array.from({ length: fieldSize * fieldSize }, (_, i) => bytes.readInt16LE(i * 2))
   const openings = enclosedTexels(grid, fieldSize)
+  const drape = Buffer.alloc(bytes.length)
+  bakeGlyphDrape(normalized, fieldSize).forEach((value, i) => drape.writeInt16LE(Math.round(value * 4096), 2 * i))
   return {
     contours: normalized,
     field: bytes.toString('base64'),
+    drape: drape.toString('base64'),
     openings: openings ? Buffer.from(openings).toString('base64') : '',
   }
 }

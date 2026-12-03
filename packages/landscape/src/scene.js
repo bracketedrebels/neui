@@ -1,3 +1,4 @@
+import { bakeGlyphDrape } from './glyph-drape.js'
 import { clipArc, cornerExponent, parseCornerExponent, enclosedTexels, fitRadii, isoPaths, pathMetrics, roundedBox, roundedPath } from './geometry.js'
 
 // Diffuse reflectance in linear RGB, shared by GPU and CPU rendering.
@@ -7,12 +8,16 @@ export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 export function unpackMaterial(config) {
   let nextLayer = Object.keys(config.glyphs).length
   const decode = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+  function field(encoded, precision) {
+    const view = new DataView(decode(encoded).buffer)
+    return Float32Array.from({ length: view.byteLength / 2 }, (_, i) => view.getInt16(i * 2, true) / precision)
+  }
   const glyphs = Object.fromEntries(
     Object.entries(config.glyphs).map(([name, value], layer) => {
-      const view = new DataView(decode(value.field).buffer)
-      const grid = Float32Array.from({ length: view.byteLength / 2 }, (_, i) => view.getInt16(i * 2, true) / 16384)
+      const grid = field(value.field, 16384)
+      const drape = value.drape ? field(value.drape, 4096) : bakeGlyphDrape(value.contours, config.fieldSize)
       const openings = value.openings === undefined ? enclosedTexels(grid, config.fieldSize) : decode(value.openings)
-      const glyph = { ...value, grid, layer, spanLayer: layer, n: config.fieldSize }
+      const glyph = { ...value, grid, drapeGrid: drape, drapeLayer: nextLayer++, layer, spanLayer: layer, n: config.fieldSize }
       if (openings?.length) {
         glyph.spanGrid = grid.map((v, i) => (openings[i >> 3] & (1 << (i & 7)) ? -v : v))
         glyph.spanLayer = nextLayer++
