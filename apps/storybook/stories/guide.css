@@ -6,6 +6,11 @@
 .sbdocs.sbdocs-wrapper { padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 5vw, 2.5rem); }
 .sbdocs.sbdocs-content { max-width: 48rem; min-width: 0; }
 
+.neui-reference-table { max-width: 100%; overflow-x: auto; }
+.neui-reference-table table { width: 100%; min-width: 36rem; }
+.neui-reference-table td code { white-space: normal; overflow-wrap: anywhere; }
+.neui-reference-table:focus-visible { outline: 2px solid #159878; outline-offset: 3px; }
+
 .neui-guide-header {
   display: flex;
   align-items: baseline;

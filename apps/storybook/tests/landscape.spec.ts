@@ -33,6 +33,36 @@ test('the Landscape guide links all individual examples, including the combined 
   )
 })
 
+test('the utility reference renders Markdown tables with headers and formatted class names', async ({ page }) => {
+  await page.goto('./?path=/docs/utilities-landscape--docs')
+  const references = [
+    {
+      section: 'Figure utilities',
+      headers: ['CSS property', 'Example class', 'Accepted values'],
+      example: 'neui-elevation-(--value)',
+    },
+    {
+      section: 'Source utilities',
+      headers: ['CSS property', 'First source', 'Second source', 'Value'],
+      example: 'neui-light-at-2-(--start-b)',
+    },
+    {
+      section: 'Scene utilities',
+      headers: ['CSS property', 'Class', 'Value'],
+      example: 'neui-global-light-power-(--key-power)',
+    },
+  ]
+  for (const { section, headers, example } of references) {
+    const table = page.getByRole('region', { name: section, exact: true }).getByRole('table')
+    await expect(table.getByRole('columnheader')).toHaveText(headers)
+    await expect(table.getByRole('cell', { name: example, exact: true }).locator('code')).toBeVisible()
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  const sources = page.getByRole('region', { name: 'Source utilities', exact: true })
+  expect(await sources.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
 test('sliders drive real compiled utilities and the guide reports their actual inputs', async ({ page }) => {
   await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--support')
   const actor = page.locator('.neui-landscape')

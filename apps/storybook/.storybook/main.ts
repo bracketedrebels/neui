@@ -1,5 +1,6 @@
 import type { StorybookConfig } from '@storybook/react-vite'
 import tailwindcss from '@tailwindcss/vite'
+import remarkGfm from 'remark-gfm'
 import { neuiLeaving } from '@neui-tools/leaving/vite'
 
 import { neuiLandscape } from '@neui-tools/landscape/vite'
@@ -7,7 +8,12 @@ import { neuiLandscape } from '@neui-tools/landscape/vite'
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../stories/**/*.mdx', '../stories/**/*.stories.tsx'],
-  addons: ['@storybook/addon-docs'],
+  addons: [
+    {
+      name: '@storybook/addon-docs',
+      options: { mdxPluginOptions: { mdxCompileOptions: { remarkPlugins: [remarkGfm] } } },
+    },
+  ],
   viteFinal: async config => ({
     ...config,
     base: './',
