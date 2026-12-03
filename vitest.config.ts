@@ -13,9 +13,9 @@ export default defineConfig({
     include: ['packages/*/tests/*.test.{tsx,mjs}'],
     coverage: {
       provider: 'v8',
-      include: ['packages/leaving/{src/**/*.ts,*.mjs}'],
+      include: ['packages/leaving/{src/**/*.ts,*.mjs}', 'packages/landscape/{src/**/*.js,src/*.mjs,vite.mjs,react.js}'],
       reporter: ['text', 'html', 'lcov'],
-      thresholds: { lines: 90, statements: 90, functions: 90, branches: 75 },
+      thresholds: { 'packages/leaving/**': { lines: 90, statements: 90, functions: 90, branches: 75 } },
     },
   },
 })

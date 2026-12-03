@@ -1,0 +1,27 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, mkdir, writeFile, rm, symlink, readdir, readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+
+const root = await mkdtemp(join(tmpdir(), 'landscape-consumer-'))
+const deps = resolve('node_modules'), dest = join(root, 'node_modules/@neui-tools/landscape')
+try {
+  await mkdir(dest, { recursive: true })
+  execFileSync('tar', ['-xzf', resolve(process.argv[2]), '--strip-components=1', '-C', dest])
+  for (const name of ['vite', 'react', 'tailwindcss', '@tailwindcss', '@types'])
+    await symlink(join(deps, name), join(root, 'node_modules', name))
+  await writeFile(join(root, 'package.json'), '{"type":"module","private":true}')
+  await writeFile(join(root, 'vite.config.mjs'), "import { neuiLandscape } from '@neui-tools/landscape/vite'; import tailwind from '@tailwindcss/vite'; export default { plugins: [neuiLandscape({canvasSelector:'#consumer-light'}),tailwind()] }")
+  await writeFile(join(root, 'index.html'), '<link rel="stylesheet" href="./style.css"><div class="neui-landscape neui-contour"></div>')
+  await writeFile(join(root, 'style.css'), '@import "tailwindcss";\n@import "@neui-tools/landscape/tailwind.css";')
+  await writeFile(join(root, 'types.mts'), "import {mountLandscape} from '@neui-tools/landscape'; import {useLandscapeRef} from '@neui-tools/landscape/react'; import {neuiLandscape} from '@neui-tools/landscape/vite'; mountLandscape(document).dispose(); neuiLandscape({tension:.5,canvasSelector:'#consumer-light'}); useLandscapeRef<HTMLDivElement>();")
+  execFileSync(process.execPath, [join(deps, 'typescript/bin/tsc'), '--noEmit','--strict','--skipLibCheck','--target','ES2022','--module','NodeNext','types.mts'], { cwd: root, stdio: 'inherit' })
+  execFileSync(process.execPath, [join(deps,'vite/bin/vite.js'), 'build'], { cwd: root, stdio: 'inherit' })
+  const assets = join(root,'dist/assets'), names = await readdir(assets)
+  assert(names.some(n => n.startsWith('preview-worker-')))
+  const css = await readFile(join(assets, names.find(n => n.endsWith('.css'))),'utf8')
+  assert(css.includes('@property --neui-light-at-2') && css.includes('.neui-contour'))
+} finally {
+  await rm(root,{ recursive:true, force:true })
+}

@@ -9,6 +9,7 @@
     "postbuild:storybook": "node -e \"require('node:fs').copyFileSync('storybook-static/iframe.html', 'storybook-static/index.html')\""
   },
   "dependencies": {
+    "@neui-tools/landscape": "*",
     "@neui-tools/leaving": "*",
     "react": "18.3.1",
     "react-dom": "18.3.1"

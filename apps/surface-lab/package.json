@@ -1,0 +1,17 @@
+{
+  "name": "@neui-internal/surface-lab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "test:browser": "playwright test --config tests/playwright.config.ts"
+  },
+  "dependencies": {
+    "@neui-tools/landscape": "*"
+  },
+  "devDependencies": {
+    "vite": "^7.2.0"
+  }
+}

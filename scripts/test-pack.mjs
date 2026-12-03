@@ -5,11 +5,13 @@ import { join } from 'node:path'
 
 const folder = await mkdtemp(join(tmpdir(), 'neui-pack-'))
 try {
-  const output = execFileSync('npm', [
-    'pack', '--workspace', '@neui-tools/leaving', '--pack-destination', folder, '--json', '--silent',
-  ], { encoding: 'utf8' })
-  const [{ filename }] = JSON.parse(output)
-  execFileSync(process.execPath, ['packages/leaving/tests/packed.mjs', join(folder, filename)], { stdio: 'inherit' })
+  for (const name of ['leaving', 'landscape']) {
+    const output = execFileSync('npm', [
+      'pack', '--workspace', '@neui-tools/' + name, '--pack-destination', folder, '--json', '--silent',
+    ], { encoding: 'utf8' })
+    const [{ filename }] = JSON.parse(output)
+    execFileSync(process.execPath, ['packages/' + name + '/tests/packed.mjs', join(folder, filename)], { stdio: 'inherit' })
+  }
 } finally {
   await rm(folder, { recursive: true, force: true })
 }

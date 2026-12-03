@@ -1,0 +1,80 @@
+{
+  "arc": {
+    "cached": {
+      "p50ms": 2.53,
+      "p95ms": 3.12,
+      "meanMs": 2.57,
+      "frames": 96,
+      "blockP50": [
+        2.41,
+        2.64
+      ]
+    },
+    "inline": {
+      "p50ms": 2.67,
+      "p95ms": 3.67,
+      "meanMs": 2.76,
+      "frames": 96,
+      "blockP50": [
+        2.65,
+        2.71
+      ]
+    },
+    "images": [
+      {
+        "frame": 48,
+        "maxAbs": 8,
+        "rgbaMAE": 0.00915
+      },
+      {
+        "frame": 60,
+        "maxAbs": 10,
+        "rgbaMAE": 0.00778
+      },
+      {
+        "frame": 72,
+        "maxAbs": 4,
+        "rgbaMAE": 0.00788
+      }
+    ]
+  },
+  "geometry": {
+    "cached": {
+      "p50ms": 66.57,
+      "p95ms": 84.95,
+      "meanMs": 68.44,
+      "frames": 96,
+      "blockP50": [
+        64.23,
+        69.42
+      ]
+    },
+    "inline": {
+      "p50ms": 66.72,
+      "p95ms": 85.64,
+      "meanMs": 67.42,
+      "frames": 96,
+      "blockP50": [
+        64.41,
+        68.23
+      ]
+    },
+    "images": [
+      {
+        "frame": 48,
+        "maxAbs": 8,
+        "rgbaMAE": 0.00915
+      },
+      {
+        "frame": 60,
+        "maxAbs": 3,
+        "rgbaMAE": 0.00889
+      },
+      {
+        "frame": 72,
+        "maxAbs": 8,
+        "rgbaMAE": 0.00915
+      }
+    ]
+  }
+}

@@ -1,0 +1,114 @@
+@property --neui-elevation {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --neui-bevel {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --neui-contour-width {
+  syntax: '<length> | auto';
+  inherits: true;
+  initial-value: auto;
+}
+@property --neui-face-curvature {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --neui-light-at {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --neui-light-at-2 {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --neui-light-length {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --neui-light-length-2 {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --neui-light-strength {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --neui-light-strength-2 {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --neui-light-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #efbe81;
+}
+@property --neui-light-color-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9bd8ce;
+}
+
+@property --neui-support {
+  syntax: "suspended | backed";
+  inherits: true;
+  initial-value: suspended;
+}
+
+@property --neui-contact {
+  syntax: "fill | contour";
+  inherits: true;
+  initial-value: fill;
+}
+
+@property --neui-cast-shadow {
+  syntax: "on | off";
+  inherits: true;
+  initial-value: on;
+}
+
+@property --neui-receive-light {
+  syntax: "on | off";
+  inherits: true;
+  initial-value: on;
+}
+
+@property --neui-glyph {
+  syntax: "<custom-ident>";
+  inherits: false;
+  initial-value: none;
+}
+
+@property --neui-global-light-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 315deg;
+}
+
+@property --neui-global-light-power {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --neui-cloth-theme {
+  syntax: "dark | light";
+  inherits: true;
+  initial-value: dark;
+}
+
+@property --neui-smooth-joints {
+  syntax: "on | off";
+  inherits: true;
+  initial-value: off;
+}
