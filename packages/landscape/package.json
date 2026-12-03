@@ -1,6 +1,6 @@
 {
   "name": "@neui-tools/landscape",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "DOM-driven cloth relief and contour lighting on a shared WebGL 2 canvas.",
   "type": "module",
   "license": "ISC",
