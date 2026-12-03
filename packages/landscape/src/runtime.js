@@ -1,6 +1,6 @@
 import { createSurfaceRenderer } from './renderer.js'
 import { createPreviewCanvas } from './preview-canvas.js'
-import { readActor, unpackMaterial } from './scene.js'
+import { readActor, stableCssPixel, unpackMaterial } from './scene.js'
 import { visibleScene } from './visibility.js'
 import { installations } from './registry.js'
 
@@ -110,10 +110,13 @@ function install(doc, material, authored) {
     host.prepend(layer)
   }
   const elements = new Set()
+  const previousActors = new WeakMap()
   const controller = new AbortController()
   const listeners = { signal: controller.signal }
   let gl,
     cpu,
+    boxWidth,
+    boxHeight,
     frame = 0,
     last = '',
     stopped = false,
@@ -191,19 +194,22 @@ function install(doc, material, authored) {
     gl = cpu = undefined
     status('idle')
   }
-  function render() {
-    frame = 0
-    if (paused || stopped || doc.hidden) return
+  function paint() {
     const css = win.getComputedStyle(authored || stage || root)
     const box = authored
       ? contentRect(authored, css)
-      : (stage?.getBoundingClientRect() ?? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight })
+      : (stage?.getBoundingClientRect() ?? { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight })
+    // Keep the pixel grid attached to the canvas. Scrolling can translate both it and its actors
+    // by a fraction of a CSS pixel without changing any geometry or illumination in the bitmap.
     const view = {
-      left: Math.max(0, box.left),
-      top: Math.max(0, box.top),
-      right: Math.min(win.innerWidth, box.right),
-      bottom: Math.min(win.innerHeight, box.bottom),
+      left: Math.max(0, -box.left),
+      top: Math.max(0, -box.top),
+      right: Math.min(box.width, win.innerWidth - box.left),
+      bottom: Math.min(box.height, win.innerHeight - box.top),
     }
+    if (view.right <= view.left || view.bottom <= view.top) return
+    boxWidth = stableCssPixel(box.width, boxWidth)
+    boxHeight = stableCssPixel(box.height, boxHeight)
     const power = parseFloat(css.getPropertyValue('--neui-global-light-power'))
     const angle = parseFloat(css.getPropertyValue('--neui-global-light-angle'))
     const settings = {
@@ -216,36 +222,41 @@ function install(doc, material, authored) {
     const all = []
     for (const node of elements) {
       if (win.getComputedStyle(node).visibility !== 'visible') continue
-      all.push(readActor(node, { left: 0, top: 0 }, material))
+      const actor = readActor(node, box, material, previousActors.get(node))
+      previousActors.set(node, actor)
+      all.push(actor)
     }
-    const scene = visibleScene(all, authored ? box : view, material, settings.keyPower)
-    const visible = view.right > view.left && view.bottom > view.top
+    // Bound a large injected stage to the viewport, but keep a small stage intact at the screen edge.
+    const bounds = authored || (boxWidth <= win.innerWidth && boxHeight <= win.innerHeight)
+      ? { left: 0, top: 0, right: boxWidth, bottom: boxHeight }
+      : view
+    const scene = visibleScene(all, bounds, material, settings.keyPower)
     const lit = settings.keyPower > 0 || scene.actors.some((a) => a.sources.some((s) => s.power > 0))
-    const active = visible && lit && (scene.actors.length || !overlay)
+    const active = lit && (scene.actors.length || !overlay)
     if (layer) {
-      layer.hidden = !visible || (!active && overlay)
+      layer.hidden = !active && overlay
       layer.style.backgroundColor = !overlay && !lit ? 'black' : 'transparent'
       canvas.style.display = active ? 'block' : 'none'
       if (active) {
-        canvas.style.left = scene.left - box.left + 'px'
-        canvas.style.top = scene.top - box.top + 'px'
+        canvas.style.left = scene.left + 'px'
+        canvas.style.top = scene.top + 'px'
         canvas.style.width = scene.w + 'px'
         canvas.style.height = scene.h + 'px'
       }
     }
-    if (authored && visible) {
+    if (authored) {
       settings.crop = {
-        x: box.left - scene.left,
-        y: box.top - scene.top,
-        w: box.width,
-        h: box.height,
+        x: -scene.left,
+        y: -scene.top,
+        w: boxWidth,
+        h: boxHeight,
         pixelsW: canvas.width,
         pixelsH: canvas.height,
       }
-      settings.dpr = Math.min(settings.dpr, Math.max(canvas.width / box.width, canvas.height / box.height))
+      settings.dpr = Math.min(settings.dpr, Math.max(canvas.width / boxWidth, canvas.height / boxHeight))
     }
-    const paint = (active || (authored && visible && !overlay)) && (!authored || (canvas.width && canvas.height))
-    if (paint && mode !== 'lost') {
+    const drawable = (active || (authored && !overlay)) && (!authored || (canvas.width && canvas.height))
+    if (drawable && mode !== 'lost') {
       const key = JSON.stringify([scene.w, scene.h, settings, scene.actors], (k, v) => (k === 'glyph' ? v?.layer : v))
       if (key !== last) {
         last = key
@@ -262,9 +273,14 @@ function install(doc, material, authored) {
         }
       }
     } else {
-      if (authored && last && (gl || cpu)) clearAuthored()
+      if (authored && (gl || cpu)) clearAuthored()
       last = ''
     }
+  }
+  function render() {
+    frame = 0
+    if (paused || stopped || doc.hidden) return
+    paint()
     // Animate CSS custom properties, layout and transformed ancestors only while in motion.
     if (
       elements.size &&
@@ -301,6 +317,8 @@ function install(doc, material, authored) {
     for (const r of records) {
       if (layer?.contains(r.target)) continue
       dirty = true
+      // Setting either bitmap dimension clears an authored canvas, even when the value is unchanged.
+      if (r.target === authored && (r.attributeName === 'width' || r.attributeName === 'height')) last = ''
       if (r.type === 'childList') for (const n of r.addedNodes) scan(n)
       else if (r.target.matches(selector)) register(r.target)
     }

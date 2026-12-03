@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { mountLandscape } from '../src/runtime.js'
+import * as renderer from '../src/renderer.js'
 import { createPreview } from '../src/preview.js'
 import { visibleScene } from '../src/visibility.js'
 import { neuiLandscape, prepareGlyph } from '../vite.mjs'
@@ -80,4 +81,54 @@ it('waits for the selected canvas and releases ownership without touching author
   expect(document.body.children).toHaveLength(1)
   expect(document.body.firstChild).toBe(replacement)
   expect(replacement.outerHTML).toBe(original.outerHTML)
+})
+
+it.each(['authored', 'injected'])('reuses a stationary ring while its %s stage scrolls', (kind) => {
+  let render
+  vi.stubGlobal('requestAnimationFrame', callback => { render = callback; return 1 })
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal('matchMedia', () => ({ addEventListener() {} }))
+  document.getAnimations = () => []
+  const draw = vi.fn(), dispose = vi.fn()
+  vi.spyOn(renderer, 'createSurfaceRenderer').mockReturnValue({ draw, dispose })
+  document.body.innerHTML = `<section data-neui-landscape-stage>
+    <div class="neui-landscape" style="--neui-elevation:8px;--neui-light-length:100%;--neui-light-strength:4"></div>
+    ${kind === 'authored' ? '<canvas id="ring"></canvas>' : ''}
+  </section>`
+  const stage = document.querySelector('section'), actor = stage.querySelector('div')
+  const target = stage.querySelector('canvas') ?? stage
+  let top = 120, dx = 0, noise = 0
+  vi.spyOn(target, 'getBoundingClientRect').mockImplementation(() => new DOMRect(10, top, 300, 180 + noise))
+  vi.spyOn(actor, 'getBoundingClientRect').mockImplementation(() => new DOMRect(100 + dx, top + 60 + noise, 72, 72 - noise))
+  const config = kind === 'authored' ? { ...material, canvasSelector: '#ring' } : material
+  const scene = mountLandscape(document, config)
+  const scroll = y => {
+    top = y
+    noise = noise ? 0 : 0.00002
+    document.dispatchEvent(new Event('scroll'))
+    render()
+  }
+  try {
+    render()
+    const first = draw.mock.calls[0][0][0]
+    expect(first.sources[0].length).toBe(1)
+    for (const y of [84.125, -15.75, -97.33, -240.5, 120.375]) scroll(y)
+    expect(draw).toHaveBeenCalledTimes(1)
+    expect(dispose).not.toHaveBeenCalled()
+    // An actor scrolling independently still changes its location inside the bitmap.
+    dx = 0.25
+    scroll(120.375)
+    expect(draw).toHaveBeenCalledTimes(2)
+    expect(draw.mock.lastCall[0][0].x).toBe(first.x + dx)
+    scroll(-240)
+    actor.style.setProperty('--neui-light-length', '25%')
+    scene.refresh()
+    render()
+    expect(draw).toHaveBeenCalledTimes(2)
+    scroll(100)
+    expect(draw).toHaveBeenCalledTimes(3)
+    expect(draw.mock.lastCall[0][0].sources[0].length).toBe(0.25)
+  } finally {
+    scene.dispose()
+  }
 })
