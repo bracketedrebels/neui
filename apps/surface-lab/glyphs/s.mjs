@@ -1,0 +1,5 @@
+// Original outline of the lab's S, in SVG path coordinates.
+export default `M76 20 C66 10 54 6 42 8 C23 10 15 22 16 35
+  C17 49 28 56 43 60 L52 63 C61 66 65 69 63 75 C60 84 40 86 26 72
+  L15 85 C30 101 61 104 76 88 C91 71 83 52 61 45 L46 40
+  C35 36 32 32 36 27 C42 20 57 22 66 32 Z`

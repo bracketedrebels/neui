@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#22292d">
+  <script>
+    {
+      const root = document.documentElement
+      const valid = value => value === 'light' || value === 'dark'
+      let preference = new URLSearchParams(location.search).get('theme')
+      if (!valid(preference)) {
+        try { preference = localStorage.getItem('neui-surface-theme') } catch {}
+      }
+      root.toggleAttribute('data-system-theme', !valid(preference))
+      root.dataset.theme = valid(preference) ? preference : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    }
+  </script>
+  <title>Surface Lab · NEUI</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body id="top">
+<header class="mast">
+  <a href="#top" class="wordmark" aria-label="NEUI"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="m2 21 9-15 10 15M10 21l9-15 11 15"/></svg>NEUI</a>
+  <div class="mast-line"></div>
+  <div id="theme" class="segmented theme-switch" role="group" aria-label="Тема оформления">
+    <button type="button" value="light" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Светлая</button>
+    <button type="button" value="dark" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13.2A8.6 8.6 0 0 1 10.8 3.5a8.6 8.6 0 1 0 9.7 9.7Z"/></svg>Тёмная</button>
+  </div>
+</header>
+<main>
+  <div class="intro"><h1>Рельеф и свет</h1><p>Две фигуры на общей поверхности</p></div>
+  <div class="workspace">
+    <section class="stage-card" aria-label="Интерактивная сцена">
+      <div class="stage-bar"><h2>Поверхность</h2><output id="dimensions"></output></div>
+      <div id="board" data-neui-landscape-stage data-neui-landscape-solid aria-label="Перетаскивайте фигуры за поверхность или за метки">
+        <div id="hosts"></div><div id="handles"></div>
+      </div>
+      <div class="stage-tools">
+        <button id="align" class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>Совместить центры</button>
+        <button id="reset" class="tool"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Сбросить</button>
+      </div>
+      <p class="hint" id="stage-hint">Потяните за фигуру или её метку. Стрелки сдвигают выбранную фигуру на 1 px, с Shift — на 10 px.</p>
+      <div class="key-row"><label for="key">Направление общего света</label><input id="key" type="range" min="0" max="360" value="315"><output for="key" id="key-value">315°</output></div>
+      <div class="key-row"><label for="key-power">Мощность общего света</label><input id="key-power" type="range" min="0" max="150" value="100"><output for="key-power" id="key-power-value">100%</output></div>
+      <p id="gpu-status" role="status" hidden></p>
+    </section>
+    <aside class="inspector" aria-label="Настройки выбранной фигуры">
+      <div class="inspector-head"><h2>Фигура</h2><div class="segmented" role="group" aria-label="Выбрать фигуру"><button data-actor="0" aria-pressed="true">A</button><button data-actor="1" aria-pressed="false">B</button></div></div>
+      <div class="tabs" role="tablist" aria-label="Параметры фигуры">
+        <button role="tab" id="tab-geometry" aria-controls="panel-geometry" aria-selected="true">Геометрия</button>
+        <button role="tab" id="tab-relief" aria-controls="panel-relief" aria-selected="false">Рельеф</button>
+        <button role="tab" id="tab-light" aria-controls="panel-light" aria-selected="false">Свет</button>
+      </div>
+      <section id="panel-geometry" role="tabpanel" aria-labelledby="tab-geometry"></section>
+      <section id="panel-relief" role="tabpanel" aria-labelledby="tab-relief" hidden></section>
+      <section id="panel-light" role="tabpanel" aria-labelledby="tab-light" hidden></section>
+    </aside>
+  </div>
+  <section class="bench" id="bench"><div class="bench-title"><h2>Производительность</h2></div>
+    <p>Движение света измеряется на неподвижном рельефе. В нагрузочном замере по 128 кольцам движутся сначала 256 точек, затем 256 дуг. Замер пересечений двигает сами фигуры.</p>
+    <div class="bench-actions"><button class="action" id="run-motion" disabled>Замерить движение света</button><button class="tool" id="run-many-lights" disabled>Замерить 256 источников</button><button class="tool" id="run" disabled>Замерить пересечения</button><button class="tool" id="stop" hidden>Остановить</button><a class="tool" id="download" hidden>Скачать JSON</a></div>
+    <p id="bench-status" role="status"></p><div id="results"></div>
+  </section>
+</main>
+<script type="module" src="./app.js"></script>
+</body></html>

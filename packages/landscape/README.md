@@ -1,0 +1,84 @@
+# @neui-tools/landscape
+
+Render cloth relief, cast shadows and two contour lights on DOM elements using one WebGL 2 canvas per document. The canvas ignores pointer events. A scene with no illumination is transparent. The standalone Surface Lab uses this package.
+
+## Connect
+
+```js
+// vite.config.js
+import { neuiLandscape } from '@neui-tools/landscape/vite'
+
+export default {
+  plugins: [neuiLandscape({
+    tension: 0.58,
+    maxFaceCurvature: 0.55,
+    glyphs: { chevron: 'M0 0 L12 8 L0 16 L3 8 Z' },
+  })],
+}
+```
+
+The Vite plugin prepares glyph distance fields and contour tracks at build time. It installs the property registrations and the document runtime from the HTML entry. Mark an existing element with the class `neui-landscape` or the attribute `data-neui-landscape`. For Tailwind v4, import `@neui-tools/landscape/tailwind.css` after Tailwind. A React component can use the same class or `ref={useLandscapeRef()}` from `@neui-tools/landscape/react`. All three forms use the same renderer.
+
+```html
+<div class="neui-landscape groove"></div>
+```
+
+```css
+:root {
+  --neui-global-light-angle: 0deg;
+  --neui-global-light-power: 1;
+  --neui-cloth-theme: dark;
+}
+.groove {
+  width: 14rem;
+  height: 7rem;
+  border: 2px solid transparent;
+  border-radius: 24px;
+  --neui-contact: contour;
+  --neui-support: backed;
+  --neui-elevation: -1px;
+  --neui-bevel: 1px;
+  --neui-light-at: 16%;
+  --neui-light-length: 8%;
+  --neui-light-strength: 5;
+  --neui-light-color: #ffbd76;
+  --neui-light-at-2: 66%;
+  --neui-light-length-2: 8%;
+  --neui-light-strength-2: 5;
+  --neui-light-color-2: #ffbd76;
+  transition: --neui-light-at 180ms ease, --neui-light-at-2 180ms ease;
+}
+.groove:hover {
+  --neui-light-at: 22%;
+  --neui-light-at-2: 60%;
+}
+```
+
+## Runtime properties
+
+| Property (prefix `--neui-`) | Meaning |
+| --- | --- |
+| `support` | `suspended` (default) or `backed` |
+| `contact`, `contour-width` | `fill` (default) or `contour`. With `auto`, the four computed DOM border widths determine the rim |
+| `elevation` | Signed length relative to the cloth, initially `0px` |
+| `face-curvature`, `bevel` | Signed curvature from −1 to 1 and width of the straight 45° bevel |
+| `glyph` | Name of a prepared SVG symbol. The default `none` follows the box dimensions and corner radii |
+| `cast-shadow`, `receive-light` | Independent `on` (default) / `off`. A non-receiver retains the neutral material under global light. A luminous filament can still emit |
+| `light-at`, `light-length` | Position and length as percentages of the outer perimeter. 0% length gives a point, 100% a closed line |
+| `light-strength`, `light-color` | Nonnegative power and source colour. Zero power disables the source |
+| `light-at-2`, `light-length-2`, `light-strength-2`, `light-color-2` | Independent second source on the inner lip. For a filled shape or coincident lips, both sources travel along the same track |
+| `global-light-angle`, `global-light-power` | Root directional light, clockwise from the top. Defaults to `315deg` and `1`. Set power to `0` for local light only |
+| `smooth-joints` | Root intersection smoothing, `on` or `off` (default). The lab can enable it after its intersection benchmark |
+| `cloth-theme` | Root diffuse material, `dark` (default) or `light` |
+
+## Rendering and lifetime
+
+Fixed top-down projection uses an analytic height field for DOM boxes and a precomputed distance field for symbols. The renderer composes overlapping elevations, derives normals from the resulting surface, and caches the result. Moving an emitter reuses that geometry. Global-only scenes skip local-light programs and their image storage. Off-screen contacts remain active while their slopes, shadows or emitters can reach the viewport.
+
+The default overlay adds the lighting difference over the underlying DOM. A static element carrying `data-neui-landscape-stage` limits the document scene to its bounds and descendants. Give it a positioning context. Add `data-neui-landscape-solid` to see the opaque reference material as in the lab.
+
+Outside a Vite HTML entry, import `@neui-tools/landscape/styles.css` and call `mountLandscape(document)` after the body exists. Owners share one installation and release it with `dispose()`. The runtime follows DOM mutations, resizing, scrolling and CSS transitions. Call `refresh()` after imperative stylesheet edits or starting a Web Animations API animation that produces no DOM event.
+
+The model is a height field with one height per screen position. Overhangs, arbitrary 3D meshes, rotated DOM silhouettes, live SVG path morphing and DOM stacking-context occlusion are outside this model. Native controls and text remain interactive. With WebGL 2 unavailable the same surface has a CPU fallback, with worker execution when supported.
+
+The repository includes a [reproducible normal-map comparison](../../apps/surface-lab/bench/normals/README.md) with separate trajectories for moving lights and changing relief.

@@ -1,0 +1,7 @@
+@import "./styles.css";
+
+@utility neui-landscape { --neui-landscape: 1; }
+@utility neui-backed { --neui-support: backed; }
+@utility neui-suspended { --neui-support: suspended; }
+@utility neui-contour { --neui-contact: contour; }
+@utility neui-fill { --neui-contact: fill; }

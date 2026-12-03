@@ -1,0 +1,64 @@
+{
+  "name": "@neui-tools/landscape",
+  "version": "0.0.0",
+  "description": "DOM-driven cloth relief and contour lighting on a shared WebGL 2 canvas.",
+  "type": "module",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bracketedrebels/neui.git",
+    "directory": "packages/landscape"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./src/runtime.js"
+    },
+    "./vite": {
+      "types": "./vite.d.mts",
+      "import": "./vite.mjs"
+    },
+    "./react": {
+      "types": "./react.d.ts",
+      "import": "./react.js"
+    },
+    "./styles.css": "./styles.css",
+    "./tailwind.css": "./tailwind.css",
+    "./benchmark": "./src/benchmark-api.js"
+  },
+  "files": [
+    "src",
+    "index.d.ts",
+    "vite.mjs",
+    "vite.d.mts",
+    "react.js",
+    "react.d.ts",
+    "styles.css",
+    "tailwind.css"
+  ],
+  "peerDependencies": {
+    "react": "^17 || ^18 || ^19",
+    "vite": "^7.2.0 || ^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext index.d.ts react.d.ts vite.d.mts"
+  },
+  "homepage": "https://neui-surface-lab.dewyfrog69.chatgpt.site/",
+  "bugs": {
+    "url": "https://github.com/bracketedrebels/neui/issues"
+  }
+}

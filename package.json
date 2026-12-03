@@ -17,7 +17,7 @@
     "precoverage": "npm run build",
     "coverage": "vitest run --coverage",
     "test:pack": "node scripts/test-pack.mjs",
-    "test:browser": "playwright test",
+    "test:browser": "playwright test && npm run test:browser -w @neui-internal/surface-lab",
     "storybook": "npm run build && npm run dev -w @neui-internal/storybook",
     "build:storybook": "npm run build && npm run build:storybook -w @neui-internal/storybook",
     "changeset": "changeset",
