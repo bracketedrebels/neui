@@ -95,8 +95,8 @@ export function readActor(node, origin, material) {
       css.getPropertyValue('--corner-fallback')
     ),
     glyph: material.glyphs[css.getPropertyValue('--neui-glyph').trim()] ?? material.glyphs[node.dataset.glyph],
-    castShadow: css.getPropertyValue('--neui-cast-shadow').trim() !== 'off',
-    receiveLight: css.getPropertyValue('--neui-receive-light').trim() !== 'off',
+    castShadow: css.getPropertyValue('--neui-cast-shadow').trim() === 'on',
+    receiveLight: css.getPropertyValue('--neui-receive-light').trim() === 'on',
     rim: css.getPropertyValue('--neui-contact').trim() === 'contour',
     backed: css.getPropertyValue('--neui-support').trim() === 'backed',
     e: num(css, 'elevation'),

@@ -28,10 +28,13 @@ export const examples = {
   nested: ['Nested rings', 'A smaller recessed ring cuts a channel into a raised rim.'],
   overlap: [
     'Intersecting relief',
-    'Slide two contacts through each other and compare the joint with smoothing on and off.',
+    'Slide the raised squircle across the taller circle. Toggle smoothing to see how the fabric bridges their intersection.',
   ],
   support: ['Fabric support', 'Compare a suspended hollow with the same cut pressed into a backing.'],
-  bevel: ['Bevel and curvature', 'Change the straight 45° bevel and the curvature inside the contact.'],
+  bevel: [
+    'Bevel and curvature',
+    'Adjust the curvature and 45° bevel of a raised face, or lower its elevation to make a recess.',
+  ],
   point: ['One point', 'Move a point source around a shallow groove.'],
   arc: ['One arc', 'Sweep the length from a single point to a complete loop.'],
   twoPoints: ['Two points', 'Move two differently coloured points independently along their tracks.'],
@@ -39,7 +42,7 @@ export const examples = {
   global: ['Global illumination', 'Rotate the directional light and vary its power. Both local lights start off.'],
   shadows: [
     'Casters and receivers',
-    'Switch the raised contact’s shadow and the lower contact’s response independently.',
+    'Toggle the taller circle’s cast shadow and the lower squircle’s response to light independently.',
   ],
   playground: ['Playground', 'Combine two figures, four independent sources and a shared directional light.'],
 } as const
@@ -93,15 +96,15 @@ export function preset(example: Example): Scene {
         contact: 'contour',
         width: 134,
         border: 6,
-        elevation: -6,
+        elevation: -2,
         support: 'backed',
       })
       break
     case 'overlap':
     case 'shadows':
     case 'playground':
-      Object.assign(a, { shape: 'circle', x: 41, y: 44, elevation: 18 })
-      Object.assign(b, { enabled: true, x: 60, y: 60, elevation: -6, contact: 'contour', border: 8 })
+      Object.assign(a, { shape: 'circle', x: 44, y: 44, elevation: 18 })
+      Object.assign(b, { enabled: true, x: 56, y: 60, elevation: 9, contact: 'contour', border: 8 })
       if (example === 'playground') {
         a.lamps[0].power = 2
         b.lamps[1].power = 3
@@ -109,8 +112,10 @@ export function preset(example: Example): Scene {
       }
       break
     case 'support':
-    case 'bevel':
       Object.assign(a, { elevation: -12, bevel: 3, support: 'backed' })
+      break
+    case 'bevel':
+      Object.assign(a, { elevation: 12, curvature: -0.5, bevel: 3, support: 'backed' })
       break
     case 'point':
     case 'arc':

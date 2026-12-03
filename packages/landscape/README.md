@@ -22,7 +22,7 @@ export default {
 The Vite plugin prepares glyph distance fields and contour tracks at build time. It installs the property registrations and the document runtime from the HTML entry. Mark an existing element with the class `neui-landscape` or the attribute `data-neui-landscape`. For Tailwind v4, import `@neui-tools/landscape/tailwind.css` after Tailwind. A React component can use the same class or `ref={useLandscapeRef()}` from `@neui-tools/landscape/react`. All three forms use the same renderer.
 
 ```html
-<div class="neui-landscape medallion"></div>
+<div class="neui-landscape neui-cast-shadow neui-receive-light medallion"></div>
 ```
 
 ```css
@@ -55,7 +55,7 @@ neuiLandscape({ canvasSelector: '#relief' })
 
 ```html
 <section data-neui-landscape-stage style="position:relative; isolation:isolate">
-  <div class="neui-landscape medallion"></div>
+  <div class="neui-landscape neui-cast-shadow neui-receive-light medallion"></div>
   <canvas id="relief" width="640" height="240" aria-hidden="true"></canvas>
 </section>
 ```
@@ -68,10 +68,12 @@ The client uses the first match of `document.querySelector(canvasSelector)` when
 
 ## Tailwind v4
 
-Import `@neui-tools/landscape/tailwind.css` after `tailwindcss`. Each runtime property has a functional utility: drop the leading `--` from its property name and add a value. For example, `neui-support-backed`, `neui-light-length-2-25` (25% on the second source), and `neui-light-color-amber-300`. Bare lengths use pixels and bare angles use degrees. For arbitrary values use square brackets, such as `neui-elevation-[-2px]`.
+Import `@neui-tools/landscape/tailwind.css` after `tailwindcss`. Add `neui-cast-shadow` and `neui-receive-light` independently to each figure that needs them. Both are off by default. Removing a marker turns its behaviour off. The same classes work with the plain package stylesheet.
+
+For value utilities, drop the leading `--` from the property name and add a value. Examples include `neui-support-backed`, `neui-light-length-2-25` (25% on the second source), and `neui-light-color-amber-300`. Bare lengths use pixels and bare angles use degrees. For arbitrary values use square brackets, such as `neui-elevation-[-2px]`.
 
 ```html
-<div class="neui-landscape aspect-square w-32 rounded-full neui-elevation-(--value)" style="--value: -2px"></div>
+<div class="neui-landscape neui-cast-shadow neui-receive-light aspect-square w-32 rounded-full neui-elevation-(--value)" style="--value: -2px"></div>
 ```
 
 A slider can set `element.style.setProperty('--value', depth + 'px')`. Keep the class constant so Tailwind finds it at build time. For an auto-injected overlay, `neui-landscape-z-10` sets its stacking level from the stage or root. The [utility tables and live examples](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs) cover every property, both light sources and the layout of prepared symbols.
@@ -85,7 +87,7 @@ A slider can set `element.style.setProperty('--value', depth + 'px')`. Keep the 
 | `elevation` | Signed length relative to the cloth, initially `0px` |
 | `face-curvature`, `bevel` | Signed curvature from −1 to 1 and width of the straight 45° bevel |
 | `glyph` | Name of a prepared SVG symbol. The default `none` follows the box dimensions and corner radii |
-| `cast-shadow`, `receive-light` | Independent `on` (default) / `off`. A non-receiver retains the neutral material under global light. A luminous filament can still emit |
+| `cast-shadow`, `receive-light` | Independent, per-element `on` / `off` flags, both initially `off`. A non-receiver retains the neutral material under global light. A luminous filament can still emit |
 | `light-at`, `light-length` | Position and length as percentages of the outer perimeter. 0% length gives a point, 100% a closed line |
 | `light-strength`, `light-color` | Nonnegative power and source colour. Zero power disables the source |
 | `light-at-2`, `light-length-2`, `light-strength-2`, `light-color-2` | Independent second source on the inner lip. For a filled shape or coincident lips, both sources travel along the same track |
