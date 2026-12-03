@@ -27,6 +27,28 @@ function distanceToBox(box, x, y, exponent) {
   return Math.sqrt(Math.max(0, qx) ** 2 + Math.max(0, qy) ** 2) + Math.min(Math.max(qx, qy), 0)
 }
 
+// Smooth face of a filled DOM box. The corner ratio exchanges two straight
+// edges for their CSS superellipse and joins the rest of the face tangentially.
+function cornerWeight(dx, dy, radius, exponent) {
+  const [rx, ry] = radius
+  if (dx >= rx || dy >= ry) return 1
+  const u = (1 - dx / rx) ** exponent, v = (1 - dy / ry) ** exponent
+  return Math.max(0, 1 - u - v) / Math.max(1e-12, (1 - u) * (1 - v))
+}
+
+function boxFace(box, x, y, exponent, symmetric) {
+  const hx = box.w / 2, hy = box.h / 2
+  if (Math.abs(x) >= hx || Math.abs(y) >= hy) return 0
+  let dome = (1 - (x / hx) ** 2) * (1 - (y / hy) ** 2)
+  if (symmetric) return dome * cornerWeight(hx - Math.abs(x), hy - Math.abs(y), box.radii[0], exponent)
+  for (let i = 0; i < 4; i++) {
+    const dx = i === 0 || i === 3 ? hx + x : hx - x
+    const dy = i < 2 ? hy + y : hy - y
+    dome *= cornerWeight(dx, dy, box.radii[i], exponent)
+  }
+  return dome
+}
+
 function stamp(field, actor, material, id) {
   const { x, y, w, h, e, glyph, rim, widths } = actor
   const exponent = cornerExponent(actor)
@@ -35,6 +57,9 @@ function stamp(field, actor, material, id) {
   const { bevel, span } = dimensions(actor, material)
   const outer = roundedBox(w, h, actor.radii),
     inner = rim && roundedBox(w, h, actor.radii, widths)
+  const filledBox = !rim && !glyph
+  const faceBox = actor.curve && filledBox && (bevel ? roundedBox(w, h, actor.radii, Array(4).fill(bevel)) : outer)
+  const symmetricFace = faceBox && faceBox.radii.every(([rx, ry]) => rx === faceBox.radii[0][0] && ry === faceBox.radii[0][1])
   const scale = Math.min(w, h) / 2
   const openingRadius = glyph || !inner ? scale : Math.min(inner.w, inner.h) / 2
   const drapeGlyph = glyph && { n: glyph.n, grid: glyph.drapeGrid }
@@ -88,8 +113,16 @@ function stamp(field, actor, material, id) {
       } else {
         cloth = span > 0 ? (1 - clamp(free / span, 0, 1)) ** 2 : 1 - smoothStep(-aa, aa, edge)
       }
-      const t = clamp((-edge - bevel) / Math.max(0.5, cross - bevel), 0, 1)
-      const lift = contact * cloth + e * actor.curve * material.maxFaceCurvature * t * (2 - t)
+      let lift = contact * cloth
+      if (actor.curve) {
+        let face = 0
+        if (faceBox) face = boxFace(faceBox, px, py, exponent, symmetricFace)
+        else if (!filledBox) {
+          const t = clamp((-edge - bevel) / Math.max(0.5, cross - bevel), 0, 1)
+          face = t * (2 - t)
+        }
+        lift += e * actor.curve * material.maxFaceCurvature * face
+      }
       const index = j * width + i
       if (casterLayer && lift > casterLayer[index]) casterLayer[index] = lift
       if (lift > layer[index]) {
