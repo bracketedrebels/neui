@@ -31,6 +31,7 @@ it('shares a single non-interactive canvas and keeps an unlit document free of r
   render()
   const overlay = document.querySelector('[data-neui-landscape-layer]')
   expect(document.querySelectorAll('canvas')).toHaveLength(1)
+  expect(overlay.querySelector('canvas').hasAttribute('data-neui-landscape-canvas')).toBe(true)
   expect(overlay.style.pointerEvents).toBe('none')
   expect(overlay.hidden).toBe(true)
   expect(ctx).not.toHaveBeenCalled()
@@ -50,10 +51,33 @@ it('a transparent overlay contributes only where illumination changes', () => {
 })
 
 it('bakes the material and SVG only in Vite and installs the runtime through the HTML entry', () => {
-  const plugin = neuiLandscape({ glyphs: { delta: 'M 0 0 L 10 0 L 5 10 Z' } })
+  const plugin = neuiLandscape({ canvasSelector: '#cloth', glyphs: { delta: 'M 0 0 L 10 0 L 5 10 Z' } })
   expect(plugin.load(plugin.resolveId('virtual:neui-landscape'))).toContain('"delta"')
   expect(plugin.load(plugin.resolveId('virtual:neui-landscape/client'))).toContain('mountLandscape')
   expect(plugin.transformIndexHtml.handler()[0].children).toContain('virtual:neui-landscape/client')
+  expect(plugin.load(plugin.resolveId('virtual:neui-landscape'))).toContain('#cloth')
+  expect(() => neuiLandscape({ canvasSelector: ' ' })).toThrow()
   expect(() => neuiLandscape({ tension: 2 })).toThrow()
   expect(() => prepareGlyph('M0 0')).toThrow()
+})
+
+it('waits for the selected canvas and releases ownership without touching authored markup', async () => {
+  vi.stubGlobal('requestAnimationFrame', () => 1)
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal('matchMedia', () => ({ addEventListener() {} }))
+  const config = { ...material, canvasSelector: '.cloth' }
+  const first = mountLandscape(document, config), other = mountLandscape(document, config)
+  const flush = () => new Promise(resolve => queueMicrotask(resolve))
+  expect(document.querySelector('canvas')).toBeNull()
+  document.body.innerHTML = '<div class="cloth"></div><canvas class="cloth" style="z-index:4"></canvas>'
+  await flush()
+  document.querySelector('div').remove()
+  await flush()
+  const original = document.querySelector('canvas'), replacement = original.cloneNode()
+  original.replaceWith(replacement)
+  await flush()
+  first.dispose(); other.refresh(); other.dispose()
+  expect(document.body.children).toHaveLength(1)
+  expect(document.body.firstChild).toBe(replacement)
+  expect(replacement.outerHTML).toBe(original.outerHTML)
 })

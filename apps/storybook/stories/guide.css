@@ -38,3 +38,6 @@
 .neui-example .neui-line { margin-top: .75rem; padding: .7rem .85rem; background: #e2eee6; border-radius: .5rem; }
 .neui-example ul { margin: .9rem 0 0; padding: 0; list-style: none; }
 .neui-example li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+
+.neui-guide-header nav { display: flex; gap: 1rem; }
+.neui-guide-header nav [aria-current=page] { font-weight: 650; }

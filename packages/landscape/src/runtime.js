@@ -10,43 +10,115 @@ const defaults = { tension: 0.58, maxFaceCurvature: 0.55, fieldSize: 129, glyphs
 export function mountLandscape(doc = document, config = defaults) {
   let entry = installations.get(doc)
   if (!entry) {
-    entry = install(doc, config)
+    const material = unpackMaterial(config)
+    entry = config.canvasSelector === undefined ? install(doc, material) : followCanvas(doc, material)
     installations.set(doc, entry)
   }
   entry.owners++
   let released = false
-  return { refresh: entry.refresh, dispose() {
-    if (released) return
-    released = true
-    if (--entry.owners === 0) { entry.stop(); installations.delete(doc) }
-  } }
+  return {
+    refresh: entry.refresh,
+    dispose() {
+      if (released) return
+      released = true
+      if (--entry.owners === 0) {
+        entry.stop()
+        installations.delete(doc)
+      }
+    },
+  }
 }
 
-function install(doc, config) {
+function followCanvas(doc, material) {
+  const selector = material.canvasSelector
+  let node,
+    scene,
+    stage,
+    solid,
+    paused = false
+  function match() {
+    const first = doc.querySelector(selector)
+    const next = first instanceof doc.defaultView.HTMLCanvasElement ? first : null
+    const nextStage = next?.closest('[data-neui-landscape-stage]')
+    const nextSolid = nextStage?.hasAttribute('data-neui-landscape-solid')
+    if (node === next && stage === nextStage && solid === nextSolid) return
+    scene?.stop()
+    node = next
+    stage = nextStage
+    solid = nextSolid
+    scene = node ? install(doc, material, node) : undefined
+    if (paused) scene?.diagnostics.suspend()
+  }
+  match()
+  const observer = new MutationObserver(match)
+  observer.observe(doc.documentElement, { subtree: true, childList: true, attributes: true })
+  return {
+    owners: 0,
+    refresh() {
+      match()
+      scene?.refresh()
+    },
+    diagnostics: {
+      material,
+      get renderer() {
+        return scene?.diagnostics.renderer
+      },
+      get mode() {
+        return scene?.diagnostics.mode ?? 'idle'
+      },
+      suspend() {
+        paused = true
+        scene?.diagnostics.suspend()
+      },
+      resume() {
+        paused = false
+        scene?.diagnostics.resume()
+      },
+    },
+    stop() {
+      observer.disconnect()
+      scene?.stop()
+    },
+  }
+}
+
+function install(doc, material, authored) {
   const win = doc.defaultView
   const root = doc.documentElement
-  const stage = doc.querySelector('[data-neui-landscape-stage]')
+  const stage = authored
+    ? authored.closest('[data-neui-landscape-stage]')
+    : doc.querySelector('[data-neui-landscape-stage]')
   const host = stage || doc.body
   const overlay = !stage?.hasAttribute('data-neui-landscape-solid')
-  const material = unpackMaterial(config)
-  const layer = doc.createElement('div')
-  layer.setAttribute('data-neui-landscape-layer', '')
-  layer.setAttribute('aria-hidden', 'true')
-  layer.style.cssText = 'pointer-events:none;overflow:hidden;position:' + (stage ? 'absolute' : 'fixed') +
-    ';inset:0;z-index:var(--neui-landscape-z,2147483646)'
   function makeCanvas() {
     const c = doc.createElement('canvas')
+    c.setAttribute('data-neui-landscape-canvas', '')
     c.setAttribute('aria-hidden', 'true')
     c.style.cssText = 'pointer-events:none;position:absolute;display:block'
     return c
   }
-  let canvas = makeCanvas()
-  layer.append(canvas)
-  host.prepend(layer)
+  let canvas = authored ?? makeCanvas()
+  const layer = authored ? null : doc.createElement('div')
+  if (layer) {
+    layer.setAttribute('data-neui-landscape-layer', '')
+    layer.setAttribute('aria-hidden', 'true')
+    layer.style.cssText =
+      'pointer-events:none;overflow:hidden;position:' +
+      (stage ? 'absolute' : 'fixed') +
+      ';inset:0;z-index:var(--neui-landscape-z,2147483646)'
+    layer.append(canvas)
+    host.prepend(layer)
+  }
   const elements = new Set()
   const controller = new AbortController()
   const listeners = { signal: controller.signal }
-  let gl, cpu, frame = 0, last = '', stopped = false, paused = false, mode = 'idle'
+  let gl,
+    cpu,
+    frame = 0,
+    last = '',
+    stopped = false,
+    paused = false,
+    mode = 'idle'
   function status(value, error) {
     mode = value
     doc.dispatchEvent(new CustomEvent('neui-landscape-status', { detail: { mode, reason: error?.message || '' } }))
@@ -54,89 +126,169 @@ function install(doc, config) {
   function cpuFallback(error) {
     gl?.dispose()
     gl = undefined
-    const replacement = makeCanvas()
-    replacement.style.cssText = canvas.style.cssText
-    canvas.replaceWith(replacement)
-    canvas = replacement
-    cpu = createPreviewCanvas(canvas, material, () => {}, e => status('error', e), overlay)
-    status('cpu', error)
+    if (!authored) {
+      const replacement = makeCanvas()
+      replacement.style.cssText = canvas.style.cssText
+      canvas.replaceWith(replacement)
+      canvas = replacement
+    }
+    try {
+      cpu = createPreviewCanvas(
+        canvas,
+        material,
+        () => {},
+        (e) => status('error', e),
+        overlay,
+        !!authored || overlay,
+      )
+      status('cpu', error)
+    } catch {
+      status('error', error)
+    }
   }
   function open() {
-    const target = canvas
-    target.addEventListener('webglcontextlost', e => {
+    try {
+      gl = createSurfaceRenderer(canvas, material, overlay, !!authored || overlay)
+      status('webgl2')
+    } catch (e) {
+      cpuFallback(e)
+    }
+  }
+  const original = canvas
+  original.addEventListener(
+    'webglcontextlost',
+    (e) => {
       e.preventDefault()
-      if (stopped || canvas !== target) return
-      cpuFallback(Error('Контекст WebGL потерян'))
+      if (authored) {
+        gl?.dispose()
+        gl = undefined
+        status('lost')
+      } else cpuFallback(Error('Контекст WebGL потерян'))
       last = ''
       refresh()
-    }, listeners)
-    target.addEventListener('webglcontextrestored', () => {
-      if (stopped) return
+    },
+    listeners,
+  )
+  original.addEventListener(
+    'webglcontextrestored',
+    () => {
       cpu?.dispose()
       cpu = undefined
-      canvas.replaceWith(target)
-      canvas = target
+      if (canvas !== original) {
+        canvas.replaceWith(original)
+        canvas = original
+      }
+      status('idle')
       last = ''
       refresh()
-    }, { ...listeners, once: true })
-    try { gl = createSurfaceRenderer(target, material, overlay); status('webgl2') }
-    catch (e) { cpuFallback(e) }
+    },
+    listeners,
+  )
+  function clearAuthored() {
+    // Cancel outstanding worker frames and GPU refinement before clearing the borrowed bitmap.
+    gl?.dispose(true)
+    cpu?.dispose(true)
+    gl = cpu = undefined
+    status('idle')
   }
   function render() {
     frame = 0
     if (paused || stopped || doc.hidden) return
-    const box = stage?.getBoundingClientRect() ?? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight }
-    const view = { left: Math.max(0, box.left), top: Math.max(0, box.top),
-      right: Math.min(win.innerWidth, box.right), bottom: Math.min(win.innerHeight, box.bottom) }
-    const css = win.getComputedStyle(stage || root)
+    const css = win.getComputedStyle(authored || stage || root)
+    const box = authored
+      ? contentRect(authored, css)
+      : (stage?.getBoundingClientRect() ?? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight })
+    const view = {
+      left: Math.max(0, box.left),
+      top: Math.max(0, box.top),
+      right: Math.min(win.innerWidth, box.right),
+      bottom: Math.min(win.innerHeight, box.bottom),
+    }
     const power = parseFloat(css.getPropertyValue('--neui-global-light-power'))
     const angle = parseFloat(css.getPropertyValue('--neui-global-light-angle'))
-    const settings = { angle: Number.isFinite(angle) ? angle : 315, keyPower: Number.isFinite(power) ? Math.max(0, power) : 1,
+    const settings = {
+      angle: Number.isFinite(angle) ? angle : 315,
+      keyPower: Number.isFinite(power) ? Math.max(0, power) : 1,
       light: css.getPropertyValue('--neui-cloth-theme').trim() === 'light',
-      smooth: css.getPropertyValue('--neui-smooth-joints').trim() === 'on', dpr: win.devicePixelRatio || 1 }
+      smooth: css.getPropertyValue('--neui-smooth-joints').trim() === 'on',
+      dpr: win.devicePixelRatio || 1,
+    }
     const all = []
     for (const node of elements) {
       if (win.getComputedStyle(node).visibility !== 'visible') continue
       all.push(readActor(node, { left: 0, top: 0 }, material))
     }
-    const scene = visibleScene(all, view, material, settings.keyPower)
+    const scene = visibleScene(all, authored ? box : view, material, settings.keyPower)
     const visible = view.right > view.left && view.bottom > view.top
-    const lit = settings.keyPower > 0 || scene.actors.some(a => a.sources.some(s => s.power > 0))
+    const lit = settings.keyPower > 0 || scene.actors.some((a) => a.sources.some((s) => s.power > 0))
     const active = visible && lit && (scene.actors.length || !overlay)
-    layer.hidden = !visible || (!active && overlay)
-    layer.style.backgroundColor = !overlay && !lit ? 'black' : 'transparent'
-    canvas.style.display = active ? 'block' : 'none'
-    if (active) {
-      canvas.style.left = (scene.left - box.left) + 'px'
-      canvas.style.top = (scene.top - box.top) + 'px'
-      canvas.style.width = scene.w + 'px'
-      canvas.style.height = scene.h + 'px'
-      const key = JSON.stringify([scene.w, scene.h, settings, scene.actors], (k, v) => k === 'glyph' ? v?.layer : v)
+    if (layer) {
+      layer.hidden = !visible || (!active && overlay)
+      layer.style.backgroundColor = !overlay && !lit ? 'black' : 'transparent'
+      canvas.style.display = active ? 'block' : 'none'
+      if (active) {
+        canvas.style.left = scene.left - box.left + 'px'
+        canvas.style.top = scene.top - box.top + 'px'
+        canvas.style.width = scene.w + 'px'
+        canvas.style.height = scene.h + 'px'
+      }
+    }
+    if (authored && visible) {
+      settings.crop = {
+        x: box.left - scene.left,
+        y: box.top - scene.top,
+        w: box.width,
+        h: box.height,
+        pixelsW: canvas.width,
+        pixelsH: canvas.height,
+      }
+      settings.dpr = Math.min(settings.dpr, Math.max(canvas.width / box.width, canvas.height / box.height))
+    }
+    const paint = (active || (authored && visible && !overlay)) && (!authored || (canvas.width && canvas.height))
+    if (paint && mode !== 'lost') {
+      const key = JSON.stringify([scene.w, scene.h, settings, scene.actors], (k, v) => (k === 'glyph' ? v?.layer : v))
       if (key !== last) {
         last = key
-        if (!gl && !cpu) open()
-        try { (gl || cpu).draw(scene.actors, scene.w, scene.h, settings) }
-        catch (e) {
-          if (!gl) { status('error', e); return }
+        if (!gl && !cpu && mode !== 'error') open()
+        try {
+          ;(gl || cpu)?.draw(scene.actors, scene.w, scene.h, settings)
+        } catch (e) {
+          if (!gl) {
+            status('error', e)
+            return
+          }
           cpuFallback(e)
-          cpu.draw(scene.actors, scene.w, scene.h, settings)
+          cpu?.draw(scene.actors, scene.w, scene.h, settings)
         }
       }
-    } else last = ''
+    } else {
+      if (authored && last && (gl || cpu)) clearAuthored()
+      last = ''
+    }
     // Animate CSS custom properties, layout and transformed ancestors only while in motion.
-    if (elements.size && doc.getAnimations().some(a => {
-      const t = a.effect?.target
-      return a.playState === 'running' && t && (t === root || [...elements].some(n => t === n || t.contains(n)))
-    })) refresh()
+    if (
+      elements.size &&
+      doc.getAnimations().some((a) => {
+        const t = a.effect?.target
+        return (
+          a.playState === 'running' &&
+          t &&
+          (t === root || (authored && t.contains(authored)) || [...elements].some((n) => t === n || t.contains(n)))
+        )
+      })
+    )
+      refresh()
   }
   function refresh() {
     if (!frame && !paused && !stopped) frame = win.requestAnimationFrame(render)
   }
   const sizes = new ResizeObserver(refresh)
   sizes.observe(stage || root)
+  if (authored) sizes.observe(authored)
   function register(node) {
     if (elements.has(node) || (stage && !stage.contains(node))) return
-    elements.add(node); sizes.observe(node)
+    elements.add(node)
+    sizes.observe(node)
   }
   function scan(node) {
     if (node.nodeType !== 1) return
@@ -144,34 +296,96 @@ function install(doc, config) {
     node.querySelectorAll(selector).forEach(register)
   }
   scan(host)
-  const changes = new MutationObserver(records => {
+  const changes = new MutationObserver((records) => {
     let dirty = false
     for (const r of records) {
-      if (layer.contains(r.target)) continue
+      if (layer?.contains(r.target)) continue
       dirty = true
       if (r.type === 'childList') for (const n of r.addedNodes) scan(n)
       else if (r.target.matches(selector)) register(r.target)
     }
     if (!dirty) return
-    for (const node of elements) if (!host.contains(node) || !node.matches(selector)) {
-      elements.delete(node); sizes.unobserve(node)
-    }
+    for (const node of elements)
+      if (!host.contains(node) || !node.matches(selector)) {
+        elements.delete(node)
+        sizes.unobserve(node)
+      }
     refresh()
   })
   changes.observe(root, { subtree: true, childList: true, attributes: true })
-  for (const event of ['scroll','focusin','focusout','pointerover','pointerout','pointerdown','pointerup',
-    'input','change','animationstart','animationend','animationcancel','transitionrun','transitionend','visibilitychange'])
+  for (const event of [
+    'scroll',
+    'focusin',
+    'focusout',
+    'pointerover',
+    'pointerout',
+    'pointerdown',
+    'pointerup',
+    'input',
+    'change',
+    'animationstart',
+    'animationend',
+    'animationcancel',
+    'transitionrun',
+    'transitionend',
+    'visibilitychange',
+  ])
     doc.addEventListener(event, refresh, { ...listeners, capture: true, passive: true })
   win.addEventListener('resize', refresh, listeners)
   win.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh, listeners)
   doc.fonts?.addEventListener('loadingdone', refresh, listeners)
   refresh()
-  return { owners: 0, refresh,
-    diagnostics: { material, get renderer() { return gl }, get mode() { return mode },
-      suspend() { paused = true }, resume() { paused = false; last = ''; refresh() } },
+  return {
+    owners: 0,
+    refresh,
+    diagnostics: {
+      material,
+      get renderer() {
+        return gl
+      },
+      get mode() {
+        return mode
+      },
+      suspend() {
+        paused = true
+      },
+      resume() {
+        paused = false
+        last = ''
+        refresh()
+      },
+    },
     stop() {
       stopped = true
-      controller.abort(); changes.disconnect(); sizes.disconnect(); win.cancelAnimationFrame(frame)
-      gl?.dispose(); cpu?.dispose(); elements.clear(); layer.remove()
-    } }
+      controller.abort()
+      changes.disconnect()
+      sizes.disconnect()
+      win.cancelAnimationFrame(frame)
+      if (authored && (gl || cpu)) clearAuthored()
+      else {
+        gl?.dispose()
+        cpu?.dispose()
+      }
+      elements.clear()
+      layer?.remove()
+    },
+  }
+}
+
+// A canvas draws into its CSS content box. getBoundingClientRect includes its border and padding.
+function contentRect(canvas, css) {
+  const box = canvas.getBoundingClientRect()
+  const inset = (side) => parseFloat(css['border' + side + 'Width']) + parseFloat(css['padding' + side])
+  const l = inset('Left'),
+    r = inset('Right'),
+    t = inset('Top'),
+    b = inset('Bottom')
+  if (!(l || r || t || b)) return box
+  const sx = canvas.offsetWidth ? box.width / canvas.offsetWidth : 1
+  const sy = canvas.offsetHeight ? box.height / canvas.offsetHeight : 1
+  const left = box.left + l * sx,
+    top = box.top + t * sy
+  const right = box.right - r * sx,
+    bottom = box.bottom - b * sy
+  return { left, top, right, bottom, width: right - left, height: bottom - top }
 }

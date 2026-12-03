@@ -57,7 +57,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext index.d.ts react.d.ts vite.d.mts"
   },
-  "homepage": "https://neui-surface-lab.dewyfrog69.chatgpt.site/",
+  "homepage": "https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs",
   "bugs": {
     "url": "https://github.com/bracketedrebels/neui/issues"
   }

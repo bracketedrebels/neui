@@ -1,7 +1,7 @@
 import { createPreview } from './preview.js'
 
-export function createPreviewCanvas(canvas, material, painted, failed, overlay) {
-  const ctx = canvas.getContext('2d', { alpha: overlay })
+export function createPreviewCanvas(canvas, material, painted, failed, overlay, alpha = overlay) {
+  const ctx = canvas.getContext('2d', { alpha })
   if (!ctx) throw Error('Браузер не предоставил холст для предпросмотра')
   let worker,
     local,
@@ -11,10 +11,23 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay) 
     sent,
     busy = false,
     disposed = false
-  function display({ width, height, rgba }) {
-    if (canvas.width !== width) canvas.width = width
-    if (canvas.height !== height) canvas.height = height
-    ctx.putImageData(new ImageData(rgba, width, height), 0, 0)
+  let scratch
+  function display({ width, height, rgba }, request) {
+    const image = new ImageData(rgba, width, height)
+    if (request.crop) {
+      scratch ??= canvas.ownerDocument.createElement('canvas')
+      if (scratch.width !== width) scratch.width = width
+      if (scratch.height !== height) scratch.height = height
+      scratch.getContext('2d').putImageData(image, 0, 0)
+      const { x, y, w, h } = request.crop
+      const sx = width / request.w, sy = height / request.h
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(scratch, x * sx, y * sy, w * sx, h * sy, 0, 0, canvas.width, canvas.height)
+    } else {
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
+      ctx.putImageData(image, 0, 0)
+    }
     painted()
   }
   function submit() {
@@ -31,7 +44,7 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay) 
       }
     } else {
       try {
-        display(local(request))
+        display(local(request), request)
       } catch (error) {
         failed(error)
       }
@@ -52,7 +65,8 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay) 
       if (disposed || !worker) return
       busy = false
       try {
-        if (sent.w === latest.w && sent.h === latest.h && sent.light === latest.light) display(data)
+        if (sent.w === latest.w && sent.h === latest.h && sent.light === latest.light &&
+          JSON.stringify(sent.crop) === JSON.stringify(latest.crop)) display(data, sent)
       } catch (error) {
         failed(error)
         return
@@ -75,7 +89,8 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay) 
       pending = latest = request
       submit()
     },
-    dispose() {
+    dispose(clear = false) {
+      if (clear) ctx.clearRect(0, 0, canvas.width, canvas.height)
       disposed = true
       worker?.terminate()
       worker = pending = latest = local = null

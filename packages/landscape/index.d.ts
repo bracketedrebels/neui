@@ -1,4 +1,5 @@
 export interface LandscapeConfig {
+  readonly canvasSelector?: string
   readonly tension: number
   readonly maxFaceCurvature: number
   readonly fieldSize: number

@@ -1,0 +1,66 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import * as Stories from './Landscape.stories'
+import { GuideHeader } from './GuideHeader'
+import { LandscapeGallery } from './landscape/LandscapeExample'
+
+<Meta of={Stories} />
+
+<GuideHeader title="Landscape" />
+
+Shape a fabric surface with DOM elements, then light its folds with a directional light and two independent sources per figure. Each example isolates one part of the rendering model. Select **Playground** to edit both figures together.
+
+<LandscapeGallery />
+
+## Connect a page
+
+```sh
+npm install @neui-tools/landscape
+```
+
+```ts
+import { neuiLandscape } from '@neui-tools/landscape/vite'
+
+export default { plugins: [neuiLandscape()] }
+```
+
+Mark an element with `data-neui-landscape` and give it a size. CSS controls how far it lifts or depresses the surface and where its sources sit.
+
+```css
+[data-neui-landscape] {
+  width: 10rem;
+  height: 7rem;
+  border: 3px solid transparent;
+  border-radius: 24px;
+  --neui-support: backed;
+  --neui-contact: contour;
+  --neui-elevation: -1px;
+  --neui-light-at: 18%;
+  --neui-light-length: 6%;
+  --neui-light-strength: 5;
+  --neui-light-color: #ffbb72;
+}
+```
+
+## Place a canvas below a post-effect
+
+With the default settings, Landscape inserts a pointer-transparent overlay containing `canvas[data-neui-landscape-canvas]`. To supply the canvas, set `neuiLandscape({ canvasSelector: '#relief' })`. The client waits for the matching canvas and follows it through mount and replacement. Position and size this node in CSS and set its bitmap dimensions for the desired resolution.
+
+```html
+<section data-neui-landscape-stage style="position: relative; isolation: isolate">
+  <button data-neui-landscape>Focus me</button>
+  <canvas id="relief" width="640" height="240" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+</section>
+```
+
+```css
+#relief, .grain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#relief { z-index: 1; }
+.grain { z-index: 2; }
+```
+
+Try both fields in [Focus and grain](./iframe.html?viewMode=story&id=utilities-landscape--focus). Tab focus travels through the real inputs above the light.
+
+## Combine the controls
+
+The [full playground](./iframe.html?viewMode=story&id=utilities-landscape--playground) lets you position and resize figures A and B, change their material response, move and recolour four lights and adjust the shared illumination. Material tension, maximum curvature and SVG glyph preparation belong to the Vite build. The [package reference](https://github.com/bracketedrebels/neui/tree/main/packages/landscape) lists the CSS properties, integrations and model limits.

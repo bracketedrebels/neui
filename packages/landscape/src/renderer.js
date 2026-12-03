@@ -55,8 +55,8 @@ function filamentBounds(edges, radius, w, h, width, height) {
   return [x, y, Math.max(0, x1 - x), Math.max(0, y1 - y)]
 }
 
-export function createSurfaceRenderer(canvas, material, overlay = false) {
-  const gl = canvas.getContext('webgl2', { alpha: overlay, antialias: false, depth: false, stencil: false })
+export function createSurfaceRenderer(canvas, material, overlay = false, alpha = overlay) {
+  const gl = canvas.getContext('webgl2', { alpha, antialias: false, depth: false, stencil: false })
   if (!gl) throw Error('WebGL 2 недоступен')
   const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const maxAttachment = Math.min(maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
@@ -70,7 +70,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
   const lit = shared + ' receivers peaks albedo separateCasters shadowField'
   const mount = ' owners elevation power ownerId'
   const compositeUniforms =
-    'flatBackground overlayMode maskedReceivers receivers heightScales ceiling albedo baseLight transfer filaments stencil packShift sampleScale grooveBounds spare tint0 tint1 tint2 tint3 hot0 hot1 hot2 hot3'
+    'flatBackground overlayMode maskedReceivers receivers heightScales ceiling albedo baseLight transfer filaments stencil packShift sampleScale displayOrigin grooveBounds spare tint0 tint1 tint2 tint3 hot0 hot1 hot2 hot3'
   // Local-light programs are linked only on first use.
   const linked = []
   function defer(vertex, fragment, names) {
@@ -99,7 +99,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
       shader(lightComposite.replace('#version 300 es', '#version 300 es\n#define LIGHTS_ONLY')),
       compositeUniforms,
     ),
-    defer(fullVertex, displayFragment, 'lightMap sampleScale flatBackground overlayMode'),
+    defer(fullVertex, displayFragment, 'lightMap sampleScale displayOrigin flatBackground overlayMode'),
     defer(gatherVertex, shader(gatherFragment), 'atlas'),
     defer(fullVertex, scanFragment, 'counts stride'),
     defer(fullVertex, layoutFragment, 'counts budget'),
@@ -184,11 +184,13 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('Буфер рельефа недоступен')
     target.ready = true
   }
-  function resize(outputW, outputH, cssW, cssH, scale) {
-    if (canvas.width !== outputW) canvas.width = outputW
-    if (canvas.height !== outputH) canvas.height = outputH
-    const w = Math.min(limitW, Math.round(gl.drawingBufferWidth * scale))
-    const h = Math.min(limitH, Math.round(gl.drawingBufferHeight * scale))
+  function resize(outputW, outputH, cssW, cssH, scale, crop) {
+    if (!crop) {
+      if (canvas.width !== outputW) canvas.width = outputW
+      if (canvas.height !== outputH) canvas.height = outputH
+    }
+    const w = Math.min(limitW, Math.round((crop ? outputW : gl.drawingBufferWidth) * scale))
+    const h = Math.min(limitH, Math.round((crop ? outputH : gl.drawingBufferHeight) * scale))
     const next = lightGrid(w, h, cssW, cssH, maxTextureSize)
     const { w: gw, h: gh } = next
     if (width === w && height === h && sampling?.pitch === next.pitch) return
@@ -265,7 +267,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
   function sameBatch(previous, current) {
     return previous.length === current.length && previous.every((value, i) => value === current[i])
   }
-  function draw(actors, w, h, { dpr = 1, smooth = false, angle = 320, light = false, keyPower = 1 } = {}) {
+  function draw(actors, w, h, { dpr = 1, smooth = false, angle = 320, light = false, keyPower = 1, crop } = {}) {
     clearTimeout(refinementTimer)
     if (!(w > 0 && h > 0)) return
     const ratio = Math.min(2, dpr, limitW / w, limitH / h)
@@ -286,8 +288,12 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
     // Bound the *additional* full-scene texels; large monitors retain fractional
     // sampling density rather than losing all antialiasing at a size threshold.
     const sampleScale = narrow ? Math.min(2, Math.sqrt(1 + 1440000 / (outputW * outputH))) : 1
-    resize(outputW, outputH, w, h, sampleScale)
+    resize(outputW, outputH, w, h, sampleScale, crop)
     const displayW = gl.drawingBufferWidth, displayH = gl.drawingBufferHeight
+    const sx = crop ? (width * crop.w) / (w * displayW) : width / displayW
+    const sy = crop ? (height * crop.h) / (h * displayH) : height / displayH
+    const ox = crop ? crop.x * width / w : 0
+    const oy = crop ? (h - crop.y - crop.h) * height / h : 0
     gl.viewport(0, 0, width, height)
     const batches = [[], []],
       scales = [1, 1]
@@ -494,7 +500,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
         // A stopped crowd receives the same reconstruction as a static scene,
         // even in on-demand hosts which submit no frame after the last edit.
         refinementTimer = setTimeout(() => {
-          if (!gl.isContextLost()) draw(actors, w, h, { dpr, smooth, angle, light, keyPower })
+          if (!gl.isContextLost()) draw(actors, w, h, { dpr, smooth, angle, light, keyPower, crop })
         }, 140)
       }
     }
@@ -662,7 +668,8 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, grouped ? accumulation.fb : null)
       if (!grouped) gl.viewport(0, 0, displayW, displayH)
       use(pass)
-      gl.uniform2f(pass.u.sampleScale, grouped ? 1 : width / displayW, grouped ? 1 : height / displayH)
+      gl.uniform2f(pass.u.sampleScale, grouped ? 1 : sx, grouped ? 1 : sy)
+      if (!grouped) gl.uniform2f(pass.u.displayOrigin, ox, oy)
       if (!grouped && narrow) {
         gl.uniform4f(pass.u.grooveBounds, groove[0] * width / w, (h - groove[3]) * height / h,
           groove[2] * width / w, (h - groove[1]) * height / h)
@@ -708,7 +715,8 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
       bind(5, grouped ? accumulation : base)
       gl.viewport(0, 0, displayW, displayH)
       use(display)
-      gl.uniform2f(display.u.sampleScale, width / displayW, height / displayH)
+      gl.uniform2f(display.u.sampleScale, sx, sy)
+      gl.uniform2f(display.u.displayOrigin, ox, oy)
       gl.uniform1i(display.u.lightMap, 5)
       full()
     }
@@ -716,8 +724,15 @@ export function createSurfaceRenderer(canvas, material, overlay = false) {
     gl.activeTexture(gl.TEXTURE0)
     gl.bindVertexArray(null)
   }
-  function dispose() {
+  function dispose(clear = false) {
     clearTimeout(refinementTimer)
+    if (clear && !gl.isContextLost()) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.disable(gl.SCISSOR_TEST)
+      gl.colorMask(true, true, true, true)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+    }
     linked.forEach(p => gl.deleteProgram(p))
     targets.forEach((x) => {
       gl.deleteFramebuffer(x.fb)

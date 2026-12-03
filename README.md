@@ -5,7 +5,7 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 | Пакет | Для чего нужен |
 | --- | --- |
 | [@neui-tools/leaving](./packages/leaving) | CSS-переходы при удалении React-элементов, включая раскрывающиеся блоки и списки со стабильными ключами. |
-| [@neui-tools/landscape](./packages/landscape) | Рельеф DOM-элементов, общий свет и две независимые дуги. [Surface Lab](https://neui-surface-lab.dewyfrog69.chatgpt.site/) |
+| [@neui-tools/landscape](./packages/landscape) | Рельеф DOM-элементов, общий свет и две независимые дуги. [Примеры Landscape](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs) · [Surface Lab](https://neui-surface-lab.dewyfrog69.chatgpt.site/) |
 
 [Интерактивная документация](https://bracketedrebels.github.io/neui/?path=/docs/utilities-leaving--docs) · [npm](https://www.npmjs.com/package/@neui-tools/leaving)
 

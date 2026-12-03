@@ -1,6 +1,8 @@
 # @neui-tools/landscape
 
-Render cloth relief, cast shadows and two contour lights on DOM elements using one WebGL 2 canvas per document. The canvas ignores pointer events. A scene with no illumination is transparent. The standalone Surface Lab uses this package.
+Render cloth relief, cast shadows and two contour lights on DOM elements using one WebGL 2 canvas per document. The default overlay ignores pointer events. A scene with no illumination is transparent. The standalone Surface Lab uses this package.
+
+[Interactive examples and playground](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs)
 
 ## Connect
 
@@ -53,6 +55,32 @@ The Vite plugin prepares glyph distance fields and contour tracks at build time.
   --neui-light-at-2: 60%;
 }
 ```
+
+## Choose the canvas
+
+By default the Vite client creates one `canvas[data-neui-landscape-canvas]` inside the non-interactive overlay. Set `--neui-landscape-z` to change the stacking level of that layer.
+
+To place the effect inside your own stacking context, configure a selector at build time:
+
+```js
+neuiLandscape({ canvasSelector: '#relief' })
+```
+
+```html
+<section data-neui-landscape-stage style="position:relative; isolation:isolate">
+  <button class="neui-landscape groove">Focus me</button>
+  <canvas id="relief" width="640" height="240" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+</section>
+```
+
+```css
+#relief, .grain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#relief { z-index: 1; }
+.grain { z-index: 2; }
+```
+
+The client uses the first match of `document.querySelector(canvasSelector)` when it is a canvas. It waits while the target is missing and follows removal and replacement, including React route changes. Your application owns the node, its layout, accessibility, pointer behaviour and bitmap dimensions. Give it a dedicated drawing surface; for a responsive sharp bitmap size its width and height attributes to the CSS content size times the device pixel ratio. A positioning wrapper can carry padding and borders. The nearest stage scopes the actors, or the document supplies them when there is no stage. One selector binds one canvas per document.
 
 ## Runtime properties
 

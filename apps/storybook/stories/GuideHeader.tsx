@@ -5,6 +5,9 @@ export function GuideHeader({ title }: { title: string }) {
 
   return <header className="neui-guide-header sb-unstyled">
     <h1>{title}</h1>
+    <nav aria-label="Package guides">{['Leaving','Landscape'].map(name =>
+      <a key={name} aria-current={title === name ? 'page' : undefined}
+        href={'?path=/docs/utilities-' + name.toLowerCase() + '--docs'}>{name}</a>)}</nav>
     <a href="https://github.com/bracketedrebels/neui" aria-label="NEUI on GitHub">
       GitHub
     </a>

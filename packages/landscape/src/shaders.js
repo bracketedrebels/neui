@@ -639,12 +639,14 @@ vec4 displayPixel(vec3 rgb){
 // Average the exact source-texel area of one displayed pixel in linear light.
 const spatialResolve = `
 vec3 resolvePixel(ivec2 px,ivec2 size){
-  if(all(equal(sampleScale,vec2(1.))))return radianceAt(px);
-  if(all(equal(sampleScale,vec2(2.)))){
-    ivec2 p=2*px;
+  bool aligned=all(equal(fract(displayOrigin),vec2(0.)));
+  if(aligned && all(equal(sampleScale,vec2(1.))))return radianceAt(px+ivec2(displayOrigin));
+  if(aligned && all(equal(sampleScale,vec2(2.)))){
+    ivec2 p=2*px+ivec2(displayOrigin);
     return .25*(radianceAt(p)+radianceAt(p+ivec2(1,0))+radianceAt(p+ivec2(0,1))+radianceAt(p+1));
   }
-  vec2 lo=vec2(px)*sampleScale,hi=min(vec2(px+1)*sampleScale,vec2(size));
+  vec2 edge=vec2(px)*sampleScale+displayOrigin;
+  vec2 lo=max(edge,vec2(0.)),hi=min(edge+sampleScale,vec2(size));
   ivec2 begin=ivec2(lo),end=ivec2(ceil(hi));
   vec3 sum=vec3(0.);
   for(int y=begin.y;y<end.y;y++)for(int x=begin.x;x<end.x;x++){
@@ -652,7 +654,7 @@ vec3 resolvePixel(ivec2 px,ivec2 size){
     vec2 overlap=min(hi,vec2(p+1))-max(lo,vec2(p));
     sum+=radianceAt(p)*(overlap.x*overlap.y);
   }
-  return sum/(sampleScale.x*sampleScale.y);
+  return sum/max(.000001,(hi.x-lo.x)*(hi.y-lo.y));
 }
 `
 export const lightComposite =
@@ -664,6 +666,7 @@ uniform highp usampler2D stencil;
 uniform int packShift;
 uniform bool maskedReceivers;
 uniform vec2 sampleScale;
+uniform vec2 displayOrigin;
 #ifndef FLOAT_RECEIVERS
 uniform highp sampler2D spare;
 #endif
@@ -715,7 +718,7 @@ void main(){
   #ifdef LIGHTS_ONLY
     color=vec4(radianceAt(px),1.);
   #else
-    vec2 center=gl_FragCoord.xy*sampleScale;
+    vec2 center=(vec2(px)+.5)*sampleScale+displayOrigin;
     // Away from narrow cuts the diffuse transfer varies slowly. Filter the
     // static shading and filament coverage, then reconstruct irradiance once.
     if(any(greaterThan(sampleScale,vec2(1.))) &&
@@ -736,6 +739,7 @@ export const displayFragment =
   `
 uniform highp sampler2D lightMap;
 uniform vec2 sampleScale;
+uniform vec2 displayOrigin;
 out vec4 color;
 vec3 radianceAt(ivec2 p){return texelFetch(lightMap,p,0).rgb;}
 ${spatialResolve}

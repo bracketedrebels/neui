@@ -84,7 +84,9 @@ export function prepareGlyph(input) {
   }
 }
 
-export function neuiLandscape({ tension = 0.58, maxFaceCurvature = 0.55, glyphs = {} } = {}) {
+export function neuiLandscape({ tension = 0.58, maxFaceCurvature = 0.55, glyphs = {}, canvasSelector } = {}) {
+  if (canvasSelector !== undefined && (typeof canvasSelector !== 'string' || !canvasSelector.trim()))
+    throw Error('canvasSelector must be a non-empty CSS selector')
   for (const [name, value] of Object.entries({ tension, maxFaceCurvature }))
     if (!Number.isFinite(value) || value < 0 || value > 1) throw Error(name + ' must be in [0,1]')
   return {
@@ -106,7 +108,7 @@ export function neuiLandscape({ tension = 0.58, maxFaceCurvature = 0.55, glyphs 
       ].join('\n')
       if (key !== '\0' + id) return
       const prepared = Object.fromEntries(Object.entries(glyphs).map(([name, paths]) => [name, prepareGlyph(paths)]))
-      return 'export default ' + JSON.stringify({ tension, maxFaceCurvature, fieldSize, glyphs: prepared })
+      return 'export default ' + JSON.stringify({ tension, maxFaceCurvature, fieldSize, glyphs: prepared, canvasSelector })
     },
   }
 }
