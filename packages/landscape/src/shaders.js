@@ -1,4 +1,10 @@
 const head = '#version 300 es\nprecision highp float;\nprecision highp int;\n'
+const fitCorners = `
+float radiiFit(vec2 h,vec4 rx,vec4 ry){
+  return min(1.,min(min(2.*h.x/max(.001,rx.x+rx.y),2.*h.x/max(.001,rx.w+rx.z)),
+                    min(2.*h.y/max(.001,ry.x+ry.w),2.*h.y/max(.001,ry.y+ry.z))));
+}
+`
 export const fieldVertex =
   head +
   `
@@ -13,12 +19,17 @@ uniform vec2 viewport;
 uniform bool castersOnly;
 out vec2 local;
 flat out vec2 halfBox;
-flat out vec4 cornerX,cornerY,border,flags,material,meta;
+flat out vec4 cornerX,cornerY,border,flags,material,meta,faceX,faceY;
+${fitCorners}
 void main(){
   vec2 corner=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.;
   local=corner*(box.zw+profile.y+2.);
   gl_Position=vec4((box.xy+local)/viewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
   if(castersOnly && stamp.x>=512.)gl_Position=vec4(2.,2.,0.,1.);
+  // Corner radii at the inner edge of the bevel, fitted once per instance vertex.
+  faceX=max(rx-profile.x,0.);faceY=max(ry-profile.x,0.);
+  float fit=radiiFit(box.zw-profile.x,faceX,faceY);
+  faceX*=fit;faceY*=fit;
   halfBox=box.zw;cornerX=rx;cornerY=ry;border=widths;flags=shape;material=profile;meta=stamp;
 }`
 const packing = `
@@ -30,11 +41,12 @@ export const fieldFragment =
   `
 in vec2 local;
 flat in vec2 halfBox;
-flat in vec4 cornerX,cornerY,border,flags,material,meta;
+flat in vec4 cornerX,cornerY,border,flags,material,meta,faceX,faceY;
 uniform float heightScale;
 uniform highp sampler2DArray glyphs;
 out vec4 field;
 ${packing}
+${fitCorners}
 float cornerDistance(vec2 v,vec2 r,float exponent){
   float n=exponent==2.?length(v):exponent==4.?sqrt(length(v*v)):pow(dot(pow(v,vec2(exponent)),vec2(1.)),1./exponent);
   if(n<.00001)return -min(r.x,r.y);
@@ -61,6 +73,28 @@ float rounded(vec2 p,vec2 h,vec4 rx,vec4 ry,float exponent,bool symmetric){
     return cornerDistance(v,r,exponent);
   }
   return rect;
+}
+// (1-x²)(1-y²) gives a smooth rectangular face. In a rounded corner replace
+// the two independent edge factors (1-u)(1-v) with the superellipse 1-u-v.
+// The ratio joins the straight sections at 1 with zero first derivative.
+float cornerWeight(vec2 sideDistance,vec2 radius,float exponent){
+  if(any(lessThanEqual(radius,sideDistance)))return 1.;
+  vec2 q=1.-sideDistance/radius;
+  vec2 u=q*q;
+  if(exponent==4.)u*=u;
+  else if(exponent!=2.)u=pow(q,vec2(exponent));
+  return max(0.,1.-u.x-u.y)/max(1e-12,(1.-u.x)*(1.-u.y));
+}
+float boxFace(vec2 p,vec2 halfFace,float exponent,bool symmetric){
+  if(any(greaterThanEqual(abs(p),halfFace)))return 0.;
+  vec2 q=p/halfFace,axis=1.-q*q;
+  float dome=axis.x*axis.y;
+  if(symmetric)return dome*cornerWeight(halfFace-abs(p),vec2(faceX.x,faceY.x),exponent);
+  for(int i=0;i<4;i++){
+    vec2 side=vec2(i==0||i==3?-1.:1.,i<2?-1.:1.);
+    dome*=cornerWeight(halfFace-side*p,vec2(faceX[i],faceY[i]),exponent);
+  }
+  return dome;
 }
 void main(){
   float d,outline,inner=-1e10;
@@ -95,8 +129,7 @@ void main(){
       openingRadius=min(h.x,h.y);
       vec2 center=.5*vec2(border.w-border.y,border.x-border.z);
       vec4 ix=max(vec4(0.),cornerX-border.wyyw),iy=max(vec4(0.),cornerY-border.xxzz);
-      float fit=min(1.,min(min(2.*h.x/max(.001,ix.x+ix.y),2.*h.x/max(.001,ix.w+ix.z)),
-                           min(2.*h.y/max(.001,iy.x+iy.w),2.*h.y/max(.001,iy.y+iy.z))));
+      float fit=radiiFit(h,ix,iy);
       inner=-rounded(local-center,h,ix*fit,iy*fit,flags.w,meta.z>.5 && meta.w>.5);
     }
   }
@@ -121,9 +154,17 @@ void main(){
     }
   }
   else lift*=1.-smoothstep(-aa,aa,edge);
-  float crossSize=ring?min(min(halfBox.x,halfBox.y),thickness*.5):min(halfBox.x,halfBox.y)*(glyph?.17:1.);
-  float t=clamp((-edge-bevel)/max(.5,crossSize-bevel),0.,1.);
-  lift+=sign(e)*material.z*material.w*mag*t*(2.-t);
+  if(material.z!=0.){
+    float face;
+    if(!ring&&!glyph){
+      face=boxFace(local,halfBox-bevel,flags.w,meta.z>.5);
+    }else{
+      float crossSize=ring?min(min(halfBox.x,halfBox.y),thickness*.5):min(halfBox.x,halfBox.y)*.17;
+      float t=clamp((-edge-bevel)/max(.5,crossSize-bevel),0.,1.);
+      face=t*(2.-t);
+    }
+    lift+=e*material.z*material.w*face;
+  }
   float normalized=max(0.,lift)/heightScale;
   if(normalized<=0.)discard;
   gl_FragDepth=clamp(normalized,0.,1.);

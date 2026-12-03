@@ -94,6 +94,40 @@ test('reset restores the shallow inner ring and raised bevel, and the bevel can 
   await expect(actors).toHaveCSS('--neui-face-curvature', '-0.5')
 })
 
+test('the lit squircle face shades smoothly across its interior', async ({ page }) => {
+  await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--bevel')
+  const actor = page.locator('.ls-actor')
+  const curvature = page.getByRole('slider', { name: 'Face curvature' })
+  for (const value of ['-0.5', '1']) {
+    await curvature.fill(value)
+    await expect(async () => {
+      // Read the composited frame, including a WebGL canvas with a discarded drawing buffer.
+      const pixels = (await actor.screenshot({ scale: 'css' })).toString('base64')
+      const { contrast, largestStep } = await page.evaluate(async (png) => {
+        const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+        const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+        const canvas = new OffscreenCanvas(image.width, image.height)
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(image, 0, 0)
+        image.close()
+        // Exclude the bevel and cast shadow. The corner origins and both diagonals are inside.
+        const { data, width } = ctx.getImageData(18, 16, canvas.width - 36, canvas.height - 32)
+        let low = 255, high = 0, largestStep = 0
+        for (let i = 0; i < data.length; i += 4) {
+          const red = data[i]
+          low = Math.min(low, red)
+          high = Math.max(high, red)
+          if (i % (4 * width)) largestStep = Math.max(largestStep, Math.abs(red - data[i - 4]))
+          if (i >= 4 * width) largestStep = Math.max(largestStep, Math.abs(red - data[i - 4 * width]))
+        }
+        return { contrast: high - low, largestStep }
+      }, pixels)
+      expect(contrast).toBeGreaterThan(3)
+      expect(largestStep).toBeLessThan(5)
+    }).toPass({ timeout: 5000 })
+  }
+})
+
 test('lighting markers switch independently per figure and do not inherit from the stage', async ({ page }) => {
   await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--shadows')
   const actors = page.locator('.ls-actor')
