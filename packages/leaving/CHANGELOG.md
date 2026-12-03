@@ -1,5 +1,11 @@
 # @neui-tools/leaving
 
+## 0.0.2
+
+### Patch Changes
+
+- b6df452: Update the npm README to point readers to the English interactive guide and examples.
+
 ## 0.0.1
 
 ### Patch Changes
