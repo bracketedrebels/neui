@@ -5,6 +5,7 @@ export interface LandscapeConfig {
   readonly fieldSize: number
   readonly glyphs: Readonly<Record<string, {
     field: string
+    drape?: string
     openings?: string
     contours: readonly (readonly (readonly number[])[])[]
   }>>

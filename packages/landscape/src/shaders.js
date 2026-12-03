@@ -77,6 +77,15 @@ void main(){
     outline=d;
     if(flags.z<.5 && meta.z!=meta.y)
       outline=(texture(glyphs,vec3(sampleUv,meta.z)).r+beyond)*scale;
+    // The exact field fixes the contact and its lights. Only the free fabric
+    // uses the broad, smoothly varying field baked from the entire outline.
+    if(outline>0. && material.y>0.){
+      vec2 wide=clamp(uv,-4.,4.);
+      vec2 coord=wide/(1.+.75*abs(wide));
+      vec2 drapeUv=((coord*.5+.5)*(n-1.)+.5)/n;
+      float drape=texture(glyphs,vec3(drapeUv,meta.w)).r+length(uv-wide);
+      outline=mix(outline, max(0.,drape)*scale, smoothstep(0.,.09,outline/scale));
+    }
     inner=-d-thickness;
   }else{
     d=rounded(local,halfBox,cornerX,cornerY,flags.w,meta.z>.5);
@@ -95,7 +104,7 @@ void main(){
   float edge=ring?max(d,inner):d;
   // Keep the membrane continuous across enclosed openings.
   bool bridged=flags.z<.5&&(glyph||(ring&&all(greaterThan(border,vec4(.0001)))));
-  float freeEdge=bridged?outline:edge;
+  float freeEdge=bridged || (glyph && d>0.) ? outline : edge;
   float bevel=material.x,reach=material.y, e=flags.x, mag=abs(e);
   float aa=max(.25,.5*fwidth(edge));
   if(freeEdge>max(reach,aa) || mag==0.)discard;

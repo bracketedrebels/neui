@@ -1,39 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { examples, preset, storySlug } from './scenes'
 import type { Actor, Example, Lamp, Scene } from './scenes'
+import { attributes, figureUtilities, highlights, sceneUtilities, variableName } from './utilities'
+import type { Utility } from './utilities'
 import './landscape.css'
 
-type Style = CSSProperties & Record<`--${string}`, string | number>
-function actorStyle(a: Actor): Style {
-  const style: Style = {
-    left: a.x + '%',
-    top: a.y + '%',
-    width: a.width,
-    height: a.shape === 'circle' ? a.width : a.height,
-    borderRadius: a.shape === 'circle' ? '50%' : a.radius,
-    borderWidth: a.border,
-    '--corner-fallback': a.shape === 'squircle' ? 'squircle' : 'round',
-    '--neui-glyph': a.shape === 'glyph' ? 'chevron' : 'none',
-    '--neui-contact': a.contact,
-    '--neui-contour-width': a.autoWidth ? 'auto' : a.contourWidth + 'px',
-    '--neui-support': a.support,
-    '--neui-elevation': a.elevation + 'px',
-    '--neui-face-curvature': a.curvature,
-    '--neui-bevel': a.bevel + 'px',
-    '--neui-cast-shadow': a.casts ? 'on' : 'off',
-    '--neui-receive-light': a.receives ? 'on' : 'off',
-  }
-  for (const [i, lamp] of a.lamps.entries()) {
-    const suffix = i === 1 ? '-2' : ''
-    style[`--neui-light-at${suffix}`] = lamp.at + '%'
-    style[`--neui-light-length${suffix}`] = lamp.length + '%'
-    style[`--neui-light-color${suffix}`] = lamp.color
-    style[`--neui-light-strength${suffix}`] = lamp.power
-  }
-  return style
-}
-function View({ scene, focus, onFocus }: { scene: Scene; focus: boolean; onFocus: (second: boolean) => void }) {
+function View({ scene }: { scene: Scene }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const canvas = ref.current!
@@ -50,42 +22,65 @@ function View({ scene, focus, onFocus }: { scene: Scene; focus: boolean; onFocus
     observer.observe(canvas)
     return () => observer.disconnect()
   }, [])
-  const style: Style = {
-    '--neui-global-light-angle': scene.angle + 'deg',
-    '--neui-global-light-power': scene.power,
-    '--neui-smooth-joints': scene.smooth ? 'on' : 'off',
-    '--neui-cloth-theme': scene.light ? 'light' : 'dark',
-  }
+  const stage = attributes(sceneUtilities(scene))
   return (
     <div
-      className={'ls-stage' + (scene.light ? ' ls-light' : '')}
-      style={style}
+      className={'ls-stage ' + stage.className + (scene.light ? ' ls-light' : '')}
+      style={stage.style}
       data-neui-landscape-stage=""
-      data-neui-landscape-solid={focus ? undefined : ''}
+      data-neui-landscape-solid=""
     >
-      {scene.actors.map(
-        (a, i) =>
-          a.enabled && (
-            <div
-              key={i}
-              data-neui-landscape=""
-              data-shape={a.shape}
-              className={'ls-actor' + (focus ? ' ls-tracking' : '')}
-              style={actorStyle(a)}
-            />
-          ),
-      )}
+      {scene.actors.map((a, i) => {
+        if (!a.enabled) return null
+        const props = attributes(figureUtilities(a))
+        return <div key={i} data-shape={a.shape} className={'ls-actor ' + props.className} style={props.style} />
+      })}
       <canvas id="landscape-demo-canvas" ref={ref} aria-hidden="true" />
-      {focus && (
-        <>
-          <div className="ls-grain" aria-hidden="true" />
-          <div className="ls-fields">
-            <input aria-label="First field" placeholder="First field" onFocus={() => onFocus(false)} />
-            <input aria-label="Second field" placeholder="Second field" onFocus={() => onFocus(true)} />
-          </div>
-        </>
-      )}
     </div>
+  )
+}
+function AppliedUtilities({ scene, example }: { scene: Scene; example: Example }) {
+  const groups = [
+    { label: 'Scene', bindings: sceneUtilities(scene) },
+    ...scene.actors.flatMap((actor, i) =>
+      actor.enabled ? [{ label: i ? 'Figure B' : 'Figure A', bindings: figureUtilities(actor) }] : [],
+    ),
+  ]
+  function entry([name, value]: Utility) {
+    return (
+      <li key={name}>
+        <code>{name}</code>
+        {value !== undefined && (
+          <span>
+            {variableName(name)} = {value}
+          </span>
+        )}
+      </li>
+    )
+  }
+  return (
+    <section className="ls-applied" aria-label="Applied utilities">
+      {groups.map(({ label, bindings }) => {
+        const shown = Object.entries(bindings).filter(([key]) => highlights[example].some((k) => k === key))
+        return (
+          shown.length > 0 && (
+            <div key={label}>
+              <h3>{label}</h3>
+              <ul>{shown.map(([, binding]) => entry(binding))}</ul>
+            </div>
+          )
+        )
+      })}
+      <details>
+        <summary>All applied classes and values</summary>
+        {groups.map(({ label, bindings }) => (
+          <div key={label}>
+            <h3>{label}</h3>
+            <ul>{Object.values(bindings).map(entry)}</ul>
+          </div>
+        ))}
+      </details>
+    </section>
   )
 }
 function Range({
@@ -95,6 +90,7 @@ function Range({
   max,
   step = 1,
   unit = '',
+  binding,
   change,
 }: {
   label: string
@@ -103,6 +99,7 @@ function Range({
   max: number
   step?: number
   unit?: string
+  binding: Utility
   change: (n: number) => void
 }) {
   return (
@@ -122,6 +119,7 @@ function Range({
         value={value}
         onChange={(e) => change(e.target.valueAsNumber)}
       />
+      <code className="ls-control-class">{binding[0]}</code>
     </label>
   )
 }
@@ -159,6 +157,9 @@ export function LandscapeExample({ example }: { example: Example }) {
   const [index, setIndex] = useState(0)
   const a = scene.actors[index],
     full = example === 'playground'
+  const chosen = figureUtilities(a),
+    second = figureUtilities(scene.actors[1]),
+    shared = sceneUtilities(scene)
   const shows = (...cases: Example[]) => full || cases.includes(example)
   const update = (patch: Partial<Scene>) => setScene((prev) => ({ ...prev, ...patch }))
   function actor(patch: Partial<Actor>, i = index) {
@@ -173,19 +174,12 @@ export function LandscapeExample({ example }: { example: Example }) {
     lamps[i] = { ...lamps[i], ...patch }
     actor({ lamps })
   }
-  function track(second: boolean) {
-    // The rounded path starts on the top midpoint and travels clockwise.
-    const lamps: [Lamp, Lamp] = [
-      { ...a.lamps[0], at: second ? 25 : 19 },
-      { ...a.lamps[1], at: second ? 69 : 75 },
-    ]
-    actor({ lamps })
-  }
   return (
     <section className="ls-example sb-unstyled" aria-label={examples[example][0]}>
       <h2>{examples[example][0]}</h2>
       <p>{examples[example][1]}</p>
-      <View scene={scene} focus={example === 'focus'} onFocus={track} />
+      <View scene={scene} />
+      <AppliedUtilities scene={scene} example={example} />
       <div className="ls-controls">
         {full && (
           <fieldset>
@@ -211,6 +205,7 @@ export function LandscapeExample({ example }: { example: Example }) {
             <legend>Geometry</legend>
             {shows('circle', 'glyph') && (
               <Range
+                binding={chosen.width}
                 label={a.shape === 'circle' ? 'Diameter' : 'Width'}
                 value={a.width}
                 min={48}
@@ -219,8 +214,9 @@ export function LandscapeExample({ example }: { example: Example }) {
                 change={(width) => actor({ width })}
               />
             )}
-            {full && a.shape !== 'circle' && (
+            {full && a.shape === 'squircle' && (
               <Range
+                binding={chosen.height}
                 label="Height"
                 value={a.height}
                 min={48}
@@ -231,6 +227,7 @@ export function LandscapeExample({ example }: { example: Example }) {
             )}
             {shows('squircle') && (
               <Range
+                binding={chosen.radius}
                 label="Corner radius"
                 value={a.radius}
                 max={96}
@@ -240,6 +237,7 @@ export function LandscapeExample({ example }: { example: Example }) {
             )}
             {shows('overlap', 'nested') && (
               <Range
+                binding={full ? chosen.x : second.x}
                 label={full ? 'Horizontal position' : 'Figure B position'}
                 value={full ? a.x : scene.actors[1].x}
                 max={100}
@@ -247,7 +245,16 @@ export function LandscapeExample({ example }: { example: Example }) {
                 change={(x) => actor({ x }, full ? index : 1)}
               />
             )}
-            {full && <Range label="Vertical position" value={a.y} max={100} unit="%" change={(y) => actor({ y })} />}
+            {full && (
+              <Range
+                binding={chosen.y}
+                label="Vertical position"
+                value={a.y}
+                max={100}
+                unit="%"
+                change={(y) => actor({ y })}
+              />
+            )}
           </fieldset>
         )}
         {shows('support', 'bevel', 'contour', 'nested') && (
@@ -270,13 +277,21 @@ export function LandscapeExample({ example }: { example: Example }) {
               />
             )}
             {shows('contour') && (
-              <Range label="Border width" value={a.border} max={40} unit=" px" change={(border) => actor({ border })} />
+              <Range
+                binding={chosen.border}
+                label="Border width"
+                value={a.border}
+                max={40}
+                unit=" px"
+                change={(border) => actor({ border })}
+              />
             )}
             {full && (
               <>
                 <Toggle label="Use DOM border" checked={a.autoWidth} change={(autoWidth) => actor({ autoWidth })} />
                 {!a.autoWidth && (
                   <Range
+                    binding={chosen.thickness}
                     label="Contour width"
                     value={a.contourWidth}
                     max={40}
@@ -288,6 +303,7 @@ export function LandscapeExample({ example }: { example: Example }) {
             )}
             {shows('support', 'nested') && (
               <Range
+                binding={example === 'nested' ? second.elevation : chosen.elevation}
                 label={example === 'nested' ? 'Inner ring elevation' : 'Elevation'}
                 min={-32}
                 max={32}
@@ -299,6 +315,7 @@ export function LandscapeExample({ example }: { example: Example }) {
             {shows('bevel') && (
               <>
                 <Range
+                  binding={chosen.curvature}
                   label="Face curvature"
                   value={a.curvature}
                   min={-1}
@@ -306,7 +323,14 @@ export function LandscapeExample({ example }: { example: Example }) {
                   step={0.05}
                   change={(curvature) => actor({ curvature })}
                 />
-                <Range label="Bevel" value={a.bevel} max={16} unit=" px" change={(bevel) => actor({ bevel })} />
+                <Range
+                  binding={chosen.bevel}
+                  label="Bevel"
+                  value={a.bevel}
+                  max={16}
+                  unit=" px"
+                  change={(bevel) => actor({ bevel })}
+                />
               </>
             )}
           </fieldset>
@@ -316,9 +340,17 @@ export function LandscapeExample({ example }: { example: Example }) {
             (i === 0 ? shows('point', 'arc', 'twoPoints', 'twoArcs', 'glyph') : shows('twoPoints', 'twoArcs')) && (
               <fieldset key={i}>
                 <legend>Source {i + 1}</legend>
-                <Range label="Start" value={source.at} max={100} unit="%" change={(at) => lamp(i, { at })} />
+                <Range
+                  binding={i ? chosen.at2 : chosen.at}
+                  label="Start"
+                  value={source.at}
+                  max={100}
+                  unit="%"
+                  change={(at) => lamp(i, { at })}
+                />
                 {shows('arc', 'twoArcs') && (
                   <Range
+                    binding={i ? chosen.length2 : chosen.length}
                     label="Length"
                     value={source.length}
                     max={100}
@@ -329,6 +361,7 @@ export function LandscapeExample({ example }: { example: Example }) {
                 {full && (
                   <>
                     <Range
+                      binding={i ? chosen.power2 : chosen.power}
                       label="Strength"
                       value={source.power}
                       max={10}
@@ -359,8 +392,16 @@ export function LandscapeExample({ example }: { example: Example }) {
           <legend>Scene</legend>
           {shows('global') && (
             <>
-              <Range label="Direction" value={scene.angle} max={360} unit="°" change={(angle) => update({ angle })} />
               <Range
+                binding={shared.angle}
+                label="Direction"
+                value={scene.angle}
+                max={360}
+                unit="°"
+                change={(angle) => update({ angle })}
+              />
+              <Range
+                binding={shared.globalPower}
                 label="Global power"
                 value={scene.power}
                 max={5}

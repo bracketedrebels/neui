@@ -37,6 +37,7 @@ function stamp(field, actor, material, id) {
     inner = rim && roundedBox(w, h, actor.radii, widths)
   const scale = Math.min(w, h) / 2
   const openingRadius = glyph || !inner ? scale : Math.min(inner.w, inner.h) / 2
+  const drapeGlyph = glyph && { n: glyph.n, grid: glyph.drapeGrid }
   const spanGlyph = glyph?.spanGrid && { n: glyph.n, grid: glyph.spanGrid }
   const bridged = !actor.backed && (glyph || (rim && widths.every((n) => n > 0.0001)))
   const cross = rim ? Math.min(scale, thickness / 2) : scale * (glyph ? 0.17 : 1)
@@ -56,20 +57,27 @@ function stamp(field, actor, material, id) {
     const py = (j + 0.5) / sy - y
     for (let i = left; i < right; i++) {
       const px = (i + 0.5) / sx - x
-      let edge, outline
+      let edge, outline, exteriorGlyph = false
       if (glyph) {
         const u = px / scale,
           v = py / scale
         const beyond = Math.hypot(u - clamp(u, -1, 1), v - clamp(v, -1, 1))
         const d = (glyphDistance(glyph, u, v) + beyond) * scale
+        exteriorGlyph = d > 0
         outline = bridged && spanGlyph ? (glyphDistance(spanGlyph, u, v) + beyond) * scale : d
         edge = rim ? Math.max(d, -d - thickness) : d
+        if (outline > 0 && span > 0) {
+          const ax = clamp(u, -4, 4), ay = clamp(v, -4, 4)
+          const drape = glyphDistance(drapeGlyph, ax / (1 + 0.75 * Math.abs(ax)), ay / (1 + 0.75 * Math.abs(ay)))
+            + Math.hypot(u - ax, v - ay)
+          outline += (Math.max(0, drape) * scale - outline) * smoothStep(0, 0.09, outline / scale)
+        }
       } else {
         outline = distanceToBox(outer, px, py, exponent)
         edge = inner ? Math.max(outline, -distanceToBox(inner, px, py, exponent)) : outline
       }
       if (refine && Math.abs(edge) < band) field.edgeTiles[(j >> 3) * field.cols + (i >> 3)] = 1
-      const free = bridged ? outline : edge
+      const free = bridged || exteriorGlyph ? outline : edge
       if (free > Math.max(span, aa)) continue
       const contact = Math.abs(e) - bevel + clamp(-edge, 0, bevel)
       let cloth

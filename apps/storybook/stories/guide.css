@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@neui-tools/leaving/tailwind.css";
+@import "@neui-tools/landscape/tailwind.css";
+@source "./landscape";
 
 .sbdocs.sbdocs-wrapper { padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 5vw, 2.5rem); }
 .sbdocs.sbdocs-content { max-width: 48rem; min-width: 0; }

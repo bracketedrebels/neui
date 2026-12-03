@@ -139,13 +139,14 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
   gl.activeTexture(gl.TEXTURE3)
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, glyphTexture)
   const glyphs = Object.values(material.glyphs)
-  const layers = glyphs.length + glyphs.filter((glyph) => glyph.spanGrid).length
+  const layers = 2 * glyphs.length + glyphs.filter((glyph) => glyph.spanGrid).length
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R16F, material.fieldSize, material.fieldSize, Math.max(1, layers))
   function uploadGlyph(layer, n, grid) {
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, n, n, 1, gl.RED, gl.FLOAT, grid)
   }
   for (const glyph of glyphs) {
     uploadGlyph(glyph.layer, material.fieldSize, glyph.grid)
+    uploadGlyph(glyph.drapeLayer, material.fieldSize, glyph.drapeGrid)
     if (glyph.spanGrid) uploadGlyph(glyph.spanLayer, material.fieldSize, glyph.spanGrid)
   }
   function filter(target, kind) {
@@ -332,7 +333,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
         i % 256 + (a.receiveLight === false ? 256 : 0) + (a.castShadow === false ? 512 : 0),
         a.glyph?.layer ?? -1,
         a.glyph ? a.glyph.spanLayer ?? a.glyph.layer : +sameRadii,
-        +sameWidths,
+        a.glyph ? a.glyph.drapeLayer : +sameWidths,
       )
     })
     function use(pass) {

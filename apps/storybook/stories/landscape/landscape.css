@@ -45,8 +45,7 @@
 .ls-stage.ls-light {
   background: #d7d6d1;
 }
-.ls-stage canvas,
-.ls-grain {
+.ls-stage canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -65,41 +64,7 @@
 }
 .ls-actor[data-shape='squircle'] {
   corner-shape: squircle;
-}
-.ls-tracking {
-  transition:
-    --neui-light-at 200ms ease-out,
-    --neui-light-at-2 200ms ease-out;
-}
-.ls-grain {
-  z-index: 2;
-  opacity: 0.13;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 96 96' width='96' height='96' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h96v96H0z'/%3E%3C/svg%3E");
-}
-.ls-fields {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: 50%;
-  width: 164px;
-  transform: translate(-50%, -50%);
-  display: grid;
-  gap: 0.5rem;
-}
-.ls-fields input {
-  min-width: 0;
-  font: inherit;
-  padding: 0.3rem 0.6rem;
-  color: white;
-  border: 1px solid #ffffff50;
-  border-radius: 0.4rem;
-  background: #323c40;
-}
-.ls-fields input::placeholder {
-  color: #d9e1df;
-}
-.ls-fields input:focus-visible {
-  outline: 1px solid #ffe4ad;
+  --corner-fallback: squircle;
 }
 .ls-controls {
   display: grid;
@@ -152,8 +117,46 @@
   justify-self: start;
   cursor: pointer;
 }
-@media (prefers-reduced-motion: reduce) {
-  .ls-tracking {
-    transition: none;
-  }
+.ls-applied {
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+}
+.ls-applied h3 {
+  font:
+    600 0.85rem/1.5 system-ui,
+    sans-serif;
+  margin: 0.35rem 0;
+}
+.ls-applied ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.ls-applied li {
+  display: grid;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.3rem;
+  background: #edf4f0;
+  overflow-wrap: anywhere;
+}
+.ls-applied li span {
+  color: #485e52;
+  font-size: 0.78rem;
+}
+.ls-applied details {
+  margin-top: 0.55rem;
+}
+.ls-applied summary {
+  cursor: pointer;
+  color: #205e4a;
+}
+
+.ls-control-class {
+  grid-column: 1 / -1;
+  color: #485e52;
+  font-size: 0.73rem;
+  overflow-wrap: anywhere;
 }
