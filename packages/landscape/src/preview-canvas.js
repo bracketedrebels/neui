@@ -7,7 +7,6 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay, 
     local,
     latest,
     pending,
-    signature,
     sent,
     busy = false,
     disposed = false
@@ -83,9 +82,6 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay, 
     draw(actors, w, h, settings) {
       if (!(w > 0 && h > 0) || disposed) return
       const request = { actors: actors.map((a) => ({ ...a, glyph: glyphNames.get(a.glyph) })), w, h, ...settings, overlay }
-      const key = JSON.stringify(request)
-      if (key === signature) return
-      signature = key
       pending = latest = request
       submit()
     },

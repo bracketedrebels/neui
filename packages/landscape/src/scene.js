@@ -59,11 +59,17 @@ function rgb(value) {
   colors.set(color, result)
   return result
 }
-export function readActor(node, origin, material) {
+// Transformed DOMRects can vary by a few floating-point units during a shared scroll.
+// Compare against the last accepted measurement so genuine subpixel motion accumulates.
+export function stableCssPixel(value, previous) {
+  return Math.abs(value - previous) < 1 / 1024 ? previous : value
+}
+
+export function readActor(node, origin, material, previous) {
   const rect = node.getBoundingClientRect(),
     css = getComputedStyle(node),
-    w = rect.width,
-    h = rect.height
+    w = stableCssPixel(rect.width, previous?.w),
+    h = stableCssPixel(rect.height, previous?.h)
   const radii = fitRadii(
     w,
     h,
@@ -83,8 +89,8 @@ export function readActor(node, origin, material) {
     color: rgb(css.getPropertyValue('--neui-light-color' + s)),
   }))
   return {
-    x: rect.left - origin.left + w / 2,
-    y: rect.top - origin.top + h / 2,
+    x: stableCssPixel(rect.left - origin.left + w / 2, previous?.x),
+    y: stableCssPixel(rect.top - origin.top + h / 2, previous?.y),
     w,
     h,
     radii,

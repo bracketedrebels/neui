@@ -219,6 +219,9 @@ test('the Vite client follows canvas replacement and paints relief into the sele
       return high - low
     })
   await expect.poll(painted).toBeGreaterThan(10)
+  // Reassigning the bitmap dimensions clears its pixels even when the scene key is identical.
+  await canvas.evaluate((el: HTMLCanvasElement) => { el.width = el.width })
+  await expect.poll(painted).toBeGreaterThan(10)
   await canvas.evaluate((el) => {
     el.before(document.createElement('i'))
     el.remove()
