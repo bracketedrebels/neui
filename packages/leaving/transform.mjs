@@ -71,7 +71,7 @@ export function transformLeaving(code, id, aliases = new Set()) {
       : node.type === 'ArrowFunctionExpression' && renderBodies.has(node.body) ? node.body : null
     if (!supported(expression, aliases)) return
     edits.appendLeft(expression.start, alias + '(')
-    edits.appendLeft(expression.end, ')')
+    edits.appendLeft(expression.end, expression.type === 'CallExpression' ? ', true)' : ')')
   })
   if (!edits.hasChanged()) return
   edits.appendLeft(program.directives.at(-1)?.end ?? program.interpreter?.end ?? 0,
