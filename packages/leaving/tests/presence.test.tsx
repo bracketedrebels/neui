@@ -1,3 +1,4 @@
+import { presence } from '@neui-tools/leaving/presence'
 import { createRef, StrictMode } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -102,4 +103,46 @@ it('shares a subtree query per list commit and waits independently for each leav
   app.rerender(view([]))
   expect(read.mock.calls).toEqual([[{ subtree: true }], [{ subtree: true }]])
   expect(list.childElementCount).toBe(0)
+})
+
+it('keeps keyed refs attached during exit and supplies fresh callbacks on Undo', async () => {
+  const ref = vi.fn((_node: HTMLButtonElement | null) => {})
+  const click = vi.fn()
+  const view = (ids: string[], count: number) => <main>{ids.map(id =>
+    <button key={id} ref={ref} className="leaving:opacity-0" onClick={() => click(count)}>{id}</button>
+  )}</main>
+  const app = render(view(['A'], 1))
+  const button = app.getByRole('button')
+  let finish!: () => void
+  Object.defineProperty(button, 'getAnimations', { value: () => [{
+    transitionProperty: 'opacity', effect: { target: button }, finished: new Promise<void>(resolve => { finish = resolve }),
+  }] })
+  app.rerender(view([], 2))
+  app.rerender(view(['A'], 3))
+  await act(async () => finish())
+  app.getByRole('button').click()
+  expect(click).toHaveBeenCalledWith(3)
+  expect(ref.mock.calls).toEqual([[button]])
+  app.rerender(view([], 4))
+  await act(async () => finish())
+  expect(ref.mock.calls).toEqual([[button], [null]])
+})
+
+it('preserves host identity across mapped and conditional returns with overlapping keys', async () => {
+  const view = (mapped: boolean) => presence(mapped
+    ? ['x', '$x'].map(id => <b key={id}>{id}</b>)
+    : <i key="x">replacement</i>, mapped)
+  const app = render(view(true))
+  const original = app.getByText('x')
+  const sibling = app.getByText('$x')
+  const finished = new Promise<void>(() => {})
+  Object.defineProperty(app.container, 'getAnimations', { value: () => [original, sibling].map(target => ({
+    transitionProperty: 'opacity', effect: { target }, finished,
+  })) })
+  app.rerender(view(false))
+  expect(app.container.querySelector('i')?.textContent).toBe('replacement')
+  expect(original.isConnected).toBe(true)
+  app.rerender(view(true))
+  expect(app.getByText('x')).toBe(original)
+  expect(app.getByText('$x')).toBe(sibling)
 })

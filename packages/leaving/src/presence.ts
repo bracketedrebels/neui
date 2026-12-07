@@ -82,12 +82,108 @@ function flushExits(pending: Set<PendingExit>) {
   }
 }
 
+function hostRef(element: Host): Ref<HTMLElement> | undefined {
+  // Read data properties to avoid triggering React's development-only ref accessors.
+  return Object.getOwnPropertyDescriptor(element.props, 'ref')?.value ??
+    Object.getOwnPropertyDescriptor(element, 'ref')?.value
+}
+
+interface Attachment {
+  node: HTMLElement | null
+  ref: (node: HTMLElement | null) => void | (() => void)
+}
+
+function attach(userRef: Ref<HTMLElement> | undefined): Attachment {
+  const attachment: Attachment = {
+    node: null,
+    ref(node) {
+      attachment.node = node
+      if (typeof userRef === 'function') {
+        // React 19 callback refs can return a cleanup instead of receiving null.
+        const cleanup: unknown = userRef(node)
+        if (typeof cleanup === 'function') return () => { attachment.node = null; cleanup() }
+      } else if (userRef) {
+        (userRef as { current: HTMLElement | null }).current = node
+      }
+    },
+  }
+  return attachment
+}
+
+interface ListEntry extends Entry {
+  renderKey: string
+  userRef?: Ref<HTMLElement>
+  attachment?: Attachment
+}
+
+// The exit entry itself identifies this particular departure across reorder and Undo.
+function ListPresence({ children }: { children?: ReactNode }) {
+  const committed = useRef<ListEntry[]>([])
+  const [retired] = useState(() => new WeakSet<Entry>())
+  const [waiting] = useState(() => new Map<ListEntry, PendingExit>())
+  const [, refresh] = useState(0)
+  const previous = committed.current
+  const next = incoming(children)
+  const stable = next.length === previous.length &&
+    next.every((item, index) => item.id === previous[index].id && !previous[index].leaving)
+  const entries = stable ? next : reconcile(previous, next)
+  const previousById = stable ? undefined : new Map(previous.map(item => [item.id, item]))
+  const usedKeys = stable ? undefined : new Set(previous.map(item => item.renderKey))
+  const visible: ListEntry[] = []
+  const hosts: ReactElement[] = []
+
+  for (const [index, item] of entries.entries()) {
+    if (item.leaving && retired.has(item)) continue
+    const old = stable ? previous[index] : previousById?.get(item.id)
+    const element = item.element
+    const userRef = hostRef(element)
+    let renderKey = old?.renderKey ?? String(element.key ?? item.id)
+    // An old tag and its replacement can coexist under the same author key during exit.
+    if (!old && usedKeys) {
+      while (usedKeys.has(renderKey)) renderKey = '$' + renderKey
+      usedKeys.add(renderKey)
+    }
+    const attachment = userRef || item.leaving
+      ? (old && old.userRef === userRef && old.attachment) || attach(userRef)
+      : undefined
+    // Reuse a committed exit unchanged; live and newly exiting entries belong to this render.
+    const entry = old === item ? old : Object.assign(item, { renderKey, attachment, userRef })
+    visible.push(entry)
+    hosts.push(attachment || renderKey !== element.key ? cloneElement(element, {
+      key: renderKey, ...(attachment && { ref: attachment.ref }),
+      ...(item.leaving && { 'data-leaving': 'true', inert: inertValue, 'aria-hidden': true }),
+    }) : element)
+  }
+
+  useCommit(() => {
+    committed.current = visible
+    if (stable && !waiting.size) return
+    const exits = new Set(visible.filter(item => item.leaving))
+    for (const [item, request] of waiting) {
+      if (exits.has(item)) continue
+      request.cancel?.()
+      waiting.delete(item)
+    }
+    const pending = new Set<PendingExit>()
+    for (const item of exits) {
+      if (waiting.has(item) || !item.attachment?.node) continue
+      const request = { node: item.attachment.node, done: () => { retired.add(item); refresh(n => n + 1) } }
+      waiting.set(item, request)
+      pending.add(request)
+    }
+    flushExits(pending)
+  })
+  useCommit(() => () => {
+    for (const request of waiting.values()) request.cancel?.()
+    waiting.clear()
+  }, [waiting])
+  return createElement(Fragment, null, hosts, typeof children === 'number' || typeof children === 'string' ? children : null)
+}
+
 function RetainedHost({ entry, remove, pending }: { entry: Entry; remove: (entry: Entry) => void; pending?: Set<PendingExit> }) {
   const node = useRef<HTMLElement>(null)
   const { element, leaving } = entry
-  // In React 19 ref is a prop. Reading the old accessor logs a deprecation warning.
-  const userRef: Ref<HTMLElement> | undefined = Object.getOwnPropertyDescriptor(element.props, 'ref')?.value ??
-    Object.getOwnPropertyDescriptor(element, 'ref')?.value
+  const userRef = hostRef(element)
   useImperativeHandle(userRef, () => node.current!, [userRef])
   const exit = leaving ? entry : undefined
   useCommit(() => {
@@ -104,7 +200,7 @@ function RetainedHost({ entry, remove, pending }: { entry: Entry; remove: (entry
   return cloneElement(element, { ref: node, ...(leaving ? { 'data-leaving': 'true', inert: inertValue, 'aria-hidden': true } : {}) })
 }
 
-function Presence({ children, list }: { children?: ReactNode; list: boolean }) {
+function TrackedPresence({ children, list }: { children?: ReactNode; list: boolean }) {
   const pending = useMemo(() => list ? new Set<PendingExit>() : undefined, [list])
   useCommit(() => { if (pending) flushExits(pending) })
   const [state, setState] = useState(() => ({ input: children, entries: incoming(children) }))
@@ -117,6 +213,13 @@ function Presence({ children, list }: { children?: ReactNode; list: boolean }) {
     ? { ...current, entries: current.entries.filter(item => item !== entry) } : current), [])
   const hosts = entries.map(entry => createElement(RetainedHost, { key: entry.id, entry, remove, pending }))
   return createElement(Fragment, null, hosts, typeof children === 'number' || typeof children === 'string' ? children : null)
+}
+
+function Presence(props: { children?: ReactNode; list: boolean }) {
+  // A component may switch between a mapped return and a single conditional return.
+  // Keep the mounted boundary and its retained nodes across that switch.
+  const [Boundary] = useState(() => props.list ? ListPresence : TrackedPresence)
+  return createElement(Boundary, props)
 }
 
 /** Emitted at statically marked JSX render sites. Adds no DOM wrapper. */
