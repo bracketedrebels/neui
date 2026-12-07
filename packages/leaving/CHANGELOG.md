@@ -1,5 +1,11 @@
 # @neui-tools/leaving
 
+## 0.0.4
+
+### Patch Changes
+
+- 09a5936: Render live keyed list items directly in React to reduce work when the parent updates. Leaving rows retain their native nodes, local state and refs through exit and Undo.
+
 ## 0.0.3
 
 ### Patch Changes

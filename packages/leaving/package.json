@@ -1,6 +1,6 @@
 {
   "name": "@neui-tools/leaving",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "CSS-driven exit transitions for React, Tailwind CSS and Vite.",
   "type": "module",
   "license": "ISC",
