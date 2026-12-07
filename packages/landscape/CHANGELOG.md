@@ -1,5 +1,11 @@
 # @neui-tools/landscape
 
+## 0.1.1
+
+### Patch Changes
+
+- cb34ce7: Reuse the rendered relief and contour lights when a canvas and its figures scroll together, including fractional scroll offsets and returning to a previously visible scene.
+
 ## 0.1.0
 
 ### Minor Changes
