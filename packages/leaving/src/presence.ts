@@ -1,4 +1,4 @@
-import { cloneElement, createElement, Fragment, isValidElement, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, version } from 'react'
+import { cloneElement, createElement, Fragment, isValidElement, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, version } from 'react'
 import type { ReactElement, ReactNode, Ref } from 'react'
 
 const useCommit = typeof document === 'undefined' ? useEffect : useLayoutEffect
@@ -38,11 +38,11 @@ function milliseconds(css: string) {
   return css.split(',').map(raw => Number.parseFloat(raw) * (raw.trim().endsWith('ms') ? 1 : 1000))
 }
 
-function waitForExit(node: Element, done: () => void) {
+function waitForExit(node: Element, done: () => void, animations?: Animation[]) {
   let live = true
-  if (typeof node.getAnimations === 'function') {
+  if (animations || typeof node.getAnimations === 'function') {
     // The browser resolves the leaving style, including delayed and reversed transitions.
-    const transitions = node.getAnimations().filter(animation => 'transitionProperty' in animation &&
+    const transitions = (animations ?? node.getAnimations()).filter(animation => 'transitionProperty' in animation &&
       (animation.effect as KeyframeEffect | null)?.target === node)
     if (transitions.length) {
       void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => { if (live) done() })
@@ -58,7 +58,31 @@ function waitForExit(node: Element, done: () => void) {
   return () => clearTimeout(timer)
 }
 
-function RetainedHost({ entry, remove }: { entry: Entry; remove: (entry: Entry) => void }) {
+interface PendingExit {
+  node: Element
+  done: () => void
+  cancel?: () => void
+}
+
+// Child layout effects register new exits. Their Presence flushes them in the same commit.
+function flushExits(pending: Set<PendingExit>) {
+  if (!pending.size) return
+  const exits = Array.from(pending)
+  pending.clear()
+  const parent = exits[0].node.parentElement
+  if (exits.length > 1 && parent?.getAnimations && exits.every(exit => exit.node.parentElement === parent)) {
+    const byTarget = new Map(exits.map(({ node }) => [node, [] as Animation[]]))
+    for (const animation of parent.getAnimations({ subtree: true })) {
+      const effect = animation.effect as KeyframeEffect | null
+      if (effect?.target && !effect.pseudoElement) byTarget.get(effect.target)?.push(animation)
+    }
+    for (const exit of exits) exit.cancel = waitForExit(exit.node, exit.done, byTarget.get(exit.node))
+  } else {
+    for (const exit of exits) exit.cancel = waitForExit(exit.node, exit.done)
+  }
+}
+
+function RetainedHost({ entry, remove, pending }: { entry: Entry; remove: (entry: Entry) => void; pending?: Set<PendingExit> }) {
   const node = useRef<HTMLElement>(null)
   const { element, leaving } = entry
   // In React 19 ref is a prop. Reading the old accessor logs a deprecation warning.
@@ -67,12 +91,22 @@ function RetainedHost({ entry, remove }: { entry: Entry; remove: (entry: Entry) 
   useImperativeHandle(userRef, () => node.current!, [userRef])
   const exit = leaving ? entry : undefined
   useCommit(() => {
-    if (exit && node.current) return waitForExit(node.current, () => remove(exit))
-  }, [exit, remove])
+    if (!exit || !node.current) return
+    const done = () => remove(exit)
+    if (!pending) return waitForExit(node.current, done)
+    const request: PendingExit = { node: node.current, done }
+    pending.add(request)
+    return () => {
+      pending.delete(request)
+      request.cancel?.()
+    }
+  }, [exit, remove, pending])
   return cloneElement(element, { ref: node, ...(leaving ? { 'data-leaving': 'true', inert: inertValue, 'aria-hidden': true } : {}) })
 }
 
-function Presence({ children }: { children?: ReactNode }) {
+function Presence({ children, list }: { children?: ReactNode; list: boolean }) {
+  const pending = useMemo(() => list ? new Set<PendingExit>() : undefined, [list])
+  useCommit(() => { if (pending) flushExits(pending) })
   const [state, setState] = useState(() => ({ input: children, entries: incoming(children) }))
   let entries = state.entries
   if (state.input !== children) {
@@ -81,11 +115,11 @@ function Presence({ children }: { children?: ReactNode }) {
   }
   const remove = useCallback((entry: Entry) => setState(current => current.entries.includes(entry)
     ? { ...current, entries: current.entries.filter(item => item !== entry) } : current), [])
-  const hosts = entries.map(entry => createElement(RetainedHost, { key: entry.id, entry, remove }))
+  const hosts = entries.map(entry => createElement(RetainedHost, { key: entry.id, entry, remove, pending }))
   return createElement(Fragment, null, hosts, typeof children === 'number' || typeof children === 'string' ? children : null)
 }
 
 /** Emitted at statically marked JSX render sites. Adds no DOM wrapper. */
-export function presence(children: ReactNode): ReactElement {
-  return createElement(Presence, { children })
+export function presence(children: ReactNode, list = false): ReactElement {
+  return createElement(Presence, { children, list })
 }

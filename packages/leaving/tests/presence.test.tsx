@@ -75,3 +75,31 @@ it('combines each fallback duration with its own delay and cancels the old timer
     expect(node.isConnected).toBe(false)
   } finally { vi.useRealTimers() }
 })
+
+it('shares a subtree query per list commit and waits independently for each leaving host', async () => {
+  const view = (ids: string[]) => <ul>{ids.map(id => <li key={id} className="leaving:opacity-0">{id}</li>)}</ul>
+  const app = render(view(['A', 'B', 'C']))
+  const list = app.getByRole('list')
+  const [a, b, c] = Array.from(list.children)
+  let finishA!: () => void
+  let finishB!: () => void
+  const transition = (target: Element, finished: Promise<void>) => ({ transitionProperty: 'opacity', effect: { target }, finished })
+  const read = vi.fn().mockReturnValueOnce([
+    transition(a, new Promise<void>(resolve => { finishA = resolve })),
+    transition(b, new Promise<void>(resolve => { finishB = resolve })),
+    { ...transition(c, new Promise<void>(() => {})), effect: { target: c, pseudoElement: '::before' } },
+  ]).mockReturnValueOnce([])
+  Object.defineProperty(list, 'getAnimations', { value: read })
+  app.rerender(view([]))
+  expect(read.mock.calls).toEqual([[{ subtree: true }]])
+  expect(c.isConnected).toBe(false)
+  app.rerender(view(['A', 'C']))
+  await act(async () => finishA())
+  expect(app.getByText('A')).toBe(a)
+  expect(b.isConnected).toBe(true)
+  await act(async () => finishB())
+  expect(b.isConnected).toBe(false)
+  app.rerender(view([]))
+  expect(read.mock.calls).toEqual([[{ subtree: true }], [{ subtree: true }]])
+  expect(list.childElementCount).toBe(0)
+})
