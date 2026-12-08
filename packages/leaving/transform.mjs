@@ -35,13 +35,18 @@ function host(node, aliases, keyed = false) {
 
 const empty = node => node.type === 'NullLiteral' || (node.type === 'BooleanLiteral' && !node.value)
 
-function supported(node, aliases) {
-  if (node?.type === 'LogicalExpression') return node.operator === '&&' && host(node.right, aliases)
-  if (node?.type === 'ConditionalExpression') {
-    return (host(node.consequent, aliases) && (empty(node.alternate) || host(node.alternate, aliases))) ||
-      (empty(node.consequent) && host(node.alternate, aliases))
-  }
-  if (node?.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' ||
+function logicalAnd(node, aliases) {
+  return node.type === 'LogicalExpression' && node.operator === '&&' && host(node.right, aliases)
+}
+
+function ternary(node, aliases) {
+  if (node.type !== 'ConditionalExpression') return false
+  return (host(node.consequent, aliases) && (empty(node.alternate) || host(node.alternate, aliases))) ||
+    (empty(node.consequent) && host(node.alternate, aliases))
+}
+
+function keyedMap(node, aliases) {
+  if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' ||
       node.callee.computed || node.callee.property.name !== 'map') return false
   const fn = node.arguments[0]
   if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(fn?.type)) return false
@@ -56,7 +61,10 @@ function component(fn, owner) {
   return typeof name === 'string' && /^[A-Z]/.test(name)
 }
 
-export function transformLeaving(code, id, aliases = new Set()) {
+export const patterns = { logicalAnd, ternary, keyedMap }
+const allPatterns = Object.values(patterns)
+
+export function transformLeaving(code, id, aliases = new Set(), matchers = allPatterns) {
   if ((!code.includes('leaving:') && ![...aliases].some(name => code.includes(name))) || !/\.[jt]sx$/.test(id) || id.includes('/node_modules/')) return
   const program = parse(code, { sourceType: 'module', plugins: ['jsx', 'typescript', 'decorators-legacy'] }).program
   let alias = '__neuiPresence'
@@ -69,7 +77,7 @@ export function transformLeaving(code, id, aliases = new Set()) {
     const expression = node.type === 'JSXExpressionContainer' && ['JSXElement', 'JSXFragment'].includes(parent?.type) ? node.expression
       : node.type === 'ReturnStatement' && renderBodies.has(parent) ? node.argument
       : node.type === 'ArrowFunctionExpression' && renderBodies.has(node.body) ? node.body : null
-    if (!supported(expression, aliases)) return
+    if (!expression || !matchers.some(matches => matches(expression, aliases))) return
     edits.appendLeft(expression.start, alias + '(')
     edits.appendLeft(expression.end, expression.type === 'CallExpression' ? ', true)' : ')')
   })

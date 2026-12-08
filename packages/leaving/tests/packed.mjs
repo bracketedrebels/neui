@@ -17,9 +17,11 @@ try {
   await writeFile(join(root, 'public-api.mts'), `
     import plugin, { neuiLeaving } from '@neui-tools/leaving'
     import fromVite, { type LeavingOptions } from '@neui-tools/leaving/vite'
+    import { keyedMap, logicalAnd, ternary } from '@neui-tools/leaving/vite/transformers'
     import { presence } from '@neui-tools/leaving/presence'
     const options: LeavingOptions = { styles: ['src/**/*.css'] }
     plugin(options); neuiLeaving(options); fromVite(); presence(null)
+    keyedMap(options); logicalAnd(options); ternary(options)
   `)
   execFileSync(process.execPath, [
     'node_modules/typescript/bin/tsc', '--noEmit', '--strict', '--skipLibCheck',
@@ -27,8 +29,15 @@ try {
   ], { cwd: root, stdio: 'inherit' })
   await writeFile(join(root, 'vite.config.mjs'), `
     import tailwindcss from '@tailwindcss/vite'
-    import { neuiLeaving } from '@neui-tools/leaving/vite'
-    export default { plugins: [tailwindcss(), neuiLeaving()], esbuild: { jsx: 'automatic' } }
+    import { logicalAnd, ternary } from '@neui-tools/leaving/vite/transformers'
+    const shorthand = {
+      name: 'fixture:visibility',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.endsWith('/app.tsx')) return code.replace('showPanel(open)', 'open ? <section className="panel" /> : null')
+      },
+    }
+    export default { plugins: [tailwindcss(), logicalAnd(), shorthand, ternary()], esbuild: { jsx: 'automatic' } }
   `)
   await writeFile(join(root, 'index.html'), '<div id="app"></div><script type="module" src="/app.tsx"></script>')
   await writeFile(join(root, 'style.css'), `
@@ -43,7 +52,7 @@ try {
     function App() {
       const [open, setOpen] = useState(true)
       return <main><button onClick={() => setOpen(!open)}>Toggle</button>
-        {open && <section className="panel"><div>Content</div></section>}
+        {showPanel(open)}
       </main>
     }
     createRoot(document.querySelector('#app')).render(<App />)

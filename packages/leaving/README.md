@@ -85,3 +85,24 @@ Use a nonzero transition duration for visible motion. With no active root transi
 | `@neui-tools/leaving/presence` | React runtime imported by transformed modules |
 
 Licensed under ISC.
+
+## Compose the Vite transforms
+
+`neuiLeaving()` handles `&&`, ternaries and keyed `.map()` calls in one pass. If your project has its own visibility shorthand, put its Vite plugin before `neuiLeaving()`. Give the shorthand plugin `enforce: 'pre'` so both run in the same Vite phase, before JSX compilation.
+
+For finer control, import individual plugins from `@neui-tools/leaving/vite/transformers`. Include only the patterns you need. Each accepts the same `styles` option as the preset.
+
+```ts
+import { defineConfig } from 'vite'
+import { keyedMap, logicalAnd, ternary } from '@neui-tools/leaving/vite/transformers'
+import { tableVisibility } from './build/table-visibility' // your project's pre-plugin
+
+export default defineConfig({
+  plugins: [logicalAnd(), tableVisibility(), ternary(), keyedMap()],
+})
+```
+
+For example, a table plugin could rewrite a row's visibility prop into
+`visible ? <tr className="leaving:opacity-0">…</tr> : null`.
+The following `ternary()` pass can then wrap that expression at a supported JSX render site.
+If the table plugin also emits `&&`, move `logicalAnd()` after it.
