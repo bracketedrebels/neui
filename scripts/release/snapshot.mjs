@@ -21,7 +21,8 @@ for (const path of readdirSync(site, { recursive: true }).sort()) {
 const packages = {}
 const output = mkdtempSync(join(tmpdir(), 'neui-snapshot-'))
 try {
-  for (const dir of readdirSync('packages')) {
+  const dirs = process.argv[3] === '--site-only' ? [] : readdirSync('packages')
+  for (const dir of dirs) {
     const cwd = join('packages', dir)
     const manifest = JSON.parse(readFileSync(join(cwd, 'package.json')))
     if (manifest.private) continue

@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  deployments: read
 concurrency:
   group: neui-main-release
   queue: max
@@ -53,12 +54,11 @@ jobs:
           elif [[ "$(cat "$RUNNER_TEMP/draft")" != true ]]; then
             exit 0
           fi
-          rm notes.md
-          gh release upload "$tag" ./* --clobber
+          gh release upload "$tag" release.json ./*.tgz --clobber
           gh release edit "$tag" --draft=false
   dispatch-npm:
-    needs: [verify, release]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.verify.outputs.npm == 'true' }}
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

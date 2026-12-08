@@ -4,15 +4,16 @@ import { join, resolve } from 'node:path'
 import { parseChangesetFile } from '@changesets/parse'
 import semver from 'semver'
 
-const [previousPath, currentPath, output] = process.argv.slice(2)
+const [previousPath, pagesPath, currentPath, output] = process.argv.slice(2)
 const previous = JSON.parse(readFileSync(previousPath))
+const pages = JSON.parse(readFileSync(pagesPath))
 const current = JSON.parse(readFileSync(currentPath))
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd()
 const changes = []
 // A retry of an older main run must never roll Pages or a package version back.
-const superseded = previous.commit !== current.commit &&
-  git('merge-base', previous.commit, current.commit) === current.commit
-const storybook = !superseded && current.storybook !== previous.storybook
+const superseded = [previous.commit, pages?.commit].some(commit =>
+  commit && commit !== current.commit && git('merge-base', commit, current.commit) === current.commit)
+const storybook = !superseded && current.storybook !== pages?.storybook
 mkdirSync(output, { recursive: true })
 const assets = []
 const notes = []
@@ -49,11 +50,12 @@ if (!superseded) {
     notes.push('## ' + name + '@' + pkg.version, ...relevant.map(change => change.summary), '')
   }
 }
-if (storybook) notes.push('## Storybook', 'Updated the public Storybook on GitHub Pages.', '')
-const release = storybook || assets.length > 0
-writeFileSync(join(output, 'release.json'), JSON.stringify({ ...current, assets }, null, 2))
-writeFileSync(join(output, 'notes.md'), notes.join('\n'))
-appendFileSync(process.env.GITHUB_OUTPUT, `release=${release}\nstorybook=${storybook}\nnpm=${assets.length > 0}\n`)
+const release = assets.length > 0
+if (release) {
+  writeFileSync(join(output, 'release.json'), JSON.stringify({ ...current, assets }, null, 2))
+  writeFileSync(join(output, 'notes.md'), notes.join('\n'))
+}
+appendFileSync(process.env.GITHUB_OUTPUT, `release=${release}\nstorybook=${storybook}\n`)
 const summary = [...assets.map(a => a.name + '@' + a.version), ...(storybook ? ['Storybook → GitHub Pages'] : [])]
 appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Release plan\n\n' +
   (summary.length ? summary.map(item => '- ' + item).join('\n') : 'No changed release artifacts.') + '\n')

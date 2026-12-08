@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -22,10 +22,10 @@ test('independent deliverables, version selection and exact release tarball', t 
     run('git', ['add', 'packages', '.changeset', 'apps'])
     run('git', ['-c', 'user.name=CI', '-c', 'user.email=ci@example.org', 'commit', '-qm', 'fixture'])
   }
-  const plan = (previous = 'base.json') => {
+  const plan = (previous = 'base.json', pages = 'base.json') => {
     run(process.execPath, [script('snapshot'), file('current.json')])
     write('outputs', '')
-    run(process.execPath, [script('plan'), previous, 'current.json', 'release'])
+    run(process.execPath, [script('plan'), previous, pages, 'current.json', 'release'])
     return readFileSync(file('outputs'), 'utf8').trim().split('\n')
   }
   for (const dir of ['packages/ui', '.changeset', 'apps/storybook/storybook-static']) mkdirSync(file(dir), { recursive: true })
@@ -40,18 +40,23 @@ test('independent deliverables, version selection and exact release tarball', t 
   write('packages/ui/test.js', '// not in the published files list')
   write(site + 'project.json', '{"generatedAt":2,"userSince":4}')
   commit()
-  assert.deepEqual(plan(), ['release=false', 'storybook=false', 'npm=false'])
+  assert.deepEqual(plan(), ['release=false', 'storybook=false'])
 
   write(site + 'index.html', '<p>Two</p>')
   commit()
-  assert.deepEqual(plan(), ['release=true', 'storybook=true', 'npm=false'])
-  write('docs-release.json', JSON.stringify(json('release/release.json')))
+  assert.deepEqual(plan(), ['release=false', 'storybook=true'])
+  assert.equal(existsSync(file('release/release.json')), false)
+  assert.equal(existsSync(file('release/notes.md')), false)
+  write('deployed-pages.json', JSON.stringify(json('current.json')))
+  assert.deepEqual(plan('base.json', 'deployed-pages.json'), ['release=false', 'storybook=false'])
+  // A failed Pages deployment keeps the previous baseline and can be retried.
+  assert.deepEqual(plan(), ['release=false', 'storybook=true'])
 
   write('packages/ui/runtime.js', 'export const x = 2')
   write('.changeset/feature.md', '---\n"@fixture/ui": minor\n---\nNew public feature.\n')
   commit()
-  assert.deepEqual(plan('docs-release.json'), ['release=true', 'storybook=false', 'npm=true'])
-  assert.deepEqual(plan(), ['release=true', 'storybook=true', 'npm=true'])
+  assert.deepEqual(plan('base.json', 'deployed-pages.json'), ['release=true', 'storybook=false'])
+  assert.deepEqual(plan(), ['release=true', 'storybook=true'])
   const released = json('release/release.json')
   const [asset] = released.assets
   const archive = 'release/' + asset.filename
@@ -60,9 +65,13 @@ test('independent deliverables, version selection and exact release tarball', t 
   assert.equal(json('packages/ui/package.json').version, '1.0.0')
   assert.equal(asset.integrity, 'sha512-' + createHash('sha512').update(readFileSync(file(archive))).digest('base64'))
   write('published.json', JSON.stringify(released))
-  assert.deepEqual(plan('published.json'), ['release=false', 'storybook=false', 'npm=false'])
+  assert.deepEqual(plan('published.json', 'deployed-pages.json'), ['release=false', 'storybook=false'])
+  // A docs revert must redeploy even when it restores the site from the old package release.
+  write(site + 'index.html', '<p>One</p>')
+  commit()
+  assert.deepEqual(plan('published.json', 'deployed-pages.json'), ['release=false', 'storybook=true'])
   write('packages/ui/runtime.js', 'export const x = 3')
   commit()
-  plan('published.json')
+  plan('published.json', 'deployed-pages.json')
   assert.equal(json('release/release.json').assets[0].version, '1.1.1')
 })
