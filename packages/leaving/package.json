@@ -22,11 +22,18 @@
       "types": "./dist/presence.d.ts",
       "import": "./dist/presence.js"
     },
-    "./tailwind.css": "./tailwind.css"
+    "./tailwind.css": "./tailwind.css",
+    "./vite/transformers": {
+      "types": "./transformers.d.mts",
+      "import": "./transformers.mjs"
+    }
   },
   "files": [
     "vite.mjs",
     "vite.d.mts",
+    "vite-plugin.mjs",
+    "transformers.mjs",
+    "transformers.d.mts",
     "transform.mjs",
     "styles.mjs",
     "tailwind.css",

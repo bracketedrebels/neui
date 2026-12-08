@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
-import { transformLeaving } from '../transform.mjs'
+import { patterns, transformLeaving } from '../transform.mjs'
 
 it('wraps marked immediate render sites and preserves source, keys, directives and refs', () => {
   const source = `'use client';
@@ -38,4 +38,17 @@ it('uses resolved aliases only on a marked host, including keyed map bodies with
     {open && <div><i className="panel" /></div>}
   </main>`
   expect(transformLeaving(code, 'form.tsx', aliases).code.match(/__neuiPresence\(/g)).toHaveLength(2)
+})
+
+it.each([
+  ['logicalAnd', 'open && <i className="leaving:w-0"/>', ')'],
+  ['ternary', 'open ? <i className="leaving:w-0"/> : null', ')'],
+  ['keyedMap', 'rows.map(id => <i key={id} className="leaving:w-0"/>)', ', true)'],
+])('isolates the %s transform', (name, expression, ending) => {
+  const source = 'const View = () => ' + expression
+  for (const [pattern, matcher] of Object.entries(patterns)) {
+    const result = transformLeaving(source, 'view.tsx', new Set(), [matcher])
+    if (pattern === name) expect(result.code).toContain('__neuiPresence(' + expression + ending)
+    else expect(result).toBeUndefined()
+  }
 })
