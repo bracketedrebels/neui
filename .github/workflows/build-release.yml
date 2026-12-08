@@ -1,0 +1,70 @@
+name: Build release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: neui-main-release
+  queue: max
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  pages:
+    needs: verify
+    if: needs.verify.outputs.storybook == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
+  release:
+    needs: [verify, pages]
+    if: >-
+      ${{ !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true' &&
+      (needs.pages.result == 'success' || needs.pages.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: assets
+      - name: Publish verified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: assets
+        run: |
+          tag="neui-release-$GITHUB_SHA"
+          if ! gh release view "$tag" --json isDraft --jq .isDraft > "$RUNNER_TEMP/draft"; then
+            gh release create "$tag" --target "$GITHUB_SHA" --draft \
+              --title "NEUI · ${GITHUB_SHA:0:8}" --notes-file notes.md
+          elif [[ "$(cat "$RUNNER_TEMP/draft")" != true ]]; then
+            exit 0
+          fi
+          rm notes.md
+          gh release upload "$tag" ./* --clobber
+          gh release edit "$tag" --draft=false
+  dispatch-npm:
+    needs: [verify, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.verify.outputs.npm == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start npm deployment at the published release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run release.yml --ref "neui-release-$GITHUB_SHA"

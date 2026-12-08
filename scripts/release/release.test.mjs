@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const script = name => fileURLToPath(new URL(name + '.mjs', import.meta.url))
+
+test('independent deliverables, version selection and exact release tarball', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'neui-release-test-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const file = path => join(cwd, path)
+  const json = path => JSON.parse(readFileSync(file(path)))
+  const write = (path, contents) => writeFileSync(file(path), contents)
+  const run = (command, args) => execFileSync(command, args, { cwd, encoding: 'utf8', env: {
+    ...process.env, GITHUB_OUTPUT: file('outputs'), GITHUB_STEP_SUMMARY: file('summary'),
+  } })
+  const commit = () => {
+    run('git', ['add', 'packages', '.changeset', 'apps'])
+    run('git', ['-c', 'user.name=CI', '-c', 'user.email=ci@example.org', 'commit', '-qm', 'fixture'])
+  }
+  const plan = (previous = 'base.json') => {
+    run(process.execPath, [script('snapshot'), file('current.json')])
+    write('outputs', '')
+    run(process.execPath, [script('plan'), previous, 'current.json', 'release'])
+    return readFileSync(file('outputs'), 'utf8').trim().split('\n')
+  }
+  for (const dir of ['packages/ui', '.changeset', 'apps/storybook/storybook-static']) mkdirSync(file(dir), { recursive: true })
+  const site = 'apps/storybook/storybook-static/'
+  write('packages/ui/package.json', '{"name":"@fixture/ui","version":"1.0.0","files":["runtime.js"]}')
+  write('packages/ui/runtime.js', 'export const x = 1')
+  write(site + 'index.html', '<p>One</p>')
+  write(site + 'project.json', '{"generatedAt":1,"userSince":1}')
+  run('git', ['init', '-q'])
+  commit()
+  run(process.execPath, [script('snapshot'), 'base.json'])
+  write('packages/ui/test.js', '// not in the published files list')
+  write(site + 'project.json', '{"generatedAt":2,"userSince":4}')
+  commit()
+  assert.deepEqual(plan(), ['release=false', 'storybook=false', 'npm=false'])
+
+  write(site + 'index.html', '<p>Two</p>')
+  commit()
+  assert.deepEqual(plan(), ['release=true', 'storybook=true', 'npm=false'])
+  write('docs-release.json', JSON.stringify(json('release/release.json')))
+
+  write('packages/ui/runtime.js', 'export const x = 2')
+  write('.changeset/feature.md', '---\n"@fixture/ui": minor\n---\nNew public feature.\n')
+  commit()
+  assert.deepEqual(plan('docs-release.json'), ['release=true', 'storybook=false', 'npm=true'])
+  assert.deepEqual(plan(), ['release=true', 'storybook=true', 'npm=true'])
+  const released = json('release/release.json')
+  const [asset] = released.assets
+  const archive = 'release/' + asset.filename
+  const packed = JSON.parse(run('tar', ['-xOzf', archive, 'package/package.json']))
+  assert.equal(packed.version, '1.1.0')
+  assert.equal(json('packages/ui/package.json').version, '1.0.0')
+  assert.equal(asset.integrity, 'sha512-' + createHash('sha512').update(readFileSync(file(archive))).digest('base64'))
+  write('published.json', JSON.stringify(released))
+  assert.deepEqual(plan('published.json'), ['release=false', 'storybook=false', 'npm=false'])
+  write('packages/ui/runtime.js', 'export const x = 3')
+  commit()
+  plan('published.json')
+  assert.equal(json('release/release.json').assets[0].version, '1.1.1')
+})

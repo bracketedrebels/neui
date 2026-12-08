@@ -2,23 +2,42 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ["**"]
+    branches-ignore: [main]
+  workflow_call:
+    outputs:
+      release:
+        value: ${{ jobs.verify.outputs.release }}
+      npm:
+        value: ${{ jobs.verify.outputs.npm }}
+      storybook:
+        value: ${{ jobs.verify.outputs.storybook }}
+
 permissions:
   contents: read
-# A same-repository push and its PR can refer to the same revision.
-concurrency:
-  group: ci-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      storybook: ${{ steps.plan.outputs.storybook }}
+      npm: ${{ steps.plan.outputs.npm }}
+    concurrency:
+      group: verify-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: bash scripts/release/baseline.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm ci
+      - run: node --test scripts/release/release.test.mjs
       - run: npm run typecheck
       - run: npm run coverage
       - uses: actions/upload-artifact@v4
@@ -30,6 +49,10 @@ jobs:
       - run: npm run build:storybook
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:browser
+      - id: plan
+        run: |
+          node scripts/release/snapshot.mjs "$RUNNER_TEMP/current.json"
+          node scripts/release/plan.mjs "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/current.json" "$RUNNER_TEMP/release"
       - name: Upload Storybook for PR review
         if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
@@ -37,24 +60,16 @@ jobs:
           name: storybook
           path: apps/storybook/storybook-static/
           if-no-files-found: error
+      - name: Archive the verified site
+        if: github.ref == 'refs/heads/main' && steps.plan.outputs.storybook == 'true'
+        run: tar -czf "$RUNNER_TEMP/release/storybook.tar.gz" -C apps/storybook/storybook-static .
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.plan.outputs.storybook == 'true'
         with:
           path: apps/storybook/storybook-static
-
-  pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: deploy
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
