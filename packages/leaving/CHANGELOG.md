@@ -1,5 +1,11 @@
 # @neui-tools/leaving
 
+## 0.1.0
+
+### Minor Changes
+
+- 380d061: Expose individual Vite plugins for logical AND, ternary and keyed map render sites so custom JSX transforms can run between them. The existing preset still handles all three in one pass.
+
 ## 0.0.4
 
 ### Patch Changes
