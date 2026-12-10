@@ -20,12 +20,11 @@
     "test:browser": "playwright test && npm run test:browser -w @neui-internal/surface-lab",
     "storybook": "npm run build && npm run dev -w @neui-internal/storybook",
     "build:storybook": "npm run build && npm run build:storybook -w @neui-internal/storybook",
-    "changeset": "changeset",
-    "version-packages": "changeset version && npm install --package-lock-only --ignore-scripts",
-    "release": "changeset publish"
+    "changeset": "changeset"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
+    "@changesets/parse": "1.1.0",
     "@playwright/test": "^1.55.0",
     "@testing-library/react": "^16.3.3",
     "@types/react-dom": "^18.3.0",
@@ -33,6 +32,7 @@
     "jsdom": "^26.1.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "semver": "7.8.6",
     "vitest": "3.2.7"
   }
 }
