@@ -11,13 +11,13 @@ const current = JSON.parse(readFileSync(currentPath))
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd()
 const changes = []
 // A retry of an older main run must never roll Pages or a package version back.
-const superseded = [previous.commit, pages?.commit].some(commit =>
-  commit && commit !== current.commit && git('merge-base', commit, current.commit) === current.commit)
-const storybook = !superseded && current.storybook !== pages?.storybook
+const superseded = commit =>
+  commit && commit !== current.commit && git('merge-base', commit, current.commit) === current.commit
+const storybook = !superseded(pages?.commit) && current.storybook !== pages?.storybook
 mkdirSync(output, { recursive: true })
 const assets = []
 const notes = []
-if (!superseded) {
+if (!superseded(previous.commit)) {
   const paths = git('diff', '--name-only', '--diff-filter=AM', '-z', previous.commit, current.commit, '--', '.changeset/*.md')
   for (const path of paths.split('\0').filter(Boolean)) {
     if (path !== '.changeset/README.md') changes.push(parseChangesetFile(readFileSync(path, 'utf8')))

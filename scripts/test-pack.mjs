@@ -10,7 +10,9 @@ try {
       'pack', '--workspace', '@neui-tools/' + name, '--pack-destination', folder, '--json', '--silent',
     ], { encoding: 'utf8' })
     const [{ filename }] = JSON.parse(output)
-    execFileSync(process.execPath, ['packages/' + name + '/tests/packed.mjs', join(folder, filename)], { stdio: 'inherit' })
+    const fixture = ['packages/' + name + '/tests/packed.mjs', join(folder, filename)]
+    execFileSync(process.execPath, fixture, { stdio: 'inherit' })
+    if (name === 'leaving') execFileSync(process.execPath, [...fixture, '8.4.2'], { stdio: 'inherit' })
   }
 } finally {
   await rm(folder, { recursive: true, force: true })

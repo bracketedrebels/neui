@@ -74,4 +74,10 @@ test('independent deliverables, version selection and exact release tarball', t 
   commit()
   plan('published.json', 'deployed-pages.json')
   assert.equal(json('release/release.json').assets[0].version, '1.1.1')
+  // Retry an earlier commit after only one destination advanced.
+  const newer = json('current.json')
+  write('newer.json', JSON.stringify(newer))
+  run('git', ['checkout', '--detach', '--quiet', released.commit])
+  assert.deepEqual(plan('base.json', 'newer.json'), ['release=true', 'storybook=false'])
+  assert.deepEqual(plan('newer.json', 'base.json'), ['release=false', 'storybook=true'])
 })
