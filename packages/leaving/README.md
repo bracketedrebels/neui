@@ -6,7 +6,7 @@ Animate a React element as it unmounts using ordinary conditional JSX and Tailwi
 
 ## Install
 
-For React 17–19, Vite 7.2+ within major 7, and Tailwind CSS 4. In a React app with the Tailwind Vite integration:
+For React 17–19, Vite 7.2–7.x or 8.x, and Tailwind CSS 4. In a React app with the Tailwind Vite integration:
 
 ```sh
 npm install @neui-tools/leaving
@@ -20,9 +20,10 @@ import { neuiLeaving } from '@neui-tools/leaving/vite'
 
 export default defineConfig({
   plugins: [tailwindcss(), neuiLeaving()],
-  esbuild: { jsx: 'automatic' },
 })
 ```
+
+Use `"jsx": "react-jsx"` in your app’s `tsconfig.json` for the automatic JSX runtime.
 
 ```css
 /* Import this stylesheet in your application entry. */

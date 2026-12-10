@@ -9,6 +9,7 @@ const root = await mkdtemp(join(tmpdir(), 'leaving-consumer-'))
 const { packages } = JSON.parse(await readFile(new URL('../../../package-lock.json', import.meta.url), 'utf8'))
 const dependencies = Object.fromEntries(['react', 'react-dom', 'vite', 'tailwindcss', '@tailwindcss/vite', 'typescript', '@types/react'].map(name =>
   [name, packages['node_modules/' + name].version]))
+dependencies.vite = process.argv[3] ?? dependencies.vite
 dependencies['@neui-tools/leaving'] = 'file:' + archive
 
 try {
@@ -27,6 +28,7 @@ try {
     'node_modules/typescript/bin/tsc', '--noEmit', '--strict', '--skipLibCheck',
     '--module', 'NodeNext', '--target', 'ES2022', 'public-api.mts',
   ], { cwd: root, stdio: 'inherit' })
+  await writeFile(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }))
   await writeFile(join(root, 'vite.config.mjs'), `
     import tailwindcss from '@tailwindcss/vite'
     import { logicalAnd, ternary } from '@neui-tools/leaving/vite/transformers'
@@ -37,13 +39,15 @@ try {
         if (id.endsWith('/app.tsx')) return code.replace('showPanel(open)', 'open ? <section className="panel" /> : null')
       },
     }
-    export default { plugins: [tailwindcss(), logicalAnd(), shorthand, ternary()], esbuild: { jsx: 'automatic' } }
+    const styles = ['style.css']
+    export default { plugins: [tailwindcss(), logicalAnd({ styles }), shorthand, ternary({ styles })] }
   `)
   await writeFile(join(root, 'index.html'), '<div id="app"></div><script type="module" src="/app.tsx"></script>')
+  await writeFile(join(root, 'panel.css'), '@utility panel { @apply neui-collapse-block; }')
   await writeFile(join(root, 'style.css'), `
     @import "tailwindcss";
     @import "@neui-tools/leaving/tailwind.css";
-    @utility panel { @apply neui-collapse-block; }
+    @import "./panel.css";
   `)
   await writeFile(join(root, 'app.tsx'), `
     import './style.css'

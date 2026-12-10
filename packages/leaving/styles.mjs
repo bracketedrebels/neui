@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createIdResolver } from 'vite'
 import postcss from 'postcss'
 import { glob } from 'tinyglobby'
 
@@ -74,16 +75,16 @@ export function leavingIndex(styles = ['**/*.css']) {
   let config, resolveCss, current, pending
   let revision = 0
   const versions = new Map()
-  async function rebuild() {
+  async function rebuild(environment) {
     const next = await leavingStyles(config.root, styles, async (spec, file) =>
-      (await resolveCss(spec, file)) ?? (spec.startsWith('.') ? resolve(dirname(file), spec) : undefined))
+      (await resolveCss(environment, spec, file)) ?? (spec.startsWith('.') ? resolve(dirname(file), spec) : undefined))
     const changed = !current || current.aliases.size !== next.aliases.size || [...current.aliases].some(k => !next.aliases.has(k))
     if (changed) revision++
     current = next
     return changed
   }
-  function refresh() {
-    const task = (pending ?? Promise.resolve()).then(rebuild)
+  function refresh(environment) {
+    const task = (pending ?? Promise.resolve()).then(() => rebuild(environment))
     pending = task
     task.finally(() => { if (pending === task) pending = undefined }).catch(() => {})
     return task
@@ -91,22 +92,22 @@ export function leavingIndex(styles = ['**/*.css']) {
   return {
     configure(configValue) {
       config = configValue
-      resolveCss = config.createResolver({ extensions: ['.css'], mainFields: ['style'], conditions: ['style'], tryIndex: false })
+      resolveCss = createIdResolver(config, { extensions: ['.css'], mainFields: ['style'], conditions: ['style'], tryIndex: false })
     },
     async start(ctx) {
-      await refresh()
+      await refresh(ctx.environment)
       for (const file of current.files) ctx.addWatchFile(file)
     },
-    async aliases(id) {
+    async aliases(id, environment) {
       if (pending) await pending
-      if (!current) await refresh()
+      if (!current) await refresh(environment)
       versions.set(id, revision)
       return current.aliases
     },
     stale(id) { return versions.has(id) && versions.get(id) !== revision },
-    async hot(ctx) {
+    async hot(ctx, environment) {
       if (!ctx.file.endsWith('.css')) return
-      const changed = await refresh()
+      const changed = await refresh(environment)
       ctx.server.watcher.add([...current.files])
       if (!changed) return
       // A CSS-only edit can change which already served JSX modules need boundaries.
