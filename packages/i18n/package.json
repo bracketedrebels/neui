@@ -1,0 +1,63 @@
+{
+  "name": "@neui-tools/i18n",
+  "version": "0.1.0",
+  "description": "Compile-time translation markers, Vite transform and catalog extraction for react-i18next.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bracketedrebels/neui.git",
+    "directory": "packages/i18n"
+  },
+  "exports": {
+    ".": {
+      "types": "./marker.d.ts",
+      "import": "./empty.js"
+    },
+    "./globals": {
+      "types": "./globals.d.ts",
+      "import": "./empty.js"
+    },
+    "./vite": {
+      "types": "./vite.d.ts",
+      "import": "./vite.js"
+    },
+    "./tsserver": "./tsserver.js"
+  },
+  "bin": {
+    "neui-i18n": "./cli.js"
+  },
+  "files": [
+    "*.js",
+    "*.d.ts",
+    "lib"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "3.5.23",
+    "i18next": "27.2.11",
+    "magic-string": "1.4.5",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "vite": "^7.2.0 || ^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --module nodenext --target es2022 tests/types.mts"
+  },
+  "devDependencies": {
+    "react-i18next": "18.0.3"
+  },
+  "homepage": "https://bracketedrebels.github.io/neui/?path=/docs/utilities-i18n--docs"
+}

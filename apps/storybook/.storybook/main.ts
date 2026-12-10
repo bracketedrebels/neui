@@ -1,3 +1,4 @@
+import neuiI18n from '@neui-tools/i18n/vite'
 import type { StorybookConfig } from '@storybook/react-vite'
 import tailwindcss from '@tailwindcss/vite'
 import remarkGfm from 'remark-gfm'
@@ -17,7 +18,7 @@ const config: StorybookConfig = {
   viteFinal: async config => ({
     ...config,
     base: './',
-    plugins: [...(config.plugins ?? []), tailwindcss(), neuiLeaving(), neuiLandscape({
+    plugins: [...(config.plugins ?? []), neuiI18n(), tailwindcss(), neuiLeaving(), neuiLandscape({
       canvasSelector: '#landscape-demo-canvas', glyphs: { chevron: 'M0 0 L12 8 L0 16 L3 8 Z' },
     })],
   }),

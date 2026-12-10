@@ -9,10 +9,14 @@
     "postbuild:storybook": "node -e \"require('node:fs').copyFileSync('storybook-static/iframe.html', 'storybook-static/index.html')\""
   },
   "dependencies": {
+    "@neui-tools/i18n": "*",
     "@neui-tools/landscape": "*",
     "@neui-tools/leaving": "*",
+    "i18next": "27.2.11",
+    "i18next-icu": "2.7.1",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "react-i18next": "18.0.3"
   },
   "devDependencies": {
     "@storybook/addon-docs": "10.6.8",

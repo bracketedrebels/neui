@@ -1,0 +1,71 @@
+import { Meta, Source, Story } from '@storybook/addon-docs/blocks'
+import * as Stories from './I18N.stories'
+import { GuideHeader } from './GuideHeader'
+import messages from './i18n/messages.ts?raw'
+import english from './i18n/locales/en.json?raw'
+import example from './i18n/MessageExample.tsx?raw'
+
+<Meta of={Stories} />
+
+<GuideHeader title="I18N" />
+
+Mark a message once in a TypeScript module. A React component can translate that message with its own language provider whenever it renders.
+
+## Try an ICU message
+
+Choose **Русский**, then change the count from **1** to **2** to **5**. The Russian catalog supplies three different word endings for the same message key.
+
+<Story of={Stories.FileCount} />
+
+## Mark a string outside React
+
+<Source code={messages} language="ts" />
+
+The type import can live in `src/vite-env.d.ts` to make the tag available across the project. During development and production builds, the Vite plugin replaces the tag expression with its string value. Local parameters or imports named `tr` retain their own behavior.
+
+```sh
+npm install -D @neui-tools/i18n
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import neuiI18n from '@neui-tools/i18n/vite'
+
+export default defineConfig({ plugins: [neuiI18n()] })
+```
+
+## Extract the source catalog
+
+Create `neui-i18n.json` beside your Vite config. With the settings below, `npx neui-i18n extract` reads `src`, picks up marked messages and direct calls such as `t('Selection')`, and adds missing entries to the English catalog. Existing translations survive repeat runs.
+
+```json
+{
+  "src": "src",
+  "output": "src/locales/en.json",
+  "nsSeparator": false,
+  "scanReactI18next": true
+}
+```
+
+The example's extracted English catalog contains the full ICU plural as a single key. Each language supplies its own branches in the translated value.
+
+<Source code={english} language="json" />
+
+For namespaced catalogs, use an output such as `locales/{ns}.json` and the same `nsSeparator` in the extractor and the application.
+
+## Translate at render time
+
+The example loads both JSON catalogs into an isolated i18next instance and uses `i18next-icu` to format the selected count. The provider handles language changes. The component calls `t(fileCount, { count })` on each render.
+
+<details><summary>Show the React example and provider setup</summary><Source code={example} language="tsx" /></details>
+
+## Check messages while editing
+
+Add the following entry to the application's `tsconfig.json` and use the workspace TypeScript version in your editor. Inside a marked template, **Ctrl+Space** offers argument, plural, select and ordinal patterns. A missing `other` branch is reported in the editor, in Vite, and during extraction. Use ICU arguments such as `{name}` to pass values at render time.
+
+```json
+{ "compilerOptions": { "plugins": [{ "name": "@neui-tools/i18n/tsserver" }] } }
+```
+
+To rename the tag, set `tag` in `neui-i18n.json` and run `npx neui-i18n types > src/i18n-marker.d.ts`. The [package reference](https://github.com/bracketedrebels/neui/tree/main/packages/i18n) covers custom paths and scanner options.

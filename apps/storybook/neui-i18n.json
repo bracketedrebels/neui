@@ -1,0 +1,6 @@
+{
+  "src": "stories/i18n",
+  "output": "stories/i18n/locales/en.json",
+  "nsSeparator": false,
+  "scanReactI18next": true
+}

@@ -1,0 +1,4 @@
+{
+  "Selection": "Выбрано",
+  "{count, plural, one {# file} other {# files}}": "{count, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}"
+}
