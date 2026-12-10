@@ -29,9 +29,10 @@ import { neuiLeaving } from '@neui-tools/leaving/vite'
 
 export default defineConfig({
   plugins: [tailwindcss(), neuiLeaving()],
-  esbuild: { jsx: 'automatic' },
 })
 ```
+
+Use `"jsx": "react-jsx"` in your app’s `tsconfig.json` for the automatic JSX runtime.
 
 ```css
 @import "tailwindcss";

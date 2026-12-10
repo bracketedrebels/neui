@@ -31,7 +31,7 @@ it('invalidates served JSX only when a CSS edit changes which hosts opt in', asy
   const file = join(root, 'app.css'), id = join(root, 'Panel.tsx')
   await writeFile(file, '.panel { @apply block; }')
   const plugin = neuiLeaving({ styles: ['app.css'] })
-  plugin.configResolved({ root, createResolver: () => async () => undefined })
+  plugin.configResolved({ root })
   const watch = vi.fn()
   await plugin.buildStart.call({ addWatchFile: watch })
   expect(watch).toHaveBeenCalledWith(file)
