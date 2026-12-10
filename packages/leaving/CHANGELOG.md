@@ -1,5 +1,11 @@
 # @neui-tools/leaving
 
+## 0.2.0
+
+### Minor Changes
+
+- 20d6ee6: Support Vite 8 alongside Vite 7.2 and later in the 7.x series.
+
 ## 0.1.0
 
 ### Minor Changes
