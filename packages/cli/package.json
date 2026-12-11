@@ -1,0 +1,16 @@
+{
+  "name": "@neui-tools/cli",
+  "version": "0.1.0",
+  "description": "Install and configure NeUI utilities in a Vite application.",
+  "type": "module",
+  "bin": { "neui": "./cli.js" },
+  "files": ["cli.js", "config.js", "typescript.js"],
+  "engines": { "node": ">=24" },
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/bracketedrebels/neui.git", "directory": "packages/cli" },
+  "publishConfig": { "access": "public" },
+  "dependencies": {
+    "postcss": "8.5.33",
+    "typescript": "5.9.3"
+  }
+}

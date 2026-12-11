@@ -17,27 +17,20 @@ Click **Hide**, then **Show** while the notification is fading. The transition r
 
 ## Set up the plugin
 
+Run from the application directory with Node.js 24 or later.
+
 ```sh
-npm install @neui-tools/leaving
+npx @neui-tools/cli add leaving
 ```
 
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite'
-import tailwindcss from '@tailwindcss/vite'
-import { neuiLeaving } from '@neui-tools/leaving/vite'
+<details>
+<summary>What does this command change?</summary>
 
-export default defineConfig({
-  plugins: [tailwindcss(), neuiLeaving()],
-})
-```
+npm adds Leaving to the application dependencies. The CLI registers `neuiLeaving()` in Vite and imports `@neui-tools/leaving/tailwind.css` after Tailwind in the application stylesheet. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply. You can install all three utilities together with `npx @neui-tools/cli add i18n leaving landscape`.
 
-Use `"jsx": "react-jsx"` in your app’s `tsconfig.json` for the automatic JSX runtime.
+</details>
 
-```css
-@import "tailwindcss";
-@import "@neui-tools/leaving/tailwind.css";
-```
+Use `"jsx": "react-jsx"` in the application TypeScript config for the automatic JSX runtime.
 
 ## Compose the Vite transforms
 

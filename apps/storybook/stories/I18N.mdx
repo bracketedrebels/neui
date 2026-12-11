@@ -23,17 +23,18 @@ Choose **Русский**, then change the count from **1** to **2** to **5**. T
 
 The type import can live in `src/vite-env.d.ts` to make the tag available across the project. During development and production builds, the Vite plugin replaces the tag expression with its string value. Local parameters or imports named `tr` retain their own behavior.
 
+Run from the application directory with Node.js 24 or later.
+
 ```sh
-npm install -D @neui-tools/i18n
+npx @neui-tools/cli add i18n
 ```
 
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite'
-import neuiI18n from '@neui-tools/i18n/vite'
+<details>
+<summary>What does this command change?</summary>
 
-export default defineConfig({ plugins: [neuiI18n()] })
-```
+npm adds the package to devDependencies. The CLI registers the Vite transform, makes the global `tr` marker visible to TypeScript, and enables the tsserver plugin. With a split Vite TypeScript project, it points the extractor at the application tsconfig. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply. You can install all three utilities together with `npx @neui-tools/cli add i18n leaving landscape`.
+
+</details>
 
 ## Extract the source catalog
 
@@ -62,7 +63,7 @@ The example loads both JSON catalogs into an isolated i18next instance and uses 
 
 ## Check messages while editing
 
-Add the following entry to the application's `tsconfig.json` and use the workspace TypeScript version in your editor. Inside a marked template, **Ctrl+Space** offers argument, plural, select and ordinal patterns. A missing `other` branch is reported in the editor, in Vite, and during extraction. Use ICU arguments such as `{name}` to pass values at render time.
+The installer adds the tsserver entry below. Use the workspace TypeScript version in your editor. Inside a marked template, **Ctrl+Space** offers argument, plural, select and ordinal patterns. A missing `other` branch is reported in the editor, in Vite, and during extraction. Use ICU arguments such as `{name}` to pass values at render time.
 
 ```json
 { "compilerOptions": { "plugins": [{ "name": "@neui-tools/i18n/tsserver" }] } }
