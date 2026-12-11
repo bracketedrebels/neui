@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { LandscapeExample } from './landscape/LandscapeExample'
+import { ScrollStressScene } from './landscape/ScrollStressScene'
 import { examples } from './landscape/scenes'
 import type { Example } from './landscape/scenes'
 
@@ -28,3 +29,5 @@ export const TwoArcs = example('twoArcs')
 export const Global = example('global')
 export const Shadows = example('shadows')
 export const Playground = example('playground')
+
+export const ScrollStress = { name: 'Scroll stress · 256 figures', render: () => <ScrollStressScene /> }

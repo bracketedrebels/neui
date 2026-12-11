@@ -142,7 +142,9 @@ it.each(['authored', 'injected'])('reuses a stationary ring while its %s stage s
     dx = 0.25
     scroll(120.375)
     expect(draw).toHaveBeenCalledTimes(2)
-    expect(draw.mock.lastCall[0][0].x).toBe(first.x + dx)
+    const offset = kind === 'authored' ? -draw.mock.lastCall[3].crop.x
+      : parseFloat(stage.querySelector('canvas').style.left)
+    expect(draw.mock.lastCall[0][0].x + offset).toBe(first.x + dx)
     scroll(-240)
     actor.style.setProperty('--neui-light-length', '25%')
     scene.refresh()

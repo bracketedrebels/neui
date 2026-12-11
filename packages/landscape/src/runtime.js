@@ -1,7 +1,7 @@
 import { createSurfaceRenderer } from './renderer.js'
 import { createPreviewCanvas } from './preview-canvas.js'
 import { hasLocalLight, readActor, stableCssPixel, unpackMaterial } from './scene.js'
-import { visibleScene } from './visibility.js'
+import { scrollAxis, visibleScene } from './visibility.js'
 import { installations } from './registry.js'
 
 const selector = '.neui-landscape,[data-neui-landscape]'
@@ -113,6 +113,8 @@ function install(doc, material, authored) {
   const previousActors = new WeakMap()
   const controller = new AbortController()
   const listeners = { signal: controller.signal }
+  let anchor, previousBounds, scrollX, scrollY, lastCrop
+  let scrolled = false
   let gl,
     cpu,
     boxWidth,
@@ -219,18 +221,51 @@ function install(doc, material, authored) {
       smooth: css.getPropertyValue('--neui-smooth-joints').trim() === 'on',
       dpr: win.devicePixelRatio || 1,
     }
-    const all = []
+    const actors = new Map()
+    let movingX = false, movingY = false
     for (const node of elements) {
-      if (win.getComputedStyle(node).visibility !== 'visible') continue
-      const actor = readActor(node, box, material, previousActors.get(node))
-      previousActors.set(node, actor)
-      all.push(actor)
+      const style = win.getComputedStyle(node)
+      if (style.visibility !== 'visible') continue
+      const previous = previousActors.get(node)
+      const actor = readActor(node, box, material, previous, style)
+      actors.set(node, actor)
+      if (scrolled && previous && (!anchor || node === anchor) && (actor.x !== previous.x || actor.y !== previous.y)) {
+        anchor = node
+        movingX = actor.x !== previous.x
+        movingY = actor.y !== previous.y
+      }
     }
     // Bound a large injected stage to the viewport, but keep a small stage intact at the screen edge.
     const bounds = authored || (boxWidth <= win.innerWidth && boxHeight <= win.innerHeight)
       ? { left: 0, top: 0, right: boxWidth, bottom: boxHeight }
       : view
-    const scene = visibleScene(all, bounds, material, settings.keyPower)
+    // Keep a bounded, overlapping slice in the scrolling content's coordinates. The
+    // renderer can present a different crop until the viewport leaves that slice.
+    if (!actors.has(anchor)) anchor = undefined
+    const x = actors.get(anchor)?.x ?? 0, y = actors.get(anchor)?.y ?? 0
+    const left = bounds.left - x, top = bounds.top - y
+    scrollX = scrollAxis(left, bounds.right - bounds.left, scrollX,
+      scrolled && (movingX || previousBounds && bounds.left !== previousBounds.left))
+    scrollY = scrollAxis(top, bounds.bottom - bounds.top, scrollY,
+      scrolled && (movingY || previousBounds && bounds.top !== previousBounds.top))
+    previousBounds = bounds
+    scrolled = false
+    const originX = scrollX ? x : 0, originY = scrollY ? y : 0
+    const window = {
+      left: scrollX?.start ?? bounds.left, right: scrollX?.end ?? bounds.right,
+      top: scrollY?.start ?? bounds.top, bottom: scrollY?.end ?? bounds.bottom,
+    }
+    for (const [node, actor] of actors) {
+      const previous = previousActors.get(node)
+      const localX = stableCssPixel(actor.x - originX, previous?.localX)
+      const localY = stableCssPixel(actor.y - originY, previous?.localY)
+      previousActors.set(node, { x: actor.x, y: actor.y, w: actor.w, h: actor.h, localX, localY })
+      actor.x = localX
+      actor.y = localY
+    }
+    const scene = visibleScene([...actors.values()], window, material, settings.keyPower, !!scrollX, !!scrollY)
+    scene.left += originX
+    scene.top += originY
     const lit = settings.keyPower > 0 || scene.actors.some(hasLocalLight)
     const active = lit && (scene.actors.length || !overlay)
     if (layer) {
@@ -257,9 +292,12 @@ function install(doc, material, authored) {
     }
     const drawable = (active || (authored && !overlay)) && (!authored || (canvas.width && canvas.height))
     if (drawable && mode !== 'lost') {
-      const key = JSON.stringify([scene.w, scene.h, settings, scene.actors], (k, v) => (k === 'glyph' ? v?.layer : v))
+      const { crop, ...lighting } = settings
+      const cropKey = JSON.stringify(crop)
+      const key = JSON.stringify([scene.w, scene.h, lighting, scene.actors], (k, v) => (k === 'glyph' ? v?.layer : v))
       if (key !== last) {
         last = key
+        lastCrop = cropKey
         if (!gl && !cpu && mode !== 'error') open()
         try {
           ;(gl || cpu)?.draw(scene.actors, scene.w, scene.h, settings)
@@ -271,6 +309,9 @@ function install(doc, material, authored) {
           cpuFallback(e)
           cpu?.draw(scene.actors, scene.w, scene.h, settings)
         }
+      } else if (crop && cropKey !== lastCrop) {
+        lastCrop = cropKey
+        ;(gl || cpu)?.present(crop)
       }
     } else {
       if (authored && (gl || cpu)) clearAuthored()
@@ -331,8 +372,11 @@ function install(doc, material, authored) {
     refresh()
   })
   changes.observe(root, { subtree: true, childList: true, attributes: true })
+  doc.addEventListener('scroll', () => {
+    scrolled = true
+    refresh()
+  }, { ...listeners, capture: true, passive: true })
   for (const event of [
-    'scroll',
     'focusin',
     'focusout',
     'pointerover',

@@ -248,3 +248,90 @@ test('the Vite client follows canvas replacement and paints relief into the sele
   await expect(canvas).toHaveCSS('z-index', '4')
   await expect(page.locator('canvas')).toHaveCount(1)
 })
+
+for (const mode of ['default', 'CPU']) {
+  test(`panning 256 figures reuses lighting and reveals new rows (${mode})`, async ({ page }) => {
+    await page.addInitScript(mode => {
+      if (mode === 'CPU') {
+        const get = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (type: string, ...args: unknown[]) {
+          return type === 'webgl2' ? null : Reflect.apply(get, this, [type, ...args])
+        } as typeof get
+      }
+      const work = { maps: 0, presentations: 0, allocations: 0 }
+      Object.assign(window, { scrollWork: work })
+      const gl = WebGL2RenderingContext.prototype
+      const draw = gl.drawArrays
+      gl.drawArrays = function (...args) {
+        if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) work.maps++
+        else work.presentations++
+        return draw.apply(this, args)
+      }
+      const storage = gl.renderbufferStorage
+      gl.renderbufferStorage = function (...args) {
+        work.allocations++
+        return storage.apply(this, args)
+      }
+      // CPU fallback sends one request per lighting frame and crops its cached bitmap in 2D.
+      const post = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function (data, ...rest: unknown[]) {
+        if (data?.actors) work.maps++
+        return Reflect.apply(post, this, [data, ...rest])
+      }
+      const image = CanvasRenderingContext2D.prototype.drawImage
+      CanvasRenderingContext2D.prototype.drawImage = function (...args: unknown[]) {
+        if (this.canvas.id === 'landscape-demo-canvas') work.presentations++
+        return Reflect.apply(image, this, args)
+      }
+    }, mode)
+    await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--scroll-stress')
+    const port = page.getByRole('region', { name: 'Scrolling relief' })
+    const actors = port.locator('.neui-landscape')
+    await expect(actors).toHaveCount(256)
+    const work = () => page.evaluate(() =>
+      (window as Window & { scrollWork: { maps: number; presentations: number; allocations: number } }).scrollWork)
+    const scroll = async (top: number) => {
+      const before = await work()
+      await port.evaluate((el, y) => { el.scrollTop = y }, top)
+      await expect.poll(async () => (await work()).presentations).toBeGreaterThan(before.presentations)
+    }
+    await expect.poll(async () => (await work()).presentations).toBeGreaterThan(0)
+    await scroll(60)
+    // The renderer may refine a large moving crowd once it settles.
+    await page.waitForTimeout(250)
+    const canvas = page.locator('#landscape-demo-canvas')
+    const capture = async () => (await canvas.screenshot({ scale: 'css' })).toString('base64')
+    const firstPixels = await capture()
+    const warm = await work()
+    for (const y of [64, 68, 72, 76, 80, 84, 88, 92, 96, 92, 88, 84]) await scroll(y)
+    expect((await work()).maps).toBe(warm.maps)
+    expect((await work()).allocations).toBe(warm.allocations)
+    // Check that the *lit pixels* followed the DOM by 24 CSS pixels.
+    const secondPixels = await capture()
+    const { shifted, stationary } = await page.evaluate(async (frames) => {
+      const [first, second] = await Promise.all(frames.map(async frame => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(frame), c => c.charCodeAt(0))], { type: 'image/png' }))
+        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+        ctx.drawImage(image, 0, 0)
+        image.close()
+        return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)
+      }))
+      let shifted = 0, stationary = 0
+      for (let y = 12; y < second.height - 36; y += 2) {
+        for (let x = 12; x < second.width - 24; x += 2) {
+          const i = 4 * (y * second.width + x)
+          stationary += Math.abs(second.data[i] - first.data[i])
+          shifted += Math.abs(second.data[i] - first.data[i + 4 * 24 * second.width])
+        }
+      }
+      return { shifted, stationary }
+    }, [firstPixels, secondPixels])
+    expect(stationary).toBeGreaterThan(0)
+    expect(shifted).toBeLessThan(stationary * 0.1)
+    await scroll(640)
+    expect((await work()).maps).toBeGreaterThan(warm.maps)
+    const exposed = await work()
+    await actors.nth(96).evaluate(el => (el as HTMLElement).style.setProperty('--neui-light-strength', '4'))
+    await expect.poll(async () => (await work()).maps).toBeGreaterThan(exposed.maps)
+  })
+}

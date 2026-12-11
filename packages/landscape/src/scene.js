@@ -65,9 +65,8 @@ export function stableCssPixel(value, previous) {
   return Math.abs(value - previous) < 1 / 1024 ? previous : value
 }
 
-export function readActor(node, origin, material, previous) {
+export function readActor(node, origin, material, previous, css = getComputedStyle(node)) {
   const rect = node.getBoundingClientRect(),
-    css = getComputedStyle(node),
     w = stableCssPixel(rect.width, previous?.w),
     h = stableCssPixel(rect.height, previous?.h)
   const radii = fitRadii(

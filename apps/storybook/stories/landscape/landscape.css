@@ -160,3 +160,44 @@
   font-size: 0.73rem;
   overflow-wrap: anywhere;
 }
+
+.ls-scroll-stage {
+  position: relative;
+  width: min(100%, 600px);
+  height: 240px;
+  background: #394147;
+}
+.ls-scroll-port {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ls-scroll-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 18px 8px;
+  padding: 14px 8px;
+}
+.ls-scroll-grid > div {
+  height: 36px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  --neui-elevation: 5px;
+  --neui-bevel: 2px;
+}
+.ls-scroll-grid > div:nth-child(3n) {
+  border-radius: 50%;
+  --neui-elevation: -3px;
+}
+.ls-scroll-grid > div:nth-child(9n + 1) {
+  --neui-light-at: 15%;
+  --neui-light-length: 24%;
+  --neui-light-strength: 2;
+}
+.ls-scroll-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
