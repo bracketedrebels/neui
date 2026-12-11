@@ -53,6 +53,8 @@ function defaults() {
     auto: true,
     curve: 0.1,
     bevel: 3,
+    width0: null,
+    width1: null,
     at0: 64,
     length0: 24,
     power0: 0.95,
@@ -272,6 +274,7 @@ function apply(i) {
     [0, ''],
     [1, '-2'],
   ]) {
+    vars['light-width' + s] = a['width' + j] == null ? 'auto' : a['width' + j] + 'px'
     vars['light-at' + s] = a['at' + j] + '%'
     vars['light-length' + s] = a['length' + j] + '%'
     vars['light-strength' + s] = a['power' + j]

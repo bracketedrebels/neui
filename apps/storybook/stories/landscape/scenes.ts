@@ -1,4 +1,4 @@
-export type Lamp = { at: number; length: number; power: number; color: string }
+export type Lamp = { at: number; length: number; power: number; color: string; width?: number }
 export type Actor = {
   enabled: boolean
   shape: 'squircle' | 'circle' | 'glyph'

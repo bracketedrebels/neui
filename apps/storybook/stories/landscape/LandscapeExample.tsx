@@ -358,6 +358,22 @@ export function LandscapeExample({ example }: { example: Example }) {
                     change={(length) => lamp(i, { length })}
                   />
                 )}
+                <Toggle
+                  label="Use contour width"
+                  checked={source.width === undefined}
+                  change={(auto) => lamp(i, { width: auto ? undefined : a.autoWidth ? a.border : a.contourWidth })}
+                />
+                {source.width !== undefined && (
+                  <Range
+                    binding={i ? chosen.sourceWidth2 : chosen.sourceWidth}
+                    label="Source width"
+                    value={source.width}
+                    max={40}
+                    step={0.25}
+                    unit=" px"
+                    change={(width) => lamp(i, { width })}
+                  />
+                )}
                 {full && (
                   <>
                     <Range

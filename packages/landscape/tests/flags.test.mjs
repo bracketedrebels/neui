@@ -9,7 +9,7 @@ const ridge = {
   x: 110, y: 60, w: 8, h: 100, rim: false, backed: true, bevel: 0, curve: 0, e: 16,
   cornerExponent: 4, widths: [1,1,1,1], radii: Array(4).fill([0,0]), sources: [],
 }
-const point = { at: .25, length: 0, power: 20, color: [1,1,1] }
+const point = { at: .25, length: 0, power: 20, width: 8, color: [1,1,1] }
 const lamp = { ...ridge, x: 50, w: 4, h: 4, e: 20, sources: [point] }
 const sample = (image, x, y = 60) => image[(y * settings.w + x) * 4]
 

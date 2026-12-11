@@ -48,6 +48,8 @@ export function createControls(onChange) {
     <input data-key="color${i}" aria-label="Цвет источника ${i + 1}" type="color"></div>` +
         num('at' + i, 'Начало дуги', 0, 100, 1, '%') +
         num('length' + i, 'Длина дуги', 0, 100, 1, '%') +
+        `<label class="mini">Толщина источника, px<input type="number" min="0" step="any"
+          data-key="width${i}" placeholder="Авто"></label>` +
         num('power' + i, 'Мощность', 0, 6, 0.05, '', true) +
         '</div>',
     )
@@ -90,6 +92,7 @@ export function createControls(onChange) {
       : input.type === 'checkbox'
       ? input.checked
       : input.value
+    if (k.startsWith('width') && input.value === '' && !input.validity.badInput) value = null
     if (typeof value === 'number' && (!Number.isFinite(value) || !input.validity.valid)) return
     if (k.startsWith('power')) value = Math.max(0, value)
     onChange(k, value, input)

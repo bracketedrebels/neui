@@ -1,4 +1,4 @@
-import { dimensions } from './scene.js'
+import { dimensions, hasLocalLight, sourceRadius } from './scene.js'
 
 // Include off-screen height samples for shadow rays and off-screen emitters.
 export function visibleScene(all, view, material, globalPower) {
@@ -7,13 +7,17 @@ export function visibleScene(all, view, material, globalPower) {
     const extent = Math.abs(a.e) * (1 + Math.abs(a.curve) * material.maxFaceCurvature)
     if (a.e > 0) high = Math.max(high, extent)
     else low = Math.max(low, extent)
-    for (const s of a.sources) if (s.power > 0) localReach = Math.max(localReach, 100 + 77 * Math.sqrt(s.power))
+    for (const s of a.sources) {
+      if (s.power <= 0) continue
+      const radius = sourceRadius(a, s)
+      if (radius > 0) localReach = Math.max(localReach, 100 + 77 * Math.sqrt(s.power), radius + 1.3)
+    }
   }
   const reach = Math.max(globalPower > 0 ? (high + low) / 0.2 : 0, localReach)
   let { left, top, right, bottom } = view
   const actors = []
   for (const a of all) {
-    if (!(a.w > 0 && a.h > 0) || (!a.e && !a.sources.some(s => s.power > 0))) continue
+    if (!(a.w > 0 && a.h > 0) || (!a.e && !hasLocalLight(a))) continue
     const pad = dimensions(a, material).span + 3
     const x0 = a.x - a.w / 2 - pad, x1 = a.x + a.w / 2 + pad
     const y0 = a.y - a.h / 2 - pad, y1 = a.y + a.h / 2 + pad

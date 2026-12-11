@@ -1,5 +1,5 @@
 import { flatCloth, transparentFrame } from './overlay.js'
-import { clothAlbedo, clamp, irradianceSegments, sourceArc, sourceTracks } from './scene.js'
+import { clothAlbedo, clamp, irradianceSegments, sourceArc, sourceRadius, sourceTracks } from './scene.js'
 import { detailStrips, horizon, makeTerrain, sample, smoothStep } from './preview-terrain.js'
 
 // The browser can deny WebGL before a single shader runs. The lab still uses
@@ -110,7 +110,8 @@ function receivers(f) {
 
 function filament(f, actor, id, edges, radius, parent, strip) {
   let mask
-  const pad = radius + 0.8
+  const aa = 0.65 / Math.min(f.sx, f.sy)
+  const pad = radius + aa
   for (const { a, b } of edges) {
     const ax = a[0] + actor.x,
       ay = a[1] + actor.y,
@@ -133,14 +134,14 @@ function filament(f, actor, id, edges, radius, parent, strip) {
           qx = ax + dx * t,
           qy = ay + dy * t
         const dist = Math.hypot(px - qx, py - qy)
-        if (dist >= radius + 0.65) continue
+        if (dist >= pad) continue
         const outside = parent && (qx < 0 || qy < 0 || qx * f.sx >= f.width || qy * f.sy >= f.height)
         const [seat, exposure] = outside
           ? mount(parent, actor, id, qx + strip.ox, qy + strip.oy)
           : mount(f, actor, id, qx, qy)
         const i = y * f.width + x
         const coverage =
-          (1 - smoothStep(Math.max(0, radius - 0.65), radius + 0.65, dist)) *
+          (smoothStep(-aa, aa, radius - dist) - smoothStep(-aa, aa, -radius - dist)) *
           exposure *
           (1 - smoothStep(radius, radius + 0.8, f.z[i] - seat))
         mask[i] = Math.max(mask[i], Math.round(255 * coverage))
@@ -149,9 +150,8 @@ function filament(f, actor, id, edges, radius, parent, strip) {
   return mask
 }
 
-function lampMap(f, strips, grid, actor, id, track, source) {
-  const arc = sourceArc(track, source),
-    radius = 0.55 + 0.72 * Math.sqrt(source.power)
+function lampMap(f, strips, grid, actor, id, track, source, radius) {
+  const arc = sourceArc(track, source)
   const mask = filament(f, actor, id, arc.edges, radius) ?? new Uint8Array(f.z.length)
   for (const strip of strips) {
     const shifted = { ...actor, x: actor.x - strip.ox, y: actor.y - strip.oy }
@@ -332,13 +332,15 @@ export function createPreview(material) {
     scene.forEach((a, id) =>
       a.sources.forEach((source, j) => {
         if (source.power <= 0) return
+        const radius = sourceRadius(a, source)
+        if (radius === 0) return
         tracks[id] ??= sourceTracks(a, material)
         const slot = 2 * id + j, track = tracks[id][j]
         if (!track) return
         grid ??= receivers(terrain)
-        const signature = [source.length === 1 ? 0 : source.at, source.length, source.power].join('/')
+        const signature = [source.length === 1 ? 0 : source.at, source.length, source.power, radius].join('/')
         if (slots[slot]?.signature !== signature)
-          slots[slot] = { signature, ...lampMap(terrain, strips, grid, a, id + 1, track, source) }
+          slots[slot] = { signature, ...lampMap(terrain, strips, grid, a, id + 1, track, source, radius) }
         const tint = source.color.map(linear),
           hot = tint.map((v) => 1 - Math.exp(-3.2 * source.power * v))
         lamps.push({ ...slots[slot], tint, hot })

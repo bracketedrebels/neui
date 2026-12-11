@@ -68,6 +68,11 @@
   --neui-light-length: --value(percentage, [*]);
 }
 
+@utility neui-light-width-* {
+  --neui-light-width: calc(--value(number) * 1px);
+  --neui-light-width: --value("auto", [*]);
+}
+
 @utility neui-light-strength-* {
   --neui-light-strength: --value(number, [*]);
 }
@@ -84,6 +89,11 @@
 @utility neui-light-length-2-* {
   --neui-light-length-2: calc(--value(number) * 1%);
   --neui-light-length-2: --value(percentage, [*]);
+}
+
+@utility neui-light-width-2-* {
+  --neui-light-width-2: calc(--value(number) * 1px);
+  --neui-light-width-2: --value("auto", [*]);
 }
 
 @utility neui-light-strength-2-* {

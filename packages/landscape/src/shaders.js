@@ -422,7 +422,7 @@ void main(){
 // disappears, while an opposite-sign contact displaces its physical mount.
 const emitter = `
 uniform highp sampler2D owners;
-uniform float elevation,ownerId,power;
+uniform float elevation,ownerId,power,filamentRadius;
 vec2 mount(vec2 q){
   vec2 uv=uvAt(q),layers=layersAt(uv);
   if(elevation==0.)return vec2(layers.x-layers.y,1.);
@@ -435,7 +435,6 @@ vec2 mount(vec2 q){
   bool own=owner.a>0. && abs(owner.b*255.-ownerId)<.5;
   return vec2(seat,own?1.:1.-smoothstep(.65,2.4,excess));
 }
-float filamentRadius(){return .55+.72*sqrt(power);}
 `
 
 const lampInputs = `
@@ -594,7 +593,7 @@ void main(){
   float planar=length(closest);
   if(planar>reach+length(curve))discard;
   float z;vec3 n;unpackReceiver(texelFetch(receivers,px,0),z,n);
-  float radius=filamentRadius(),soft=15.+2.*radius;
+  float radius=filamentRadius,soft=15.+2.*radius;
   if(mounting.z>.5){
     vec3 a=vec3(ends.xy-position,mounting.x+radius-z);
     vec3 b=vec3(ends.zw-position,mounting.y+radius-z);
@@ -640,12 +639,13 @@ out vec4 mask;
 void main(){
   vec2 v=ends.zw-ends.xy;
   vec2 q=mix(ends.xy,ends.zw,clamp(dot(position-ends.xy,v)/max(dot(v,v),.00001),0.,1.));
-  float radius=filamentRadius(),d=length(position-q);
-  if(d>radius+1.3)discard;
+  float radius=filamentRadius,d=length(position-q);
+  float aa=.65*max(viewport.x/float(textureSize(surface,0).x),viewport.y/float(textureSize(surface,0).y));
+  if(d>=radius+aa)discard;
   vec2 seat=mount(q);
   vec2 layers=layersAt(uvAt(position));
   float z=layers.x-layers.y;
-  float coverage=(1.-smoothstep(max(0.,radius-.65),radius+.65,d))*seat.y;
+  float coverage=(smoothstep(-aa,aa,radius-d)-smoothstep(-aa,aa,-radius-d))*seat.y;
   coverage*=1.-smoothstep(radius,radius+.8,z-seat.x);
   mask=vec4(coverage);
 }`
