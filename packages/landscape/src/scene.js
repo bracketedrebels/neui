@@ -85,6 +85,7 @@ export function readActor(node, origin, material, previous) {
   const sources = ['', '-2'].map((s) => ({
     at: num(css, 'light-at' + s) / 100,
     length: clamp(num(css, 'light-length' + s) / 100, 0, 1),
+    width: num(css, 'light-width' + s, null),
     power: Math.max(0, num(css, 'light-strength' + s)),
     color: rgb(css.getPropertyValue('--neui-light-color' + s)),
   }))
@@ -110,6 +111,16 @@ export function readActor(node, origin, material, previous) {
     bevel: Math.max(0, num(css, 'bevel')),
     sources,
   }
+}
+
+// Width is the full diameter in CSS pixels. A single travelling filament
+// must fit even the thinnest side of a nonuniform border.
+export function sourceRadius(actor, source) {
+  return Math.max(0, source.width ?? Math.min(...actor.widths)) / 2
+}
+
+export function hasLocalLight(actor) {
+  return actor.sources.some(source => source.power > 0 && sourceRadius(actor, source) > 0)
 }
 
 export function dimensions(a, material) {

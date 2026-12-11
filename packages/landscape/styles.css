@@ -38,10 +38,20 @@
   inherits: true;
   initial-value: 0%;
 }
+@property --neui-light-width {
+  syntax: '<length> | auto';
+  inherits: true;
+  initial-value: auto;
+}
 @property --neui-light-strength {
   syntax: '<number>';
   inherits: true;
   initial-value: 0;
+}
+@property --neui-light-width-2 {
+  syntax: '<length> | auto';
+  inherits: true;
+  initial-value: auto;
 }
 @property --neui-light-strength-2 {
   syntax: '<number>';

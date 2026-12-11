@@ -1,6 +1,6 @@
 import { createSurfaceRenderer } from './renderer.js'
 import { createPreviewCanvas } from './preview-canvas.js'
-import { readActor, stableCssPixel, unpackMaterial } from './scene.js'
+import { hasLocalLight, readActor, stableCssPixel, unpackMaterial } from './scene.js'
 import { visibleScene } from './visibility.js'
 import { installations } from './registry.js'
 
@@ -231,7 +231,7 @@ function install(doc, material, authored) {
       ? { left: 0, top: 0, right: boxWidth, bottom: boxHeight }
       : view
     const scene = visibleScene(all, bounds, material, settings.keyPower)
-    const lit = settings.keyPower > 0 || scene.actors.some((a) => a.sources.some((s) => s.power > 0))
+    const lit = settings.keyPower > 0 || scene.actors.some(hasLocalLight)
     const active = lit && (scene.actors.length || !overlay)
     if (layer) {
       layer.hidden = !active && overlay

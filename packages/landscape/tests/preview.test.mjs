@@ -76,13 +76,32 @@ test('moving only the second source preserves the first colour channel and zero 
   assert.ok(off.every((value, i) => value === (i % 4 === 3 ? 255 : 0)))
 })
 
+test('a recessed two-pixel filament brightens at fixed width and responds to live width overrides', () => {
+  const draw = createPreview(material)
+  const groove = { ...ring, x: 50, y: 35, w: 66, h: 32, e: -1, bevel: 1, backed: true,
+    widths: [2, 2, 2, 2], radii: Array(4).fill([0, 0]), receiveLight: false }
+  function section(power, width) {
+    const lamp = { ...point, length: 1, power, width }
+    const frame = draw({ ...settings, w: 100, h: 70, keyPower: 0, actors: [{ ...groove, sources: [lamp] }] })
+    return Array.from({ length: 15 }, (_, i) => frame.rgba[4 * ((13 + i) * frame.width + 50)])
+  }
+  const dim = section(0.55), bright = section(5)
+  const corePixels = pixels => pixels.filter(value => value > 200).length
+  assert.ok(Math.max(...bright) > Math.max(...dim))
+  assert.equal(corePixels(dim), 2)
+  assert.equal(corePixels(bright), 2)
+  assert.equal(corePixels(section(5, 6)), 6)
+  assert.deepEqual(section(5, 0), Array(15).fill(0))
+  assert.deepEqual(section(5), bright)
+})
+
 test('a one-pixel groove retains its filament and directional shadow through quarter-pixel translations', () => {
   const draw = createPreview(material)
   const groove = {
     ...ring, x: 60, y: 44, w: 72, h: 44, radii: Array(4).fill([0, 0]),
     widths: [1, 1, 1, 1], e: -5, backed: true, bevel: 3,
   }
-  const lamp = { ...point, length: 1, power: 4.5 }
+  const lamp = { ...point, length: 1, power: 4.5, width: 4 }
   const linear = (byte) => {
     const value = byte / 255
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4

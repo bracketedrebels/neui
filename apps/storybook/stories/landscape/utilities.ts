@@ -24,10 +24,16 @@ export function figureUtilities(a: Actor) {
     ...(a.receives && { receives: ['neui-receive-light'] as const }),
     at: ['neui-light-at-(--start)', a.lamps[0].at + '%'],
     length: ['neui-light-length-(--length)', a.lamps[0].length + '%'],
+    sourceWidth: a.lamps[0].width === undefined
+      ? ['neui-light-width-auto']
+      : ['neui-light-width-(--source-width)', a.lamps[0].width + 'px'],
     power: ['neui-light-strength-(--power)', a.lamps[0].power],
     color: ['neui-light-color-(--color-a)', a.lamps[0].color],
     at2: ['neui-light-at-2-(--start-b)', a.lamps[1].at + '%'],
     length2: ['neui-light-length-2-(--length-b)', a.lamps[1].length + '%'],
+    sourceWidth2: a.lamps[1].width === undefined
+      ? ['neui-light-width-2-auto']
+      : ['neui-light-width-2-(--source-width-b)', a.lamps[1].width + 'px'],
     power2: ['neui-light-strength-2-(--power-b)', a.lamps[1].power],
     color2: ['neui-light-color-2-(--color-b)', a.lamps[1].color],
   } as const satisfies Bindings

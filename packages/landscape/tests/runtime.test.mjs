@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { mountLandscape } from '../src/runtime.js'
 import * as renderer from '../src/renderer.js'
+import { readActor, sourceRadius } from '../src/scene.js'
 import { createPreview } from '../src/preview.js'
 import { visibleScene } from '../src/visibility.js'
 import { neuiLandscape, prepareGlyph } from '../vite.mjs'
@@ -9,6 +10,28 @@ const shape = { x: 25, y: 25, w: 20, h: 20, e: 10, rim: false, backed: true, bev
   widths: [1,1,1,1], radii: Array(4).fill([2,2]), sources: [] }
 const material = { tension: 0.58, maxFaceCurvature: 0.55, glyphs: {} }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.replaceChildren() })
+
+it('resolves both source diameters from independent CSS overrides, the contour and the DOM border', () => {
+  const node = document.createElement('div')
+  document.body.append(node)
+  node.style.cssText = 'border-style:solid;border-width:2px 6px 4px 3px'
+  const diameters = () => {
+    const actor = readActor(node, { left: 0, top: 0 }, material)
+    return actor.sources.map(source => 2 * sourceRadius(actor, source))
+  }
+  expect(diameters()).toEqual([2, 2])
+  node.style.setProperty('--neui-contour-width', '5px')
+  node.style.setProperty('--neui-light-width-2', '1.25px')
+  expect(diameters()).toEqual([5, 1.25])
+  node.style.setProperty('--neui-light-width', '9px')
+  node.style.setProperty('--neui-light-width-2', '0px')
+  expect(diameters()).toEqual([9, 0])
+  node.style.setProperty('--neui-light-width', 'auto')
+  node.style.removeProperty('--neui-light-width-2')
+  node.style.setProperty('--neui-contour-width', 'auto')
+  node.style.borderWidth = '3px'
+  expect(diameters()).toEqual([3, 3])
+})
 
 it('keeps shadow casters outside the viewport in the height field and drops distant figures', () => {
   const view = { left: 0, top: 0, right: 100, bottom: 80 }

@@ -2,7 +2,7 @@ import { flatCloth } from './overlay.js'
 import { cornerExponent } from './geometry.js'
 import { lightGrid, classifyFragment, scanFragment, layoutFragment, samplePositionFragment, stencilFragment, probeFragment } from './sampling.js'
 import { basisSegments, contourCells, lightInterval, reserveSections } from './light-cache.js'
-import { clothAlbedo, dimensions, lineDensity, sourceTracks, sourceArc, sourceSegments, irradianceSegments } from './scene.js'
+import { clothAlbedo, dimensions, hasLocalLight, lineDensity, sourceRadius, sourceTracks, sourceArc, sourceSegments, irradianceSegments } from './scene.js'
 import {
   fieldVertex,
   fieldFragment,
@@ -68,7 +68,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
     halfFloat ? source.replace('#version 300 es', '#version 300 es\n#define FLOAT_RECEIVERS') : source
   const shared = 'viewport heightScales surface'
   const lit = shared + ' receivers peaks albedo separateCasters shadowField'
-  const mount = ' owners elevation power ownerId'
+  const mount = ' owners elevation power ownerId filamentRadius'
   const compositeUniforms =
     'flatBackground overlayMode maskedReceivers receivers heightScales ceiling albedo baseLight transfer filaments stencil packShift sampleScale displayOrigin grooveBounds spare tint0 tint1 tint2 tint3 hot0 hot1 hot2 hot3'
   // Local-light programs are linked only on first use.
@@ -433,7 +433,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
     }
     gl.disable(gl.DEPTH_TEST)
     const desiredMode = regular ? 'regular' : 'adaptive'
-    const rebuildSamples = sampleMode !== desiredMode && actors.some((actor) => actor.sources.some((source) => source.power > 0))
+    const rebuildSamples = sampleMode !== desiredMode && actors.some(hasLocalLight)
     if (rebuildSamples) {
       for (const target of [mask, transfer, layout, scanA, scanB, samplePixels, stencil, probes, spare])
         if (target) allocate(target)
@@ -528,8 +528,10 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
     actors.forEach((a, id) => {
       for (const [index, source] of a.sources.entries()) {
         if (source.power <= 0) continue
+        const radius = sourceRadius(a, source)
+        if (radius === 0) continue
         const track = tracksFor(a)[index]
-        if (track) lights.push({ a, id, source, track })
+        if (track) lights.push({ a, id, source, track, radius })
       }
     })
     // The usual pair of actors fits four independent monochrome maps in RGBA.
@@ -546,7 +548,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
     function writeLane(index) {
       gl.colorMask(index === 0, index === 1, index === 2, index === 3)
     }
-    function updateLight({ a, id, source, track }, slot) {
+    function updateLight({ a, id, source, track, radius }, slot) {
       const { power, length } = source
       const at = length === 1 ? 0 : source.at
       const previous = slots[slot]
@@ -558,19 +560,21 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
         previous.y === a.y &&
         previous.e === a.e &&
         previous.power === power &&
+        previous.radius === radius &&
         previous.at === at &&
         previous.length === length
       )
         return
       const arc = sourceArc(track, source)
       const edges = sourceSegments(a, arc)
-      const sourceUniforms = (pass, radius) => {
+      const sourceUniforms = (pass, reach) => {
         surfacePass(pass)
         gl.uniform1i(pass.u.owners, 4)
         gl.uniform1f(pass.u.ownerId, id % 256)
         gl.uniform1f(pass.u.power, power)
         gl.uniform1f(pass.u.elevation, a.e)
-        gl.uniform1f(pass.u.reach, radius)
+        gl.uniform1f(pass.u.filamentRadius, radius)
+        gl.uniform1f(pass.u.reach, reach)
       }
       bind(4, a.e < 0 ? recess : raised)
       const fourthFixed = !halfFloat && slot === 3
@@ -592,14 +596,14 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
       // Above this arc length the emitter's angular aperture is fully open.
       // Its remaining dependence on arc length is a single linear power density.
       let pieces
-      if (!changingTerrain && arc.length >= Math.max(24, 6 * (0.55 + 0.72 * Math.sqrt(power)))) {
+      if (!changingTerrain && arc.length >= Math.max(24, 6 * radius)) {
         if (!contours.has(track)) contours.set(track, { id: ++nextTrack, cells: contourCells(track.path) })
         pieces = lightInterval(contours.get(track).cells, at, length)
       }
       const cached = pieces && pieces.length <= capacity
       const tileList = []
       if (cached) {
-        const prefix = [contours.get(track).id, id, a.x, a.y, a.e, power].join('/') + '/'
+        const prefix = [contours.get(track).id, id, a.x, a.y, a.e, power, radius].join('/') + '/'
         const keys = pieces.map(({ cell }) => prefix + cell.index)
         const reserved = reserveSections(sections, capacity, keys)
         allocate(atlas)
@@ -654,13 +658,13 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
       gl.disable(gl.SCISSOR_TEST)
       gl.blendEquation(gl.MAX)
       gl.blendFunc(gl.ONE, gl.ONE)
-      const coreReach = 2 + 0.72 * Math.sqrt(power)
+      const coreReach = radius + 0.65 * Math.max(w / width, h / height)
       sourceUniforms(filament, coreReach)
       if (edges.length) instances(segments, edges, 6)
       gl.colorMask(true, true, true, true)
       gl.disable(gl.BLEND)
       const footprint = filamentBounds(edges, coreReach, w, h, width, height)
-      slots[slot] = { track, id, x: a.x, y: a.y, e: a.e, power, at, length, footprint }
+      slots[slot] = { track, id, x: a.x, y: a.y, e: a.e, power, radius, at, length, footprint }
     }
     for (let first = 0; first < lights.length; first += 4) {
       const group = lights.slice(first, first + 4)
@@ -681,8 +685,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
       bind(8, stencil)
       gl.uniform1i(pass.u.receivers, 1)
       const ceiling = group.map(
-        ({ a, source }) =>
-          a.e + (a.e <= 0 && batches[0].length ? scales[0] : 0) + 0.55 + 0.72 * Math.sqrt(source.power),
+        ({ a, radius }) => a.e + (a.e <= 0 && batches[0].length ? scales[0] : 0) + radius,
       )
       while (ceiling.length < 4) ceiling.push(0)
       gl.uniform4f(pass.u.ceiling, ...ceiling)
