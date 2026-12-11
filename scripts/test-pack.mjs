@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 const folder = await mkdtemp(join(tmpdir(), 'neui-pack-'))
 try {
-  for (const name of ['i18n', 'leaving', 'landscape', 'cli']) {
+  for (const name of ['i18n', 'leaving', 'landscape', 'focus-tracker', 'cli']) {
     const output = execFileSync('npm', [
       'pack', '--workspace', '@neui-tools/' + name, '--pack-destination', folder, '--json', '--silent',
     ], { encoding: 'utf8' })

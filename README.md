@@ -4,6 +4,7 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 
 | Пакет | Для чего нужен |
 | --- | --- |
+| [@neui-tools/focus-tracker](./packages/focus-tracker) | Координаты сфокусированного потомка и его контейнеров в CSS. |
 | [@neui-tools/i18n](./packages/i18n) | Маркировка строк в TypeScript, удаление тегов в Vite и извлечение каталогов для i18next. [I18N в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-i18n--docs) |
 | [@neui-tools/leaving](./packages/leaving) | CSS-переходы при удалении React-элементов, включая раскрывающиеся блоки и списки со стабильными ключами. |
 | [@neui-tools/landscape](./packages/landscape) | Рельеф DOM-элементов, общий свет и две независимые дуги. [Примеры Landscape](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs) · [Surface Lab](https://neui-surface-lab.dewyfrog69.chatgpt.site/) |

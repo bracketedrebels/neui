@@ -1,0 +1,19 @@
+{
+  "name": "@neui-tools/focus-tracker",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Publish focused descendant and ancestor geometry as scoped CSS properties.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/bracketedrebels/neui.git", "directory": "packages/focus-tracker" },
+  "exports": {
+    ".": { "types": "./index.d.ts", "import": "./index.js" },
+    "./vite": { "types": "./vite.d.ts", "import": "./vite.js" }
+  },
+  "files": ["index.js", "index.d.ts", "options.js", "vite.js", "vite.d.ts"],
+  "neui": { "install": { "version": 1, "dependency": "dependencies", "vite": { "from": "@neui-tools/focus-tracker/vite", "export": "neuiFocusTracker", "local": "neuiFocusTracker" } } },
+  "scripts": { "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext index.d.ts vite.d.ts", "bench": "node tests/bench.mjs" },
+  "devDependencies": { "typescript": "~5.9.3" },
+  "peerDependencies": { "vite": "^7.2.0 || ^8.0.0" },
+  "peerDependenciesMeta": { "vite": { "optional": true } },
+  "publishConfig": { "access": "public" }
+}

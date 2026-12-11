@@ -12,7 +12,7 @@ const lock = JSON.parse(readFileSync(new URL('../../../package-lock.json', impor
 const write = (path, text) => writeFileSync(join(root, path), text)
 const json = path => JSON.parse(readFileSync(join(root, path)))
 const run = (cwd, bin, ...args) => execFileSync(bin, args, { cwd, encoding: 'utf8' })
-const names = ['i18n', 'leaving', 'landscape']
+const names = ['i18n', 'leaving', 'landscape', 'focus-tracker']
 try {
   mkdirSync(join(app, 'src'), { recursive: true })
   mkdirSync(join(root, 'apps/other'))
@@ -52,7 +52,7 @@ try {
   const assets = join(app, 'dist/assets')
   const js = readdirSync(assets).filter(f => f.endsWith('.js')).map(f => readFileSync(join(assets, f), 'utf8')).join('')
   assert.ok(js.includes('Hello CLI') && !js.includes('tr`'))
-  for (const name of names.slice(1)) assert.ok(readFileSync(join(app, 'src/app.css'), 'utf8').includes('@neui-tools/' + name + '/tailwind.css'))
+  for (const name of ['leaving', 'landscape']) assert.ok(readFileSync(join(app, 'src/app.css'), 'utf8').includes('@neui-tools/' + name + '/tailwind.css'))
   run(root, 'git', 'add', '-N', '.')
   const diff = () => run(root, 'git', 'diff', '--binary')
   const first = diff()
@@ -68,5 +68,5 @@ try {
   assert.match(sharedRun.stderr, /plugins array: neuiI18n\(\)/)
   assert.equal(readFileSync(join(root, 'vite.config.mjs'), 'utf8'), shared)
   await testVersions(join(root, "node_modules/@neui-tools/cli/cli.js"))
-  console.log('Packed CLI configured all three packages, built the workspace and preserved the complete diff on repeat.')
+  console.log('Packed CLI configured all selected packages, built the workspace and preserved the complete diff on repeat.')
 } finally { rmSync(root, { recursive: true, force: true }) }

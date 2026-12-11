@@ -1,3 +1,4 @@
+import { neuiFocusTracker } from '@neui-tools/focus-tracker/vite'
 import neuiI18n from '@neui-tools/i18n/vite'
 import type { StorybookConfig } from '@storybook/react-vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -18,7 +19,7 @@ const config: StorybookConfig = {
   viteFinal: async config => ({
     ...config,
     base: './',
-    plugins: [...(config.plugins ?? []), neuiI18n(), tailwindcss(), neuiLeaving(), neuiLandscape({
+    plugins: [...(config.plugins ?? []), neuiI18n(), neuiFocusTracker(), tailwindcss(), neuiLeaving(), neuiLandscape({
       canvasSelector: '#landscape-demo-canvas', glyphs: { chevron: 'M0 0 L12 8 L0 16 L3 8 Z' },
     })],
   }),

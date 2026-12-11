@@ -1,27 +1,18 @@
 import { Meta, Source, Story } from '@storybook/addon-docs/blocks'
 import * as Stories from './I18N.stories'
-import { GuideHeader } from './GuideHeader'
 import messages from './i18n/messages.ts?raw'
 import english from './i18n/locales/en.json?raw'
 import example from './i18n/MessageExample.tsx?raw'
 
 <Meta of={Stories} />
 
-<GuideHeader title="I18N" />
+<h1 className="guide-title">I18N</h1>
 
 Mark a message once in a TypeScript module. A React component can translate that message with its own language provider whenever it renders.
 
-## Try an ICU message
+## Installation
 
-Choose **Русский**, then change the count from **1** to **2** to **5**. The Russian catalog supplies three different word endings for the same message key.
-
-<Story of={Stories.FileCount} />
-
-## Mark a string outside React
-
-<Source code={messages} language="ts" />
-
-The type import can live in `src/vite-env.d.ts` to make the tag available across the project. During development and production builds, the Vite plugin replaces the tag expression with its string value. Local parameters or imports named `tr` retain their own behavior.
+<div className="guide-pair">
 
 Run from the application directory with Node.js 24 or later.
 
@@ -29,14 +20,36 @@ Run from the application directory with Node.js 24 or later.
 npx @neui-tools/cli add i18n
 ```
 
+</div>
+
 <details>
 <summary>What does this command change?</summary>
 
-npm adds the package to devDependencies. The CLI registers the Vite transform, makes the global `tr` marker visible to TypeScript, and enables the tsserver plugin. With a split Vite TypeScript project, it points the extractor at the application tsconfig. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply. You can install all three utilities together with `npx @neui-tools/cli add i18n leaving landscape`.
+npm adds the package to devDependencies. The CLI registers the Vite transform, makes the global `tr` marker visible to TypeScript, and enables the tsserver plugin. With a split Vite TypeScript project, it points the extractor at the application tsconfig. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply.
 
 </details>
 
+## Demo
+
+### Try an ICU message
+
+Choose **Русский**, then change the count from **1** to **2** to **5**. The Russian catalog supplies three different word endings for the same message key.
+
+<Story of={Stories.FileCount} />
+
+## Mark a string outside React
+
+<div className="guide-pair">
+
+The type import can live in `src/vite-env.d.ts` to make the tag available across the project. During development and production builds, the Vite plugin replaces the tag expression with its string value. Local parameters or imports named `tr` retain their own behavior.
+
+<Source code={messages} language="ts" />
+
+</div>
+
 ## Extract the source catalog
+
+<div className="guide-pair">
 
 Create `neui-i18n.json` beside your Vite config. With the settings below, `npx neui-i18n extract` reads `src`, picks up marked messages and direct calls such as `t('Selection')`, and adds missing entries to the English catalog. Existing translations survive repeat runs.
 
@@ -48,6 +61,8 @@ Create `neui-i18n.json` beside your Vite config. With the settings below, `npx n
   "scanReactI18next": true
 }
 ```
+
+</div>
 
 The example's extracted English catalog contains the full ICU plural as a single key. Each language supplies its own branches in the translated value.
 
@@ -63,10 +78,14 @@ The example loads both JSON catalogs into an isolated i18next instance and uses 
 
 ## Check messages while editing
 
+<div className="guide-pair">
+
 The installer adds the tsserver entry below. Use the workspace TypeScript version in your editor. Inside a marked template, **Ctrl+Space** offers argument, plural, select and ordinal patterns. A missing `other` branch is reported in the editor, in Vite, and during extraction. Use ICU arguments such as `{name}` to pass values at render time.
 
 ```json
 { "compilerOptions": { "plugins": [{ "name": "@neui-tools/i18n/tsserver" }] } }
 ```
+
+</div>
 
 To rename the tag, set `tag` in `neui-i18n.json` and run `npx neui-i18n types > src/i18n-marker.d.ts`. The [package reference](https://github.com/bracketedrebels/neui/tree/main/packages/i18n) covers custom paths and scanner options.

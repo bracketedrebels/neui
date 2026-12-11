@@ -6,7 +6,7 @@ import semver from 'semver'
 import ts from 'typescript'
 import { app, read } from './config.js'
 
-export const available = ['i18n', 'leaving', 'landscape']
+export const available = ['i18n', 'leaving', 'landscape', 'focus-tracker']
 
 function npm(args, capture = false) {
   const options = { encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit' }

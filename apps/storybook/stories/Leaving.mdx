@@ -1,21 +1,16 @@
 import { Meta, Source, Story } from '@storybook/addon-docs/blocks'
 import * as Stories from './Leaving.stories'
-import { GuideHeader } from './GuideHeader'
 import examples from './Examples.tsx?raw'
 
 <Meta of={Stories} />
 
-<GuideHeader title="Leaving" />
+<h1 className="guide-title">Leaving</h1>
 
 When a JSX condition becomes false, React normally removes the element immediately. With `@neui-tools/leaving`, the DOM node stays mounted until its CSS transitions finish. Your component controls when the element is visible. Tailwind classes control how it enters and leaves.
 
-## Fade a notification
+## Installation
 
-Click **Hide**, then **Show** while the notification is fading. The transition reverses on the same DOM node.
-
-<Story of={Stories.Fade} />
-
-## Set up the plugin
+<div className="guide-pair">
 
 Run from the application directory with Node.js 24 or later.
 
@@ -23,18 +18,30 @@ Run from the application directory with Node.js 24 or later.
 npx @neui-tools/cli add leaving
 ```
 
+</div>
+
 <details>
 <summary>What does this command change?</summary>
 
-npm adds Leaving to the application dependencies. The CLI registers `neuiLeaving()` in Vite and imports `@neui-tools/leaving/tailwind.css` after Tailwind in the application stylesheet. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply. You can install all three utilities together with `npx @neui-tools/cli add i18n leaving landscape`.
+npm adds Leaving to the application dependencies. The CLI registers `neuiLeaving()` in Vite and imports `@neui-tools/leaving/tailwind.css` after Tailwind in the application stylesheet. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply.
 
 </details>
 
 Use `"jsx": "react-jsx"` in the application TypeScript config for the automatic JSX runtime.
 
+## Demo
+
+### Fade a notification
+
+Click **Hide**, then **Show** while the notification is fading. The transition reverses on the same DOM node.
+
+<Story of={Stories.Fade} />
+
 ## Compose the Vite transforms
 
 `neuiLeaving()` handles `&&`, ternaries and keyed `.map()` calls in one pass. If your project has its own visibility shorthand, put its Vite plugin before `neuiLeaving()`. Give the shorthand plugin `enforce: 'pre'` so both run in the same Vite phase, before JSX compilation.
+
+<div className="guide-pair">
 
 For finer control, import individual plugins from `@neui-tools/leaving/vite/transformers`. Include only the patterns you need. Each accepts the same `styles` option as the preset.
 
@@ -47,6 +54,8 @@ export default defineConfig({
   plugins: [logicalAnd(), tableVisibility(), ternary(), keyedMap()],
 })
 ```
+
+</div>
 
 For example, a table plugin could rewrite a row's visibility prop into
 `visible ? <tr className="leaving:opacity-0">…</tr> : null`.

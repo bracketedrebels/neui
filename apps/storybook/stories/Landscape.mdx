@@ -1,17 +1,16 @@
 import { Meta } from '@storybook/addon-docs/blocks'
 import * as Stories from './Landscape.stories'
-import { GuideHeader } from './GuideHeader'
 import { LandscapeGallery } from './landscape/LandscapeExample'
 
 <Meta of={Stories} />
 
-<GuideHeader title="Landscape" />
+<h1 className="guide-title">Landscape</h1>
 
-Shape a fabric surface with DOM elements, then light its folds with a directional light and two independent sources per figure. Each example isolates one part of the rendering model. Select **Playground** to edit both figures together.
+Shape a fabric surface with DOM elements, then light its folds with a directional light and two independent sources per figure.
 
-<LandscapeGallery />
+## Installation
 
-## Connect a page
+<div className="guide-pair">
 
 Run from the application directory with Node.js 24 or later.
 
@@ -19,14 +18,24 @@ Run from the application directory with Node.js 24 or later.
 npx @neui-tools/cli add landscape
 ```
 
+</div>
+
 <details>
 <summary>What does this command change?</summary>
 
-npm adds Landscape to the application dependencies. The CLI registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind in the application stylesheet. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply. You can install all three utilities together with `npx @neui-tools/cli add i18n leaving landscape`.
+npm adds Landscape to the application dependencies. The CLI registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind in the application stylesheet. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply.
 
 </details>
 
+## Demo
+
+Each example isolates one part of the rendering model. Select **Playground** to edit both figures together.
+
+<LandscapeGallery />
+
 ## Tailwind utilities
+
+<div className="guide-pair">
 
 Mark an element with `neui-landscape`, size it with ordinary layout utilities and apply the surface and lighting classes to it. Each example shows the classes on its actual figures and scene. Expand **All applied classes and values** to inspect both lamps or copy a binding.
 
@@ -35,6 +44,10 @@ Mark an element with `neui-landscape`, size it with ordinary layout utilities an
             neui-contact-contour neui-support-backed neui-elevation-[-2px] neui-cast-shadow neui-receive-light
             neui-light-at-15 neui-light-length-8 neui-light-strength-3 neui-light-color-amber-300"></div>
 ```
+
+</div>
+
+<div className="guide-pair">
 
 For a slider, keep the full class name in source and change a CSS variable on that element. Tailwind's parenthesized syntax takes a custom property name starting with two hyphens. Include the unit in the variable for lengths, angles and percentages.
 
@@ -47,6 +60,8 @@ return <>
          onChange={event => setDepth(event.target.valueAsNumber)} />
 </>
 ```
+
+</div>
 
 ### Figure utilities
 

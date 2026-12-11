@@ -1,0 +1,33 @@
+.focus-demo { width: min(100%, 56rem); min-width: 0; font: 1rem/1.5 system-ui; }
+.focus-demo form { display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem; }
+.focus-demo section { flex: 1 1 12rem; padding: .75rem; background: #edf2f5; color: #17252f; }
+.focus-demo label { display: grid; padding: .4rem; }
+.focus-demo input { font: inherit; min-width: 0; width: 100%; padding: .35rem .5rem; border: 1px solid #879e95; border-radius: .25rem; background: white; }
+.focus-demo input:focus-visible { outline: 2px solid #186047; outline-offset: 1px; }
+.focus-demo button { margin: .5rem 1rem; padding: .4rem .8rem; border: 1px solid #b4c6bc; border-radius: .35rem; cursor: pointer; }
+.focus-demo .neui-focus-tracker {
+  position: relative;
+  --indicator-x: var(--neui-focus-x);
+  --indicator-y: var(--neui-focus-y);
+  --indicator-width: var(--neui-focus-width);
+  --indicator-height: var(--neui-focus-height);
+  --indicator-opacity: var(--neui-focus-active);
+}
+.focus-demo .neui-focus-tracker::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  inset: var(--indicator-y) auto auto var(--indicator-x);
+  width: var(--indicator-width);
+  height: var(--indicator-height);
+  opacity: var(--indicator-opacity);
+}
+.focus-demo form::after { outline: 2px solid #285da9; }
+.focus-demo section::after { border-bottom: 3px solid #247350; }
+.focus-inspector { margin-top: 1.5rem; }
+.focus-table-scroll { overflow-x: auto; }
+.focus-table-scroll table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.focus-table-scroll caption { text-align: left; padding-block: .5rem; font-weight: 600; }
+.focus-table-scroll :is(td, th) { padding: .35rem .5rem; border-bottom: 1px solid #d5dfd9; text-align: right; white-space: nowrap; }
+.focus-table-scroll th:first-child { text-align: left; }

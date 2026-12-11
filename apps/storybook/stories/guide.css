@@ -3,29 +3,54 @@
 @import "@neui-tools/landscape/tailwind.css";
 @source "./landscape";
 
-.sbdocs.sbdocs-wrapper { padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 5vw, 2.5rem); }
-.sbdocs.sbdocs-content { max-width: 48rem; min-width: 0; }
-
 .neui-reference-table { max-width: 100%; overflow-x: auto; }
 .neui-reference-table table { width: 100%; min-width: 36rem; }
 .neui-reference-table td code { white-space: normal; overflow-wrap: anywhere; }
 .neui-reference-table:focus-visible { outline: 2px solid #159878; outline-offset: 3px; }
 
-.neui-guide-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .6rem 1.5rem;
-  margin-bottom: 1.25rem;
-  color: #172e26;
-  font-family: system-ui, sans-serif;
-}
-.neui-guide-header h1 { margin: 0; font-size: 2rem; font-weight: 650; line-height: 1.2; }
-.neui-guide-header a { color: #205e4a; font-size: 1rem; text-decoration: underline; text-underline-offset: .2em; }
-.neui-guide-header a:hover { color: #123d30; }
-.neui-guide-header a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 
+.neui-guides {
+  --guide-ink: #172e26;
+  --guide-accent: #186047;
+  --guide-line: #dce5df;
+  color: var(--guide-ink); background: white; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+}
+.guide-bar {
+  position: sticky; top: 0; z-index: 20; display: flex; padding: .9rem clamp(1rem, 3vw, 3rem);
+  align-items: center; justify-content: space-between; border-bottom: 1px solid var(--guide-line); background: white;
+}
+.guide-bar a:first-child { font-size: 1.18rem; font-weight: 720; letter-spacing: -.045em; }
+.guide-bar a:last-child { color: #355248; font-size: .9rem; }
+.guide-layout { max-width: 88rem; margin-inline: auto; }
+.guide-sidebar { padding: .65rem 1rem; border-bottom: 1px solid var(--guide-line); }
+.guide-packages { display: flex; flex-wrap: wrap; gap: .25rem; }
+.guide-packages a, .guide-sections a { display: block; padding: .4rem .65rem; border-radius: .35rem; font-size: .88rem; }
+.guide-sidebar a:hover { background: #edf4ef; }
+.guide-packages a[aria-current] { color: var(--guide-accent); background: #e4f3e9; font-weight: 650; }
+.guide-article, .guide-pair > * { min-width: 0; }
+.guide-article .sbdocs.sbdocs-wrapper { padding: clamp(1.25rem, 3vw, 3rem); }
+.guide-article .sbdocs.sbdocs-content { width: 100%; max-width: 67rem; min-width: 0; }
+.guide-article .guide-title { font: 680 clamp(2.15rem, 4vw, 3.2rem)/1.08 Inter, system-ui, sans-serif; letter-spacing: -.055em; color: var(--guide-ink); }
+.guide-article :is(h2,h3)[id] { scroll-margin-top: 5rem; }
+.guide-article .sbdocs-content > p { max-width: 76ch; }
+.guide-pair { display: grid; gap: .5rem; align-items: start; margin-block: 1.25rem; }
+.guide-pair > div[class] { margin-block: 0; max-width: 100%; }
+.guide-article .guide-pair > pre { overflow-x: auto; margin: 0; }
+.guide-pair .docblock-source { margin-block: 0; }
+.neui-guides a:focus-visible { outline: 2px solid #147350; outline-offset: 3px; }
+.guide-sections, .guide-sidebar h2 { display: none; }
+@media (min-width: 64rem) {
+  .guide-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); }
+  .guide-sidebar {
+    position: sticky; top: 3.5rem; align-self: start; max-height: calc(100vh - 3.5rem); overflow: auto;
+    margin-top: 1.1rem; padding: 1.25rem 1rem; border-bottom: 0; border-right: 1px solid var(--guide-line);
+  }
+  .guide-sidebar h2 { display: block; margin: .15rem .65rem .6rem; font-size: .8rem; font-weight: 650; }
+  .guide-sidebar nav + h2 { margin-top: 1.6rem; }
+  .guide-packages, .guide-sections { display: grid; gap: .15rem; }
+  .guide-sections a { color: #52665c; }
+  .guide-pair { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(1.25rem, 3vw, 3rem); }
+}
 .neui-example {
   width: min(27rem, 100%);
   padding: clamp(1rem, 4vw, 1.65rem);
@@ -45,6 +70,3 @@
 .neui-example .neui-line { margin-top: .75rem; padding: .7rem .85rem; background: #e2eee6; border-radius: .5rem; }
 .neui-example ul { margin: .9rem 0 0; padding: 0; list-style: none; }
 .neui-example li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
-
-.neui-guide-header nav { display: flex; gap: 1rem; }
-.neui-guide-header nav [aria-current=page] { font-weight: 650; }
