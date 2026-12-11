@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -27,31 +27,44 @@ function matchesRelease(manifest, asset) {
 }
 
 function publish(archive, tag) {
-  execFileSync('npm', ['publish', archive, '--access', 'public', '--provenance', '--tag', tag], { stdio: 'inherit' })
+  const run = spawnSync('npm', ['publish', archive, '--access', 'public', '--provenance', '--tag', tag], {
+    stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8',
+  })
+  if (run.stderr) process.stderr.write(run.stderr)
+  if (run.error) throw run.error
+  if (run.status !== 0) {
+    const error = Error('npm publish failed for ' + archive + ' (exit ' + (run.status ?? run.signal) + ')')
+    error.retryable = /code TLOG_CREATE_ENTRY_ERROR/.test(run.stderr) && /\(5\d\d\)/.test(run.stderr)
+    throw error
+  }
 }
 
 export async function publishAsset(asset, archive, { lookup = readManifest, upload = publish, wait = delay } = {}) {
   const { name, version } = asset
-  if (matchesRelease(await lookup(name, version), asset)) {
-    console.log('Already published', name, version)
-    return
-  }
-  const latest = await lookup(name, 'latest')
-  if (latest?.version === version && matchesRelease(latest, asset)) return
-  const tag = latest && semver.lt(version, latest.version) ? 'backfill' : 'latest'
-  try {
-    await upload(archive, tag)
-  } catch (error) {
-    // A competing publish or a lost response may have committed the same bytes.
-    // Retry reads only. Preserve the npm error if the requested version stays absent.
-    for (const ms of [0, 1000, 3000, 8000]) {
-      if (ms) await wait(ms)
-      if (matchesRelease(await lookup(name, version), asset)) {
-        console.log('Confirmed published after npm error', name, version)
-        return
-      }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (matchesRelease(await lookup(name, version), asset)) {
+      console.log('Already published', name, version)
+      return
     }
-    throw error
+    const latest = await lookup(name, 'latest')
+    if (latest?.version === version && matchesRelease(latest, asset)) return
+    const tag = latest && semver.lt(version, latest.version) ? 'backfill' : 'latest'
+    try {
+      await upload(archive, tag)
+      return
+    } catch (error) {
+      // A competing publish or a lost response may have committed the same bytes.
+      for (const ms of [0, 1000, 3000, 8000]) {
+        if (ms) await wait(ms)
+        if (matchesRelease(await lookup(name, version), asset)) {
+          console.log('Confirmed published after npm error', name, version)
+          return
+        }
+      }
+      if (!error.retryable || attempt === 2) throw error
+      console.log('Retrying after a transparency log server error', name, version)
+      await wait(15_000 * (attempt + 1))
+    }
   }
 }
 

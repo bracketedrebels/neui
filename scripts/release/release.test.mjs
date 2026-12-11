@@ -97,7 +97,11 @@ test('reconciles an exact registry version with the release archive', async () =
         calls.push(selector)
         return answers.shift()
       },
-      upload: async (_, tag) => { calls.push('publish:' + tag); if (uploadError) throw uploadError },
+      upload: async (_, tag) => {
+        calls.push('publish:' + tag)
+        const error = Array.isArray(uploadError) ? uploadError.shift() : uploadError
+        if (error) throw error
+      },
       wait: async () => {},
     })
     return calls
@@ -106,6 +110,9 @@ test('reconciles an exact registry version with the release archive', async () =
   assert.deepEqual(await run([null, existing]), ['1.0.0', 'latest'])
   assert.deepEqual(await run([null, { version: '1.1.0' }]), ['1.0.0', 'latest', 'publish:backfill'])
   assert.deepEqual(await run([null, null, null, existing], failed), ['1.0.0', 'latest', 'publish:latest', '1.0.0', '1.0.0'])
+  const outage = Object.assign(Error('Rekor HTTP 500'), { retryable: true })
+  const retried = await run([null, null, null, null, null, null, null, { version: '1.1.0' }], [outage])
+  assert.deepEqual(retried.filter(step => step.startsWith('publish:')), ['publish:latest', 'publish:backfill'])
   await assert.rejects(run([conflict]), /Published bytes differ/)
   await assert.rejects(run([null, null, conflict], failed), /Published bytes differ/)
   await assert.rejects(run([null, null, null, null, null, null], failed), error => error === failed)
