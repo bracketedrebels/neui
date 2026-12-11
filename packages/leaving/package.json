@@ -1,5 +1,19 @@
 {
   "name": "@neui-tools/leaving",
+  "neui": {
+    "install": {
+      "version": 1,
+      "dependency": "dependencies",
+      "vite": {
+        "from": "@neui-tools/leaving/vite",
+        "export": "neuiLeaving",
+        "local": "neuiLeaving"
+      },
+      "tailwind": {
+        "import": "@neui-tools/leaving/tailwind.css"
+      }
+    }
+  },
   "version": "0.1.0",
   "description": "CSS-driven exit transitions for React, Tailwind CSS and Vite.",
   "type": "module",

@@ -1,5 +1,30 @@
 {
   "name": "@neui-tools/i18n",
+  "neui": {
+    "install": {
+      "version": 1,
+      "dependency": "devDependencies",
+      "vite": {
+        "from": "@neui-tools/i18n/vite",
+        "export": "default",
+        "local": "neuiI18n"
+      },
+      "typescript": {
+        "plugin": "@neui-tools/i18n/tsserver",
+        "reference": "@neui-tools/i18n/globals",
+        "settings": {
+          "file": "neui-i18n.json",
+          "projectKey": "tsconfig",
+          "sourceKey": "src",
+          "referenceWhen": {
+            "key": "tag",
+            "equals": "tr",
+            "otherwise": "Include the declaration printed by npx neui-i18n types."
+          }
+        }
+      }
+    }
+  },
   "version": "0.1.0",
   "description": "Compile-time translation markers, Vite transform and catalog extraction for react-i18next.",
   "type": "module",

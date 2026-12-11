@@ -1,3 +1,4 @@
+import { testVersions } from './versions.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -66,5 +67,6 @@ try {
   assert.match(sharedRun.stderr, /import neuiI18n from '@neui-tools\/i18n\/vite'/)
   assert.match(sharedRun.stderr, /plugins array: neuiI18n\(\)/)
   assert.equal(readFileSync(join(root, 'vite.config.mjs'), 'utf8'), shared)
+  await testVersions(join(root, "node_modules/@neui-tools/cli/cli.js"))
   console.log('Packed CLI configured all three packages, built the workspace and preserved the complete diff on repeat.')
 } finally { rmSync(root, { recursive: true, force: true }) }
