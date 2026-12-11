@@ -1,0 +1,44 @@
+import { Meta, Story } from '@storybook/addon-docs/blocks'
+import * as Stories from './FocusTracker.stories'
+
+<Meta of={Stories} />
+
+<h1 className="guide-title">Focus Tracker</h1>
+
+Publish the focused wrapper’s border box on each marked ancestor. A form and its sections can each read the same field in their own coordinates.
+
+## Installation
+
+<div className="guide-pair">
+
+Run the command from the Vite application directory. The CLI adds Focus Tracker and registers its Vite plugin.
+
+```sh
+npx @neui-tools/cli add focus-tracker
+```
+
+</div>
+
+<div className="guide-pair">
+
+Mark the field or its wrapper and each receiving ancestor. Focus the input to measure the label in the form’s coordinate system.
+
+```html
+<form class="neui-focus-tracker">
+  <label class="neui-focus-trackable">
+    Name <input />
+  </label>
+</form>
+```
+
+</div>
+
+## Demo
+
+<Story of={Stories.Nested} />
+
+## CSS properties
+
+The first four lengths describe the target relative to the receiver’s border box. The four `tracker-*` lengths describe the receiver in viewport coordinates. Each receiver publishes `--neui-focus-active` as 1 or 0. Both class names and the property prefix are configurable.
+
+[Package reference](https://github.com/bracketedrebels/neui/tree/main/packages/focus-tracker)

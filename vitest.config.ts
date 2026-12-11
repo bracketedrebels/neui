@@ -13,7 +13,7 @@ export default defineConfig({
     include: ['packages/*/tests/*.test.{tsx,mjs}'],
     coverage: {
       provider: 'v8',
-      include: ['packages/i18n/{lib/*.js,vite.js}', 'packages/leaving/{src/**/*.ts,*.mjs}', 'packages/landscape/{src/**/*.js,src/*.mjs,vite.mjs,react.js}'],
+      include: ['packages/focus-tracker/{index,options,vite}.js', 'packages/i18n/{lib/*.js,vite.js}', 'packages/leaving/{src/**/*.ts,*.mjs}', 'packages/landscape/{src/**/*.js,src/*.mjs,vite.mjs,react.js}'],
       reporter: ['text', 'html', 'lcov'],
       thresholds: { 'packages/leaving/**': { lines: 90, statements: 90, functions: 90, branches: 75 } },
     },
