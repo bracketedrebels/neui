@@ -264,7 +264,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
   const slots = []
   const contours = new WeakMap()
   let nextTrack = 0
-  let lastKey, lastField
+  let lastKey, lastField, presentFrame, latestCrop
   function sameBatch(previous, current) {
     return previous.length === current.length && previous.every((value, i) => value === current[i])
   }
@@ -290,11 +290,23 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
     // sampling density rather than losing all antialiasing at a size threshold.
     const sampleScale = narrow ? Math.min(2, Math.sqrt(1 + 1440000 / (outputW * outputH))) : 1
     resize(outputW, outputH, w, h, sampleScale, crop)
-    const displayW = gl.drawingBufferWidth, displayH = gl.drawingBufferHeight
-    const sx = crop ? (width * crop.w) / (w * displayW) : width / displayW
-    const sy = crop ? (height * crop.h) / (h * displayH) : height / displayH
-    const ox = crop ? crop.x * width / w : 0
-    const oy = crop ? (h - crop.y - crop.h) * height / h : 0
+    latestCrop = crop
+    // Each lighting path leaves its final textures and sampler bindings resident.
+    // Panning a borrowed canvas only changes which texels the final pass reads.
+    function presentWith(pass) {
+      return (view) => {
+        latestCrop = view
+        const dw = gl.drawingBufferWidth, dh = gl.drawingBufferHeight
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        gl.viewport(0, 0, dw, dh)
+        gl.useProgram(pass.p)
+        gl.uniform2f(pass.u.sampleScale, view ? width * view.w / (w * dw) : width / dw,
+          view ? height * view.h / (h * dh) : height / dh)
+        gl.uniform2f(pass.u.displayOrigin, view ? view.x * width / w : 0, view ? (h - view.y - view.h) * height / h : 0)
+        full()
+        gl.bindVertexArray(null)
+      }
+    }
     gl.viewport(0, 0, width, height)
     const batches = [[], []],
       scales = [1, 1]
@@ -501,7 +513,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
         // A stopped crowd receives the same reconstruction as a static scene,
         // even in on-demand hosts which submit no frame after the last edit.
         refinementTimer = setTimeout(() => {
-          if (!gl.isContextLost()) draw(actors, w, h, { dpr, smooth, angle, light, keyPower, crop })
+          if (!gl.isContextLost()) draw(actors, w, h, { dpr, smooth, angle, light, keyPower, crop: latestCrop })
         }, 140)
       }
     }
@@ -671,10 +683,8 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
       group.forEach(updateLight)
       const pass = grouped ? accumulate : mix
       gl.bindFramebuffer(gl.FRAMEBUFFER, grouped ? accumulation.fb : null)
-      if (!grouped) gl.viewport(0, 0, displayW, displayH)
       use(pass)
-      gl.uniform2f(pass.u.sampleScale, grouped ? 1 : sx, grouped ? 1 : sy)
-      if (!grouped) gl.uniform2f(pass.u.displayOrigin, ox, oy)
+      if (grouped) gl.uniform2f(pass.u.sampleScale, 1, 1)
       if (!grouped && narrow) {
         gl.uniform4f(pass.u.grooveBounds, groove[0] * width / w, (h - groove[3]) * height / h,
           groove[2] * width / w, (h - groove[1]) * height / h)
@@ -710,20 +720,20 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
         gl.enable(gl.BLEND)
         gl.blendEquation(gl.FUNC_ADD)
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR)
+        full()
+        gl.disable(gl.BLEND)
+      } else {
+        presentFrame = presentWith(pass)
       }
-      full()
-      gl.disable(gl.BLEND)
     }
     if (!lights.length || grouped) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       bind(5, grouped ? accumulation : base)
-      gl.viewport(0, 0, displayW, displayH)
       use(display)
-      gl.uniform2f(display.u.sampleScale, sx, sy)
-      gl.uniform2f(display.u.displayOrigin, ox, oy)
       gl.uniform1i(display.u.lightMap, 5)
-      full()
+      presentFrame = presentWith(display)
     }
+    presentFrame(crop)
     if (grouped) slots.length = 0
     gl.activeTexture(gl.TEXTURE0)
     gl.bindVertexArray(null)
@@ -753,5 +763,5 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
     sections.clear()
     slots.length = 0
   }
-  return { gl, draw, dispose }
+  return { gl, draw, present: crop => presentFrame?.(crop), dispose }
 }

@@ -10,7 +10,19 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay, 
     sent,
     busy = false,
     disposed = false
-  let scratch
+  let scratch, displayed
+  function present(crop) {
+    if (!latest || disposed) return
+    latest.crop = crop
+    if (displayed !== latest) return
+    drawCrop(latest)
+    painted()
+  }
+  function drawCrop({ w, h, crop }) {
+    const sx = scratch.width / w, sy = scratch.height / h
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(scratch, crop.x * sx, crop.y * sy, crop.w * sx, crop.h * sy, 0, 0, canvas.width, canvas.height)
+  }
   function display({ width, height, rgba }, request) {
     const image = new ImageData(rgba, width, height)
     if (request.crop) {
@@ -18,10 +30,8 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay, 
       if (scratch.width !== width) scratch.width = width
       if (scratch.height !== height) scratch.height = height
       scratch.getContext('2d').putImageData(image, 0, 0)
-      const { x, y, w, h } = request.crop
-      const sx = width / request.w, sy = height / request.h
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(scratch, x * sx, y * sy, w * sx, h * sy, 0, 0, canvas.width, canvas.height)
+      displayed = request
+      drawCrop(request)
     } else {
       if (canvas.width !== width) canvas.width = width
       if (canvas.height !== height) canvas.height = height
@@ -79,6 +89,7 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay, 
   }
   const glyphNames = new Map(Object.entries(material.glyphs).map(([name, glyph]) => [glyph, name]))
   return {
+    present,
     draw(actors, w, h, settings) {
       if (!(w > 0 && h > 0) || disposed) return
       const request = { actors: actors.map((a) => ({ ...a, glyph: glyphNames.get(a.glyph) })), w, h, ...settings, overlay }
