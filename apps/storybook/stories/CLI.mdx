@@ -1,0 +1,53 @@
+import { Meta, Source } from '@storybook/addon-docs/blocks'
+import { GuideHeader } from './GuideHeader'
+import landscape from '../../../packages/landscape/package.json'
+
+<Meta title="Utilities/CLI" name="Docs" />
+
+<GuideHeader title="CLI" />
+
+Run the installer from the application directory containing `package.json`, with Node.js 24 or later and npm.
+
+```sh
+npx @neui-tools/cli add i18n
+```
+
+To install several utilities in one run, list their names after `add`.
+
+```sh
+npx @neui-tools/cli add i18n leaving landscape
+```
+
+<details>
+<summary>What changes in my application?</summary>
+
+| Package | npm saves it in | Application configuration |
+| --- | --- | --- |
+| i18n | devDependencies | Registers the Vite transform, the TypeScript marker declaration and the editor plugin. |
+| leaving | dependencies | Registers the Leaving Vite plugin and imports its Tailwind stylesheet. |
+| landscape | dependencies | Registers the Landscape Vite plugin and imports its Tailwind stylesheet. |
+
+Inside an npm workspace, run the command in the target application. npm updates that application's manifest and the shared lockfile. The CLI adds missing configuration entries. When a config is shared or ambiguous, the command prints the edits to apply manually.
+
+</details>
+
+## Select a version
+
+For a new dependency, a bare name selects the latest release from npm. Repeating the command for an installed dependency uses its local manifest. Repeat installation with the same configuration preserves the existing diff.
+
+Use `name@version` to install an exact release. For example, replace `X.Y.Z` with a published version that declares an installation strategy.
+
+```sh
+npx @neui-tools/cli add leaving@X.Y.Z
+```
+
+For releases that predate the installation contract, follow that release's manual setup instructions.
+
+<details>
+<summary>Where do the installation steps come from?</summary>
+
+Each utility declares its dependency section and configuration edits in `neui.install` in its published package.json. The CLI reads the strategy for the selected version. Landscape declares the following operations in the version documented here.
+
+<Source language="json" code={JSON.stringify(landscape.neui.install, null, 2)} />
+
+</details>

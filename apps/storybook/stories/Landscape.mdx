@@ -13,24 +13,20 @@ Shape a fabric surface with DOM elements, then light its folds with a directiona
 
 ## Connect a page
 
+Run from the application directory with Node.js 24 or later.
+
 ```sh
-npm install @neui-tools/landscape
+npx @neui-tools/cli add landscape
 ```
 
-```ts
-import { neuiLandscape } from '@neui-tools/landscape/vite'
+<details>
+<summary>What does this command change?</summary>
 
-export default { plugins: [neuiLandscape()] }
-```
+npm adds Landscape to the application dependencies. The CLI registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind in the application stylesheet. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply. You can install all three utilities together with `npx @neui-tools/cli add i18n leaving landscape`.
+
+</details>
 
 ## Tailwind utilities
-
-Load the package utilities into your Tailwind v4 stylesheet:
-
-```css
-@import "tailwindcss";
-@import "@neui-tools/landscape/tailwind.css";
-```
 
 Mark an element with `neui-landscape`, size it with ordinary layout utilities and apply the surface and lighting classes to it. Each example shows the classes on its actual figures and scene. Expand **All applied classes and values** to inspect both lamps or copy a binding.
 

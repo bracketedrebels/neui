@@ -1,0 +1,72 @@
+import { testVersions } from './versions.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+const archive = resolve(process.argv[2])
+const root = mkdtempSync(join(tmpdir(), 'neui-cli-consumer-'))
+const app = join(root, 'apps/web')
+const lock = JSON.parse(readFileSync(new URL('../../../package-lock.json', import.meta.url))).packages
+const write = (path, text) => writeFileSync(join(root, path), text)
+const json = path => JSON.parse(readFileSync(join(root, path)))
+const run = (cwd, bin, ...args) => execFileSync(bin, args, { cwd, encoding: 'utf8' })
+const names = ['i18n', 'leaving', 'landscape']
+try {
+  mkdirSync(join(app, 'src'), { recursive: true })
+  mkdirSync(join(root, 'apps/other'))
+  // Local workspace copies of the release archives allow testing before publication.
+  for (const name of names) {
+    const dir = join(root, 'packages', name)
+    mkdirSync(dir, { recursive: true })
+    const [{ filename }] = JSON.parse(run(new URL('../../../', import.meta.url), 'npm', 'pack',
+      '--workspace', '@neui-tools/' + name, '--json', '--silent', '--pack-destination', root))
+    run(dir, 'tar', '-xf', join(root, filename), '--strip-components=1')
+    rmSync(join(root, filename))
+  }
+  write('package.json', JSON.stringify({ private: true, workspaces: ['apps/*', 'packages/*'], devDependencies: { '@neui-tools/cli': 'file:' + archive } }))
+  write('apps/other/package.json', '{"name":"other","private":true}')
+  const deps = Object.fromEntries(['vite', 'typescript', 'tailwindcss', '@tailwindcss/vite', 'react'].map(n => [n, lock['node_modules/' + n].version]))
+  write('apps/web/package.json', JSON.stringify({ name: 'web', private: true, type: 'module', devDependencies: deps }))
+  write('apps/web/tsconfig.json', '{"files":[],"references":[{"path":"./tsconfig.app.json"}]}')
+  write('apps/web/tsconfig.app.json', '{"compilerOptions":{"module":"ESNext","moduleResolution":"Bundler","skipLibCheck":true},"include":["src"]}')
+  write('apps/web/vite.config.ts', "import {defineConfig} from 'vite'\nimport tw from '@tailwindcss/vite'\nexport default defineConfig({plugins:[tw(),]})")
+  write('apps/web/src/app.css', '@import "tailwindcss";\n')
+  write('apps/web/src/main.ts', "import './app.css'\ndocument.title = tr`Hello CLI`")
+  write('apps/web/index.html', '<script type="module" src="/src/main.ts"></script>')
+  write('.gitignore', 'node_modules/\ndist/\n')
+  run(root, 'npm', 'install', '--no-audit', '--no-fund')
+  run(root, 'git', 'init', '-q')
+  run(root, 'git', 'add', '.')
+  const add = (...selection) => run(app, 'npx', '--offline', '@neui-tools/cli', 'add', ...selection)
+  add(...names)
+  const manifest = json('apps/web/package.json')
+  assert.ok(manifest.devDependencies['@neui-tools/i18n'])
+  for (const name of names.slice(1)) assert.ok(manifest.dependencies['@neui-tools/' + name])
+  assert.deepEqual(json('package-lock.json').packages['apps/web'].dependencies, manifest.dependencies)
+  assert.deepEqual(Object.keys(json('package.json').devDependencies), ['@neui-tools/cli'])
+  assert.deepEqual(json('apps/other/package.json'), { name: 'other', private: true })
+  run(app, 'npm', 'exec', '--offline', '--', 'tsc', '-p', 'tsconfig.app.json', '--noEmit')
+  run(app, 'npm', 'exec', '--offline', '--', 'vite', 'build')
+  const assets = join(app, 'dist/assets')
+  const js = readdirSync(assets).filter(f => f.endsWith('.js')).map(f => readFileSync(join(assets, f), 'utf8')).join('')
+  assert.ok(js.includes('Hello CLI') && !js.includes('tr`'))
+  for (const name of names.slice(1)) assert.ok(readFileSync(join(app, 'src/app.css'), 'utf8').includes('@neui-tools/' + name + '/tailwind.css'))
+  run(root, 'git', 'add', '-N', '.')
+  const diff = () => run(root, 'git', 'diff', '--binary')
+  const first = diff()
+  assert.ok(first.includes('package-lock.json'))
+  add(...names.toReversed(), 'i18n')
+  assert.equal(diff(), first)
+  const shared = "export default {plugins: []}\n"
+  write('vite.config.mjs', shared)
+  write('apps/web/package.json', JSON.stringify({ ...manifest, scripts: { build: 'vite build --config ../../vite.config.mjs' } }))
+  const sharedRun = spawnSync('npx', ['--offline', '@neui-tools/cli', 'add', 'i18n'], { cwd: app, encoding: 'utf8' })
+  assert.equal(sharedRun.status, 0, sharedRun.stderr)
+  assert.match(sharedRun.stderr, /import neuiI18n from '@neui-tools\/i18n\/vite'/)
+  assert.match(sharedRun.stderr, /plugins array: neuiI18n\(\)/)
+  assert.equal(readFileSync(join(root, 'vite.config.mjs'), 'utf8'), shared)
+  await testVersions(join(root, "node_modules/@neui-tools/cli/cli.js"))
+  console.log('Packed CLI configured all three packages, built the workspace and preserved the complete diff on repeat.')
+} finally { rmSync(root, { recursive: true, force: true }) }

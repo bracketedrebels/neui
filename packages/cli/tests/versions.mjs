@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import { execFile, execFileSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+
+export async function testVersions(cli) {
+  const root = mkdtempSync(join(tmpdir(), 'neui-version-'))
+  const pkg = join(root, 'package'), app = join(root, 'app')
+  const name = '@neui-tools/leaving'
+  const manifests = {}, archives = {}
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(req.url)
+    if (path === '/' + name) {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ name, 'dist-tags': { latest: '2.0.0' }, versions: manifests }))
+    } else if (archives[path]) res.end(archives[path])
+    else { res.writeHead(404); res.end() }
+  })
+  try {
+    await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok))
+    const registry = 'http://127.0.0.1:' + server.address().port
+    mkdirSync(pkg)
+    mkdirSync(app)
+    writeFileSync(join(app, 'package.json'), '{"name":"consumer","private":true}')
+    writeFileSync(join(app, 'style.css'), '@import "tailwindcss";\n')
+    for (const version of ['0.1.0', '1.0.0', '2.0.0']) {
+      const manifest = { name, version }
+      if (version === '1.0.0') manifest.neui = { install: { version: 1, dependency: 'devDependencies', tailwind: { import: name + '/historic.css' } } }
+      if (version === '2.0.0') manifest.neui = { install: { version: 1, dependency: 'dependencies' } }
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify(manifest))
+      const [tar] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', root], { cwd: pkg }))
+      const path = '/' + tar.filename
+      archives[path] = readFileSync(join(root, tar.filename))
+      manifests[version] = { ...manifest, dist: { tarball: registry + path, integrity: tar.integrity, shasum: tar.shasum } }
+    }
+    const add = (...args) => promisify(execFile)(process.execPath, [cli, 'add', ...args], {
+      cwd: app, env: { ...process.env, npm_config_registry: registry, npm_config_audit: 'false', npm_config_cache: join(root, 'cache') },
+    })
+    await assert.rejects(add('leaving@0.1.0'), /no supported neui.install/)
+    assert.equal(readFileSync(join(app, 'package.json'), 'utf8'), '{"name":"consumer","private":true}')
+    await add('leaving@1.0.0')
+    const manifest = JSON.parse(readFileSync(join(app, 'package.json')))
+    assert.equal(manifest.devDependencies[name], '1.0.0')
+    assert.deepEqual(readFileSync(join(app, 'style.css'), 'utf8').trim().split('\n'), ['@import "tailwindcss";', '@import "' + name + '/historic.css";'])
+    const lock = readFileSync(join(app, 'package-lock.json'), 'utf8')
+    await new Promise(ok => server.close(ok))
+    await add('leaving')
+    assert.equal(readFileSync(join(app, 'package-lock.json'), 'utf8'), lock)
+    assert.throws(() => readFileSync(join(app, 'vite.config.mjs')), { code: 'ENOENT' })
+  } finally { server.close(); rmSync(root, { recursive: true, force: true }) }
+}

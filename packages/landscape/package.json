@@ -1,5 +1,19 @@
 {
   "name": "@neui-tools/landscape",
+  "neui": {
+    "install": {
+      "version": 1,
+      "dependency": "dependencies",
+      "vite": {
+        "from": "@neui-tools/landscape/vite",
+        "export": "neuiLandscape",
+        "local": "neuiLandscape"
+      },
+      "tailwind": {
+        "import": "@neui-tools/landscape/tailwind.css"
+      }
+    }
+  },
   "version": "0.1.1",
   "description": "DOM-driven cloth relief and contour lighting on a shared WebGL 2 canvas.",
   "type": "module",
