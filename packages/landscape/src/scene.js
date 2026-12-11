@@ -1,9 +1,6 @@
 import { bakeGlyphDrape } from './glyph-drape.js'
 import { clipArc, cornerExponent, parseCornerExponent, enclosedTexels, fitRadii, isoPaths, pathMetrics, roundedBox, roundedPath } from './geometry.js'
 
-// Diffuse reflectance in linear RGB, shared by GPU and CPU rendering.
-export const clothAlbedo = { light: [0.70, 0.69, 0.66], dark: [0.038, 0.045, 0.052] }
-
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 export function unpackMaterial(config) {
   let nextLayer = Object.keys(config.glyphs).length
@@ -38,27 +35,50 @@ const num = (css, key, fallback = 0) => {
 }
 const colors = new Map()
 let colorContext
-function rgb(value) {
+function rgba(value) {
   const color = value.trim()
   if (colors.has(color)) return colors.get(color)
   let result
-  if (/^#[0-9a-f]{6}$/i.test(color)) result = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255)
-  else if (/^rgba?\([\d.,\s]+\)$/.test(color)) result = color.match(/[\d.]+/g).slice(0, 3).map(v => Math.min(1, +v / 255))
-  else if (color) {
+  if (color === 'transparent') result = [0, 0, 0, 0]
+  else if (/^#[0-9a-f]{6}$/i.test(color)) result = [...[1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255), 1]
+  else if (/^rgba?\([\d.,\s]+\)$/.test(color)) {
+    const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number)
+    result = [r / 255, g / 255, b / 255, a]
+  } else if (color) {
     // Resolve named, wide-gamut and perceptual CSS colours to the renderer's sRGB primaries.
     colorContext ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     if (colorContext) {
       colorContext.clearRect(0, 0, 1, 1)
       colorContext.fillStyle = color
       colorContext.fillRect(0, 0, 1, 1)
-      result = Array.from(colorContext.getImageData(0, 0, 1, 1).data.slice(0, 3), v => v / 255)
+      result = Array.from(colorContext.getImageData(0, 0, 1, 1).data, v => v / 255)
     }
   }
-  result ??= [1, 0.75, 0.43]
+  result ??= [1, 0.75, 0.43, 1]
   if (colors.size >= 128) colors.clear()
   colors.set(color, result)
   return result
 }
+// Composite CSS background colours front to back in sRGB. Pack the result so
+// equal colours share a scene key across DOM reads and worker messages.
+export function readBackdrop(node, pageColor) {
+  const channels = [0, 0, 0]
+  let remaining = 1
+  for (let el = node; el && remaining > 0; el = el.parentElement) {
+    const value = getComputedStyle(el).backgroundColor
+    if (!value || value === 'transparent' || value === 'rgba(0, 0, 0, 0)') continue
+    const color = rgba(value)
+    for (let i = 0; i < 3; i++) channels[i] += remaining * color[3] * color[i]
+    remaining *= 1 - color[3]
+  }
+  if (remaining > 0) {
+    const value = pageColor()
+    const base = value && value.toLowerCase() !== 'canvas' ? rgba(value) : [1, 1, 1]
+    for (let i = 0; i < 3; i++) channels[i] += remaining * base[i]
+  }
+  return channels.reduce((packed, v) => packed * 256 + Math.round(255 * v), 0)
+}
+
 // Transformed DOMRects can vary by a few floating-point units during a shared scroll.
 // Compare against the last accepted measurement so genuine subpixel motion accumulates.
 export function stableCssPixel(value, previous) {
@@ -84,9 +104,9 @@ export function readActor(node, origin, material, previous, css = getComputedSty
   const sources = ['', '-2'].map((s) => ({
     at: num(css, 'light-at' + s) / 100,
     length: clamp(num(css, 'light-length' + s) / 100, 0, 1),
-    width: num(css, 'light-width' + s, null),
+    width: num(css, 'light-width' + s, 1),
     power: Math.max(0, num(css, 'light-strength' + s)),
-    color: rgb(css.getPropertyValue('--neui-light-color' + s)),
+    color: rgba(css.getPropertyValue('--neui-light-color' + s)).slice(0, 3),
   }))
   return {
     x: stableCssPixel(rect.left - origin.left + w / 2, previous?.x),
@@ -112,14 +132,13 @@ export function readActor(node, origin, material, previous, css = getComputedSty
   }
 }
 
-// Width is the full diameter in CSS pixels. A single travelling filament
-// must fit even the thinnest side of a nonuniform border.
-export function sourceRadius(actor, source) {
-  return Math.max(0, source.width ?? Math.min(...actor.widths)) / 2
+// Full source diameter in CSS pixels, independent of the contour geometry.
+export function sourceRadius(source) {
+  return Math.max(0, source.width ?? 1) / 2
 }
 
 export function hasLocalLight(actor) {
-  return actor.sources.some(source => source.power > 0 && sourceRadius(actor, source) > 0)
+  return actor.sources.some(source => source.power > 0 && sourceRadius(source) > 0)
 }
 
 export function dimensions(a, material) {

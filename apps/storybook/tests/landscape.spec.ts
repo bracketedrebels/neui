@@ -6,28 +6,30 @@ test('the Landscape guide links all individual examples, including the combined 
   await expect(page).toHaveTitle('Landscape · NEUI')
   await expect(page.getByRole('link', { name: 'NEUI on GitHub' })).toBeVisible()
   const menu = page.getByRole('combobox', { name: 'Example', exact: true })
-  await expect(menu.locator('option')).toHaveCount(15)
+  await expect(menu.locator('option')).toHaveCount(12)
   const keys = await menu.locator('option').evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value))
   const index = await (await page.request.get('./index.json')).json()
-  expect(keys).toHaveLength(15)
+  expect(keys).toHaveLength(12)
   expect(index.entries['utilities-landscape--focus']).toBeUndefined()
   for (const key of keys) {
     const slug = key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
     expect(index.entries['utilities-landscape--' + slug]?.type).toBe('story')
   }
-  await menu.selectOption('twoArcs')
+  await menu.selectOption('lightSource')
   const sources = page.getByRole('group', { name: /^Source / })
   await sources.nth(1).getByRole('slider', { name: /Start/ }).press('ArrowRight')
   const actor = page.locator('.neui-landscape')
   await expect(actor).toHaveCSS('--neui-light-at-2', '59%')
   await expect(actor).toHaveCSS('--neui-light-at', '9%')
   const second = sources.nth(1)
-  await second.getByLabel('Use contour width').uncheck()
   await second.getByRole('slider', { name: 'Source width' }).press('ArrowRight')
-  await expect(actor).toHaveCSS('--neui-light-width-2', '12.25px')
-  await expect(actor).toHaveCSS('--neui-light-width', 'auto')
-  await second.getByLabel('Use contour width').check()
-  await expect(actor).toHaveCSS('--neui-light-width-2', 'auto')
+  await expect(actor).toHaveCSS('--neui-light-width-2', '2.25px')
+  await expect(actor).toHaveCSS('--neui-light-width', '2px')
+  await second.getByRole('slider', { name: 'Length' }).press('Home')
+  await expect(actor).toHaveCSS('--neui-light-length-2', '0%')
+  await expect(actor).toHaveCSS('--neui-light-length', '22%')
+  await page.getByLabel('Background colour').fill('#864060')
+  await expect(page.locator('.ls-stage')).toHaveCSS('background-color', 'rgb(134, 64, 96)')
   await menu.selectOption('playground')
   await page.getByRole('combobox', { name: 'Edit figure' }).selectOption('1')
   await page.getByLabel('Enabled', { exact: true }).uncheck()
@@ -193,7 +195,7 @@ test('lighting markers switch independently per figure and do not inherit from t
 
 test('the prepared symbol scales its drawing box past the old 108px limit', async ({ page }) => {
   await page.goto('./iframe.html?viewMode=story&id=utilities-landscape--glyph')
-  const width = page.getByRole('slider', { name: 'Width' }),
+  const width = page.getByRole('slider', { name: 'Width', exact: true }),
     actor = page.locator('.neui-landscape')
   await width.press('End')
   await expect(actor).toHaveCSS('width', '224px')
@@ -226,6 +228,9 @@ test('the Vite client follows canvas replacement and paints relief into the sele
       return high - low
     })
   await expect.poll(painted).toBeGreaterThan(10)
+  await page.getByLabel('Background colour').fill('#257a92')
+  await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) =>
+    Array.from(el.getContext('2d')!.getImageData(12, 12, 1, 1).data))).toEqual([37, 122, 146, 255])
   // Reassigning the bitmap dimensions clears its pixels even when the scene key is identical.
   await canvas.evaluate((el: HTMLCanvasElement) => { el.width = el.width })
   await expect.poll(painted).toBeGreaterThan(10)

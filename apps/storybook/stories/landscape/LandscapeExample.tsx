@@ -25,8 +25,8 @@ function View({ scene }: { scene: Scene }) {
   const stage = attributes(sceneUtilities(scene))
   return (
     <div
-      className={'ls-stage ' + stage.className + (scene.light ? ' ls-light' : '')}
-      style={stage.style}
+      className={'ls-stage ' + stage.className}
+      style={{ ...stage.style, backgroundColor: scene.background }}
       data-neui-landscape-stage=""
       data-neui-landscape-solid=""
     >
@@ -337,7 +337,7 @@ export function LandscapeExample({ example }: { example: Example }) {
         )}
         {a.lamps.map(
           (source, i) =>
-            (i === 0 ? shows('point', 'arc', 'twoPoints', 'twoArcs', 'glyph') : shows('twoPoints', 'twoArcs')) && (
+            (shows('lightSource') || (i === 0 && example === 'glyph')) && (
               <fieldset key={i}>
                 <legend>Source {i + 1}</legend>
                 <Range
@@ -348,7 +348,7 @@ export function LandscapeExample({ example }: { example: Example }) {
                   unit="%"
                   change={(at) => lamp(i, { at })}
                 />
-                {shows('arc', 'twoArcs') && (
+                {shows('lightSource') && (
                   <Range
                     binding={i ? chosen.length2 : chosen.length}
                     label="Length"
@@ -358,23 +358,16 @@ export function LandscapeExample({ example }: { example: Example }) {
                     change={(length) => lamp(i, { length })}
                   />
                 )}
-                <Toggle
-                  label="Use contour width"
-                  checked={source.width === undefined}
-                  change={(auto) => lamp(i, { width: auto ? undefined : a.autoWidth ? a.border : a.contourWidth })}
+                <Range
+                  binding={i ? chosen.sourceWidth2 : chosen.sourceWidth}
+                  label="Source width"
+                  value={source.width}
+                  max={40}
+                  step={0.25}
+                  unit=" px"
+                  change={(width) => lamp(i, { width })}
                 />
-                {source.width !== undefined && (
-                  <Range
-                    binding={i ? chosen.sourceWidth2 : chosen.sourceWidth}
-                    label="Source width"
-                    value={source.width}
-                    max={40}
-                    step={0.25}
-                    unit=" px"
-                    change={(width) => lamp(i, { width })}
-                  />
-                )}
-                {full && (
+                {shows('lightSource') && (
                   <>
                     <Range
                       binding={i ? chosen.power2 : chosen.power}
@@ -429,7 +422,10 @@ export function LandscapeExample({ example }: { example: Example }) {
           {shows('overlap') && (
             <Toggle label="Smooth intersections" checked={scene.smooth} change={(smooth) => update({ smooth })} />
           )}
-          <Toggle label="Light cloth" checked={scene.light} change={(light) => update({ light })} />
+          <label>
+            Background colour{' '}
+            <input type="color" value={scene.background} onChange={(e) => update({ background: e.target.value })} />
+          </label>
           <button
             type="button"
             onClick={() => {

@@ -74,7 +74,7 @@ export function createPreviewCanvas(canvas, material, painted, failed, overlay, 
       if (disposed || !worker) return
       busy = false
       try {
-        if (sent.w === latest.w && sent.h === latest.h && sent.light === latest.light &&
+        if (sent.w === latest.w && sent.h === latest.h && sent.backdrop === latest.backdrop &&
           JSON.stringify(sent.crop) === JSON.stringify(latest.crop)) display(data, sent)
       } catch (error) {
         failed(error)

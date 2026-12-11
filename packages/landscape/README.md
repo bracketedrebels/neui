@@ -1,6 +1,6 @@
 # @neui-tools/landscape
 
-Render cloth relief, cast shadows and two contour lights on DOM elements using one WebGL 2 canvas per document. The default overlay ignores pointer events. A scene with no illumination is transparent. The standalone Surface Lab uses this package.
+Render cloth relief, cast shadows and two contour lights on DOM elements using one WebGL 2 canvas per document. The default overlay ignores pointer events. A scene with no illumination is transparent. The diffuse surface colour comes from the CSS `background-color` of the canvas or stage and its ancestors. Translucent backgrounds are composited over the page colour. The renderer samples background colours only.
 
 [Interactive examples and playground](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs)
 
@@ -29,7 +29,7 @@ The Vite plugin prepares glyph distance fields and contour tracks at build time.
 :root {
   --neui-global-light-angle: 0deg;
   --neui-global-light-power: 1;
-  --neui-cloth-theme: dark;
+  background-color: #394147;
 }
 .medallion {
   width: 8rem;
@@ -90,18 +90,17 @@ A slider can set `element.style.setProperty('--value', depth + 'px')`. Keep the 
 | `glyph` | Name of a prepared SVG symbol. The default `none` follows the box dimensions and corner radii |
 | `cast-shadow`, `receive-light` | Independent, per-element `on` / `off` flags, both initially `off`. A non-receiver retains the neutral material under global light. A luminous filament can still emit |
 | `light-at`, `light-length` | Position and length as percentages of the outer perimeter. 0% length gives a point, 100% a closed line |
-| `light-width`, `light-width-2` | Full diameter of each point or arc. The default `auto` uses `contour-width`, then the narrowest computed DOM border. Use a CSS length to override it. A zero width disables the source |
+| `light-width`, `light-width-2` | Full diameter of each point or arc. Set a CSS length independently for each source. Each defaults to `1px`. A zero width disables the source |
 | `light-strength`, `light-color` | Nonnegative power and source colour. Zero power disables the source |
 | `light-at-2`, `light-length-2`, `light-strength-2`, `light-color-2` | Independent second source on the inner lip. For a filled shape or coincident lips, both sources travel along the same track |
 | `global-light-angle`, `global-light-power` | Root directional light, clockwise from the top. Defaults to `315deg` and `1`. Set power to `0` for local light only |
 | `smooth-joints` | Root intersection smoothing, `on` or `off` (default). The lab can enable it after its intersection benchmark |
-| `cloth-theme` | Root diffuse material, `dark` (default) or `light` |
 
 ## Rendering and lifetime
 
 Fixed top-down projection uses an analytic height field for DOM boxes and a precomputed distance field for symbols. The renderer composes overlapping elevations, derives normals from the resulting surface, and caches the result. Moving an emitter reuses that geometry. Global-only scenes skip local-light programs and their image storage. Off-screen contacts remain active while their slopes, shadows or emitters can reach the viewport.
 
-The default overlay adds the lighting difference over the underlying DOM. A static element carrying `data-neui-landscape-stage` limits the document scene to its bounds and descendants. Give it a positioning context. Add `data-neui-landscape-solid` to see the opaque reference material as in the lab.
+The default overlay adds the lighting difference over the underlying DOM. A static element carrying `data-neui-landscape-stage` limits the document scene to its bounds and descendants. Give it a positioning context. Add `data-neui-landscape-solid` to see the lit backdrop on an opaque canvas.
 
 Outside a Vite HTML entry, import `@neui-tools/landscape/styles.css` and call `mountLandscape(document)` after the body exists. Owners share one installation and release it with `dispose()`. The runtime follows DOM mutations, resizing, scrolling and CSS transitions. Call `refresh()` after imperative stylesheet edits or starting a Web Animations API animation that produces no DOM event.
 

@@ -39,9 +39,9 @@
   initial-value: 0%;
 }
 @property --neui-light-width {
-  syntax: '<length> | auto';
+  syntax: '<length>';
   inherits: true;
-  initial-value: auto;
+  initial-value: 1px;
 }
 @property --neui-light-strength {
   syntax: '<number>';
@@ -49,9 +49,9 @@
   initial-value: 0;
 }
 @property --neui-light-width-2 {
-  syntax: '<length> | auto';
+  syntax: '<length>';
   inherits: true;
-  initial-value: auto;
+  initial-value: 1px;
 }
 @property --neui-light-strength-2 {
   syntax: '<number>';
@@ -114,12 +114,6 @@
   syntax: "<number>";
   inherits: true;
   initial-value: 1;
-}
-
-@property --neui-cloth-theme {
-  syntax: "dark | light";
-  inherits: true;
-  initial-value: dark;
 }
 
 @property --neui-smooth-joints {

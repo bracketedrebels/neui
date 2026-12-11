@@ -18,10 +18,6 @@
 
 @utility neui-receive-light { --neui-receive-light: on; }
 
-@utility neui-cloth-theme-* {
-  --neui-cloth-theme: --value("light", "dark", [*]);
-}
-
 @utility neui-smooth-joints-* {
   --neui-smooth-joints: --value("on", "off", [*]);
 }
@@ -70,7 +66,7 @@
 
 @utility neui-light-width-* {
   --neui-light-width: calc(--value(number) * 1px);
-  --neui-light-width: --value("auto", [*]);
+  --neui-light-width: --value([*]);
 }
 
 @utility neui-light-strength-* {
@@ -93,7 +89,7 @@
 
 @utility neui-light-width-2-* {
   --neui-light-width-2: calc(--value(number) * 1px);
-  --neui-light-width-2: --value("auto", [*]);
+  --neui-light-width-2: --value([*]);
 }
 
 @utility neui-light-strength-2-* {

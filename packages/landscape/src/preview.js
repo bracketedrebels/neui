@@ -1,5 +1,5 @@
-import { flatCloth, transparentFrame } from './overlay.js'
-import { clothAlbedo, clamp, irradianceSegments, sourceArc, sourceRadius, sourceTracks } from './scene.js'
+import { backdropAlbedo, flatCloth, transparentFrame } from './overlay.js'
+import { clamp, irradianceSegments, sourceArc, sourceRadius, sourceTracks } from './scene.js'
 import { detailStrips, horizon, makeTerrain, sample, smoothStep } from './preview-terrain.js'
 
 // The browser can deny WebGL before a single shader runs. The lab still uses
@@ -240,8 +240,7 @@ function lampMap(f, strips, grid, actor, id, track, source, radius) {
 const srgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 
-function compose(f, grid, key, keyPower, lamps, light, display) {
-  const albedo = light ? clothAlbedo.light : clothAlbedo.dark
+function compose(f, grid, key, keyPower, lamps, albedo, display) {
   const rgba = new Uint8ClampedArray(f.z.length * 4)
   if (!lamps.length) {
     for (let i = 0; i < f.z.length; i++) {
@@ -307,7 +306,7 @@ function resolveStrip(width, output, strip, samples) {
 export function createPreview(material) {
   const display = Uint8ClampedArray.from({ length: 16385 }, (_, i) => srgb(i / 16384) * 255)
   let previous, terrain, strips, grid, lighting, lastAngle, slots, tracks
-  return ({ actors, w, h, angle, keyPower, light, dpr, overlay }) => {
+  return ({ actors, w, h, angle, keyPower, backdrop = 0xffffff, dpr, overlay }) => {
     const ratio = Math.min(dpr, 1.5, Math.sqrt(400000 / (w * h)))
     const width = Math.max(1, Math.round(w * ratio)),
       height = Math.max(1, Math.round(h * ratio))
@@ -332,7 +331,7 @@ export function createPreview(material) {
     scene.forEach((a, id) =>
       a.sources.forEach((source, j) => {
         if (source.power <= 0) return
-        const radius = sourceRadius(a, source)
+        const radius = sourceRadius(source)
         if (radius === 0) return
         tracks[id] ??= sourceTracks(a, material)
         const slot = 2 * id + j, track = tracks[id][j]
@@ -346,8 +345,9 @@ export function createPreview(material) {
         lamps.push({ ...slots[slot], tint, hot })
       }),
     )
-    const rgba = compose(terrain, grid, lighting, keyPower, lamps, light, display)
-    if (overlay) transparentFrame(rgba, flatCloth(light, keyPower))
+    const albedo = backdropAlbedo(backdrop)
+    const rgba = compose(terrain, grid, lighting, keyPower, lamps, albedo, display)
+    if (overlay) transparentFrame(rgba, flatCloth(albedo, keyPower))
     return { width, height, rgba }
   }
 }

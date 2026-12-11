@@ -1,8 +1,8 @@
-import { flatCloth } from './overlay.js'
+import { backdropAlbedo, flatCloth } from './overlay.js'
 import { cornerExponent } from './geometry.js'
 import { lightGrid, classifyFragment, scanFragment, layoutFragment, samplePositionFragment, stencilFragment, probeFragment } from './sampling.js'
 import { basisSegments, contourCells, lightInterval, reserveSections } from './light-cache.js'
-import { clothAlbedo, dimensions, hasLocalLight, lineDensity, sourceRadius, sourceTracks, sourceArc, sourceSegments, irradianceSegments } from './scene.js'
+import { dimensions, hasLocalLight, lineDensity, sourceRadius, sourceTracks, sourceArc, sourceSegments, irradianceSegments } from './scene.js'
 import {
   fieldVertex,
   fieldFragment,
@@ -268,7 +268,8 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
   function sameBatch(previous, current) {
     return previous.length === current.length && previous.every((value, i) => value === current[i])
   }
-  function draw(actors, w, h, { dpr = 1, smooth = false, angle = 320, light = false, keyPower = 1, crop } = {}) {
+  function draw(actors, w, h, { dpr = 1, smooth = false, angle = 320, backdrop = 0xffffff, keyPower = 1, crop } = {}) {
+    const albedo = backdropAlbedo(backdrop)
     clearTimeout(refinementTimer)
     if (!(w > 0 && h > 0)) return
     const ratio = Math.min(2, dpr, limitW / w, limitH / h)
@@ -352,7 +353,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
       gl.useProgram(pass.p)
       if (pass.u.overlayMode) {
         gl.uniform1i(pass.u.overlayMode, overlay)
-        if (overlay) gl.uniform3fv(pass.u.flatBackground, flatCloth(light, keyPower))
+        if (overlay) gl.uniform3fv(pass.u.flatBackground, flatCloth(albedo, keyPower))
       }
       if (pass.u.viewport) gl.uniform2f(pass.u.viewport, w, h)
       if (pass.u.heightScales) gl.uniform2f(pass.u.heightScales, ...scales)
@@ -362,7 +363,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
         gl.uniform1i(pass.u.shadowField, 15)
       }
       if (pass.u.maskedReceivers) gl.uniform1i(pass.u.maskedReceivers, maskedReceivers)
-      if (pass.u.albedo) gl.uniform3fv(pass.u.albedo, light ? clothAlbedo.light : clothAlbedo.dark)
+      if (pass.u.albedo) gl.uniform3fv(pass.u.albedo, albedo)
     }
     function instances(buf, values, stride) {
       gl.bindVertexArray(buf.vao)
@@ -513,7 +514,7 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
         // A stopped crowd receives the same reconstruction as a static scene,
         // even in on-demand hosts which submit no frame after the last edit.
         refinementTimer = setTimeout(() => {
-          if (!gl.isContextLost()) draw(actors, w, h, { dpr, smooth, angle, light, keyPower, crop: latestCrop })
+          if (!gl.isContextLost()) draw(actors, w, h, { dpr, smooth, angle, backdrop, keyPower, crop: latestCrop })
         }, 140)
       }
     }
@@ -521,8 +522,8 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
     bind(1, receivers)
     bind(2, peaks)
     bind(15, separateCasters ? casterRelief : relief)
-    const changedAlbedo = lastKey && lastKey.light !== light
-    if (dirty || !lastKey || angle !== lastKey.angle || keyPower !== lastKey.keyPower || light !== lastKey.light) {
+    const changedAlbedo = lastKey && lastKey.backdrop !== backdrop
+    if (dirty || !lastKey || angle !== lastKey.angle || keyPower !== lastKey.keyPower || changedAlbedo) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, base.fb)
       surfacePass(shade)
       gl.uniform1i(shade.u.upOwners, 4)
@@ -533,14 +534,14 @@ export function createSurfaceRenderer(canvas, material, overlay = false, alpha =
       gl.uniform2f(shade.u.keyLight, Math.sin(rad), -Math.cos(rad))
       gl.uniform1f(shade.u.keyPower, Math.max(0, keyPower))
       full()
-      lastKey = { angle, keyPower, light }
+      lastKey = { angle, keyPower, backdrop }
     }
 
     const lights = []
     actors.forEach((a, id) => {
       for (const [index, source] of a.sources.entries()) {
         if (source.power <= 0) continue
-        const radius = sourceRadius(a, source)
+        const radius = sourceRadius(source)
         if (radius === 0) continue
         const track = tracksFor(a)[index]
         if (track) lights.push({ a, id, source, track, radius })

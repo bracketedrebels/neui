@@ -4,7 +4,7 @@ import { createPreview } from '../src/preview.js'
 import { makeTerrain } from '../src/preview-terrain.js'
 
 const material = { glyphs: {}, tension: 0.58, maxFaceCurvature: 0.55 }
-const settings = { w: 240, h: 120, dpr: 1, angle: 270, light: false, keyPower: 1 }
+const settings = { w: 240, h: 120, dpr: 1, angle: 270, backdrop: 0x484f55, keyPower: 1 }
 const ridge = {
   x: 110, y: 60, w: 8, h: 100, rim: false, backed: true, bevel: 0, curve: 0, e: 16,
   cornerExponent: 4, widths: [1,1,1,1], radii: Array(4).fill([0,0]), sources: [],

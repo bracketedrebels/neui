@@ -1,6 +1,6 @@
 import { createSurfaceRenderer } from './renderer.js'
 import { createPreviewCanvas } from './preview-canvas.js'
-import { hasLocalLight, readActor, stableCssPixel, unpackMaterial } from './scene.js'
+import { hasLocalLight, readBackdrop, readActor, stableCssPixel, unpackMaterial } from './scene.js'
 import { scrollAxis, visibleScene } from './visibility.js'
 import { installations } from './registry.js'
 
@@ -90,6 +90,16 @@ function install(doc, material, authored) {
     : doc.querySelector('[data-neui-landscape-stage]')
   const host = stage || doc.body
   const overlay = !stage?.hasAttribute('data-neui-landscape-solid')
+  let pageProbe
+  function pageColor() {
+    // Let the browser resolve its own page colour, including color-scheme and forced colours.
+    if (!pageProbe) {
+      pageProbe = doc.createElement('span')
+      pageProbe.style.cssText = 'display:none!important;background-color:Canvas!important'
+      root.append(pageProbe)
+    }
+    return win.getComputedStyle(pageProbe).backgroundColor
+  }
   function makeCanvas() {
     const c = doc.createElement('canvas')
     c.setAttribute('data-neui-landscape-canvas', '')
@@ -217,7 +227,6 @@ function install(doc, material, authored) {
     const settings = {
       angle: Number.isFinite(angle) ? angle : 315,
       keyPower: Number.isFinite(power) ? Math.max(0, power) : 1,
-      light: css.getPropertyValue('--neui-cloth-theme').trim() === 'light',
       smooth: css.getPropertyValue('--neui-smooth-joints').trim() === 'on',
       dpr: win.devicePixelRatio || 1,
     }
@@ -292,6 +301,7 @@ function install(doc, material, authored) {
     }
     const drawable = (active || (authored && !overlay)) && (!authored || (canvas.width && canvas.height))
     if (drawable && mode !== 'lost') {
+      settings.backdrop = readBackdrop(authored || host, pageColor)
       const { crop, ...lighting } = settings
       const cropKey = JSON.stringify(crop)
       const key = JSON.stringify([scene.w, scene.h, lighting, scene.actors], (k, v) => (k === 'glyph' ? v?.layer : v))
@@ -430,6 +440,7 @@ function install(doc, material, authored) {
       }
       elements.clear()
       layer?.remove()
+      pageProbe?.remove()
     },
   }
 }

@@ -24,16 +24,12 @@ export function figureUtilities(a: Actor) {
     ...(a.receives && { receives: ['neui-receive-light'] as const }),
     at: ['neui-light-at-(--start)', a.lamps[0].at + '%'],
     length: ['neui-light-length-(--length)', a.lamps[0].length + '%'],
-    sourceWidth: a.lamps[0].width === undefined
-      ? ['neui-light-width-auto']
-      : ['neui-light-width-(--source-width)', a.lamps[0].width + 'px'],
+    sourceWidth: ['neui-light-width-(--source-width)', a.lamps[0].width + 'px'],
     power: ['neui-light-strength-(--power)', a.lamps[0].power],
     color: ['neui-light-color-(--color-a)', a.lamps[0].color],
     at2: ['neui-light-at-2-(--start-b)', a.lamps[1].at + '%'],
     length2: ['neui-light-length-2-(--length-b)', a.lamps[1].length + '%'],
-    sourceWidth2: a.lamps[1].width === undefined
-      ? ['neui-light-width-2-auto']
-      : ['neui-light-width-2-(--source-width-b)', a.lamps[1].width + 'px'],
+    sourceWidth2: ['neui-light-width-2-(--source-width-b)', a.lamps[1].width + 'px'],
     power2: ['neui-light-strength-2-(--power-b)', a.lamps[1].power],
     color2: ['neui-light-color-2-(--color-b)', a.lamps[1].color],
   } as const satisfies Bindings
@@ -43,7 +39,6 @@ export function sceneUtilities(scene: Scene) {
     angle: ['neui-global-light-angle-(--direction)', scene.angle + 'deg'],
     globalPower: ['neui-global-light-power-(--key-power)', scene.power],
     smooth: [scene.smooth ? 'neui-smooth-joints-on' : 'neui-smooth-joints-off'],
-    cloth: [scene.light ? 'neui-cloth-theme-light' : 'neui-cloth-theme-dark'],
   } as const satisfies Bindings
 }
 export function variableName(className: string) {
@@ -68,11 +63,8 @@ export const highlights: Record<Example, readonly Key[]> = {
   overlap: ['x', 'elevation', 'smooth'],
   support: ['support', 'elevation'],
   bevel: ['elevation', 'bevel', 'curvature'],
-  point: ['at', 'length', 'power'],
-  arc: ['at', 'length', 'power'],
-  twoPoints: ['at', 'at2', 'length', 'length2'],
-  twoArcs: ['at', 'length', 'at2', 'length2'],
-  global: ['angle', 'globalPower', 'cloth'],
+  lightSource: ['at', 'length', 'sourceWidth', 'at2', 'length2', 'sourceWidth2'],
+  global: ['angle', 'globalPower'],
   shadows: ['casts', 'receives'],
   playground: ['elevation', 'at', 'at2', 'angle'],
 }
