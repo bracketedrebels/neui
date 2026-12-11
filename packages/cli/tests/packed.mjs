@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 
 const archive = resolve(process.argv[2])
 const root = mkdtempSync(join(tmpdir(), 'neui-cli-consumer-'))
@@ -19,8 +19,10 @@ try {
   for (const name of names) {
     const dir = join(root, 'packages', name)
     mkdirSync(dir, { recursive: true })
-    const tar = readdirSync(dirname(archive)).find(f => f.startsWith('neui-tools-' + name + '-') && f.endsWith('.tgz'))
-    run(dir, 'tar', '-xf', join(dirname(archive), tar), '--strip-components=1')
+    const [{ filename }] = JSON.parse(run(new URL('../../../', import.meta.url), 'npm', 'pack',
+      '--workspace', '@neui-tools/' + name, '--json', '--silent', '--pack-destination', root))
+    run(dir, 'tar', '-xf', join(root, filename), '--strip-components=1')
+    rmSync(join(root, filename))
   }
   write('package.json', JSON.stringify({ private: true, workspaces: ['apps/*', 'packages/*'], devDependencies: { '@neui-tools/cli': 'file:' + archive } }))
   write('apps/other/package.json', '{"name":"other","private":true}')
