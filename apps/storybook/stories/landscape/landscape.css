@@ -42,9 +42,6 @@
   border-radius: 0.85rem;
   background: #394147;
 }
-.ls-stage.ls-light {
-  background: #d7d6d1;
-}
 .ls-stage canvas {
   position: absolute;
   inset: 0;

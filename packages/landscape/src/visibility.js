@@ -21,7 +21,7 @@ export function visibleScene(all, view, material, globalPower, panX = false, pan
     else low = Math.max(low, extent)
     for (const s of a.sources) {
       if (s.power <= 0) continue
-      const radius = sourceRadius(a, s)
+      const radius = sourceRadius(s)
       if (radius > 0) localReach = Math.max(localReach, 100 + 77 * Math.sqrt(s.power), radius + 1.3)
     }
   }

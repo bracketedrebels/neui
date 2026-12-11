@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { mountLandscape } from '../src/runtime.js'
 import * as renderer from '../src/renderer.js'
-import { readActor, sourceRadius } from '../src/scene.js'
+import { readActor, readBackdrop, sourceRadius } from '../src/scene.js'
 import { createPreview } from '../src/preview.js'
 import { visibleScene } from '../src/visibility.js'
 import { neuiLandscape, prepareGlyph } from '../vite.mjs'
@@ -11,26 +11,37 @@ const shape = { x: 25, y: 25, w: 20, h: 20, e: 10, rim: false, backed: true, bev
 const material = { tension: 0.58, maxFaceCurvature: 0.55, glyphs: {} }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.replaceChildren() })
 
-it('resolves both source diameters from independent CSS overrides, the contour and the DOM border', () => {
+it('resolves both source diameters independently of contour width and DOM borders', () => {
   const node = document.createElement('div')
   document.body.append(node)
   node.style.cssText = 'border-style:solid;border-width:2px 6px 4px 3px'
   const diameters = () => {
     const actor = readActor(node, { left: 0, top: 0 }, material)
-    return actor.sources.map(source => 2 * sourceRadius(actor, source))
+    return actor.sources.map(source => 2 * sourceRadius(source))
   }
-  expect(diameters()).toEqual([2, 2])
+  expect(diameters()).toEqual([1, 1])
   node.style.setProperty('--neui-contour-width', '5px')
   node.style.setProperty('--neui-light-width-2', '1.25px')
-  expect(diameters()).toEqual([5, 1.25])
+  expect(diameters()).toEqual([1, 1.25])
   node.style.setProperty('--neui-light-width', '9px')
   node.style.setProperty('--neui-light-width-2', '0px')
   expect(diameters()).toEqual([9, 0])
-  node.style.setProperty('--neui-light-width', 'auto')
+  node.style.removeProperty('--neui-light-width')
   node.style.removeProperty('--neui-light-width-2')
   node.style.setProperty('--neui-contour-width', 'auto')
   node.style.borderWidth = '3px'
-  expect(diameters()).toEqual([3, 3])
+  expect(diameters()).toEqual([1, 1])
+})
+
+it('composites ancestor background colours and only reads the page colour underneath transparency', () => {
+  document.body.innerHTML = '<div style="background-color:rgb(24,60,100)"><canvas></canvas></div>'
+  const canvas = document.querySelector('canvas'), pageColor = vi.fn(() => 'rgb(0,0,0)')
+  canvas.style.backgroundColor = 'rgba(224, 100, 20, 0.5)'
+  expect(readBackdrop(canvas, pageColor)).toBe(0x7c503c)
+  expect(pageColor).not.toHaveBeenCalled()
+  canvas.parentElement.style.backgroundColor = 'transparent'
+  expect(readBackdrop(canvas, pageColor)).toBe(0x70320a)
+  expect(pageColor).toHaveBeenCalledOnce()
 })
 
 it('keeps shadow casters outside the viewport in the height field and drops distant figures', () => {
@@ -67,7 +78,7 @@ it('shares a single non-interactive canvas and keeps an unlit document free of r
 
 it('a transparent overlay contributes only where illumination changes', () => {
   const draw = createPreview(material)
-  const options = { actors:[shape], w: 80, h: 70, dpr: 1, keyPower: 1, angle: 0, light:false, overlay:true }
+  const options = { actors:[shape], w: 80, h: 70, dpr: 1, keyPower: 1, angle: 0, backdrop:0x394147, overlay:true }
   const alpha = draw(options).rgba.filter((_, i) => i % 4 === 3)
   expect(alpha.at(-1)).toBe(0)
   expect(alpha.some(v => v > 0)).toBe(true)

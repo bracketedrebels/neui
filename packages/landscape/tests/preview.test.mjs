@@ -5,13 +5,13 @@ import { makeTerrain } from '../src/preview-terrain.js'
 
 const material = { glyphs: {}, tension: 0.58, maxFaceCurvature: 0.55 }
 const w = 115, h = 88
-const point = { at: 0, length: 0, power: 2, color: [1, 0, 0] }
+const point = { at: 0, length: 0, width: 9, power: 2, color: [1, 0, 0] }
 const ring = {
   x: 58, y: 44, w: 62, h: 62, radii: Array(4).fill([31, 31]), widths: [9, 9, 9, 9],
   quartic: false, rim: true, e: 7, backed: false, bevel: 2, curve: 0,
   sources: [point, { ...point, at: 0.25, color: [0, 1, 0] }],
 }
-const settings = { actors: [ring], angle: 315, keyPower: 1, light: false, dpr: 1, w, h }
+const settings = { actors: [ring], angle: 315, keyPower: 1, backdrop: 0x484f55, dpr: 1, w, h }
 const rgbRange = (frame) => {
   let lo = 255, hi = 0
   for (let k = 0; k < frame.length; k += 4) {
@@ -80,7 +80,7 @@ test('a recessed two-pixel filament brightens at fixed width and responds to liv
   const draw = createPreview(material)
   const groove = { ...ring, x: 50, y: 35, w: 66, h: 32, e: -1, bevel: 1, backed: true,
     widths: [2, 2, 2, 2], radii: Array(4).fill([0, 0]), receiveLight: false }
-  function section(power, width) {
+  function section(power, width = 2) {
     const lamp = { ...point, length: 1, power, width }
     const frame = draw({ ...settings, w: 100, h: 70, keyPower: 0, actors: [{ ...groove, sources: [lamp] }] })
     return Array.from({ length: 15 }, (_, i) => frame.rgba[4 * ((13 + i) * frame.width + 50)])
@@ -122,13 +122,15 @@ test('a one-pixel groove retains its filament and directional shadow through qua
   assert.ok(Math.max(...shadow) < -0.05 && Math.max(...shadow) - Math.min(...shadow) < 0.012)
 })
 
-test('switching cloth material preserves the relief and a dark scene with all lights off', () => {
+test('changing the backdrop reproduces its colour under unit light and preserves relief', () => {
   const draw = createPreview(material)
   const graphite = draw(settings).rgba
-  const pearl = draw({ ...settings, light: true }).rgba
+  const pearl = draw({ ...settings, backdrop: 0xedb591 }).rgba
+  const flat = draw({ ...settings, backdrop: 0xedb591, actors: [] }).rgba
+  assert.deepEqual([...flat.slice(0, 3)], [237, 181, 145])
   assert.ok(pearl[0] > graphite[0] + 85)
   assert.ok(rgbRange(pearl) > 40)
   assert.deepEqual(draw(settings).rgba, graphite)
-  const off = draw({ ...settings, light: true, keyPower: 0, actors: [{ ...ring, sources: [] }] }).rgba
+  const off = draw({ ...settings, backdrop: 0xedb591, keyPower: 0, actors: [{ ...ring, sources: [] }] }).rgba
   assert.ok(off.every((value, i) => value === (i % 4 === 3 ? 255 : 0)))
 })

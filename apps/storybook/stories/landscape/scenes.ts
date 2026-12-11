@@ -1,4 +1,4 @@
-export type Lamp = { at: number; length: number; power: number; color: string; width?: number }
+export type Lamp = { at: number; length: number; power: number; color: string; width: number }
 export type Actor = {
   enabled: boolean
   shape: 'squircle' | 'circle' | 'glyph'
@@ -19,7 +19,7 @@ export type Actor = {
   receives: boolean
   lamps: [Lamp, Lamp]
 }
-export type Scene = { actors: [Actor, Actor]; light: boolean; angle: number; power: number; smooth: boolean }
+export type Scene = { actors: [Actor, Actor]; background: string; angle: number; power: number; smooth: boolean }
 export const examples = {
   circle: ['Circle', 'Change the diameter of a circular contact under directional light.'],
   squircle: ['Squircle', 'Change the corner radius while the box keeps its dimensions.'],
@@ -35,10 +35,7 @@ export const examples = {
     'Bevel and curvature',
     'Adjust the curvature and 45° bevel of a raised face, or lower its elevation to make a recess.',
   ],
-  point: ['One point', 'Move a point source around a shallow groove.'],
-  arc: ['One arc', 'Sweep the length from a single point to a complete loop.'],
-  twoPoints: ['Two points', 'Move two differently coloured points independently along their tracks.'],
-  twoArcs: ['Two arcs', 'Change the start or length of either arc on a wide rim.'],
+  lightSource: ['Light source', 'Adjust each source independently. Set length to 0% for a point or 100% for a full ring.'],
   global: ['Global illumination', 'Rotate the directional light and vary its power. Both local lights start off.'],
   shadows: [
     'Casters and receivers',
@@ -68,14 +65,14 @@ export function preset(example: Example): Scene {
     casts: true,
     receives: true,
     lamps: [
-      { at: 9, length: 0, power: 0, color: '#ffc37c' },
-      { at: 58, length: 0, power: 0, color: '#86ddd4' },
+      { at: 9, length: 0, width: 1, power: 0, color: '#ffc37c' },
+      { at: 58, length: 0, width: 1, power: 0, color: '#86ddd4' },
     ],
   })
   const a = shape(),
     b = shape()
   b.enabled = false
-  const scene: Scene = { actors: [a, b], light: false, angle: 315, power: 1, smooth: false }
+  const scene: Scene = { actors: [a, b], background: '#394147', angle: 315, power: 1, smooth: false }
   switch (example) {
     case 'circle':
       a.shape = 'circle'
@@ -117,15 +114,10 @@ export function preset(example: Example): Scene {
     case 'bevel':
       Object.assign(a, { elevation: 12, curvature: -0.5, bevel: 3, support: 'backed' })
       break
-    case 'point':
-    case 'arc':
-    case 'twoPoints':
-    case 'twoArcs':
+    case 'lightSource':
       Object.assign(a, { contact: 'contour', shape: 'circle', elevation: -3, support: 'backed' })
-      a.lamps[0].power = 4
-      if (example === 'twoArcs' || example === 'twoPoints') a.lamps[1].power = 4
-      if (example === 'arc' || example === 'twoArcs') a.lamps[0].length = 22
-      if (example === 'twoArcs') a.lamps[1].length = 32
+      Object.assign(a.lamps[0], { power: 4, length: 22, width: 2 })
+      Object.assign(a.lamps[1], { power: 4, length: 32, width: 2 })
       break
   }
   return scene

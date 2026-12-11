@@ -97,7 +97,7 @@ The short classes `neui-suspended`, `neui-backed`, `neui-fill` and `neui-contour
 | --- | --- | --- | --- |
 | `--neui-light-at` / `--neui-light-at-2` | `neui-light-at-15` | `neui-light-at-2-(--start-b)` | Start along the track, in percent |
 | `--neui-light-length` / `--neui-light-length-2` | `neui-light-length-25` | `neui-light-length-2-0` | 0 is a point, 100 closes the loop |
-| `--neui-light-width` / `--neui-light-width-2` | `neui-light-width-auto` | `neui-light-width-2-3` | Source diameter. Bare numbers are pixels. Auto follows the contour width, then the narrowest DOM border |
+| `--neui-light-width` / `--neui-light-width-2` | `neui-light-width-1` | `neui-light-width-2-3` | Independent source diameter. Defaults to 1px. Bare numbers are pixels. Zero disables the source |
 | `--neui-light-strength` / `--neui-light-strength-2` | `neui-light-strength-3` | `neui-light-strength-2-4` | Nonnegative number, 0 turns the source off |
 | `--neui-light-color` / `--neui-light-color-2` | `neui-light-color-amber-300` | `neui-light-color-2-[#86ddd4]` | Tailwind theme colour, CSS colour or variable |
 
@@ -105,7 +105,7 @@ The short classes `neui-suspended`, `neui-backed`, `neui-fill` and `neui-contour
 
 ### Scene utilities
 
-Apply these to the stage or document root. The overlay stacking utility applies to the auto-injected layer through inheritance.
+Set the CSS `background-color` on the stage or an ancestor to change the surface colour. Apply the scene utilities to the stage or document root. The overlay stacking utility applies to the auto-injected layer through inheritance.
 
 <div className="neui-reference-table" role="region" aria-label="Scene utilities" tabIndex={0}>
 
@@ -113,7 +113,6 @@ Apply these to the stage or document root. The overlay stacking utility applies 
 | --- | --- | --- |
 | `--neui-global-light-angle` | `neui-global-light-angle-315` | Clockwise from the top, bare numbers are degrees |
 | `--neui-global-light-power` | `neui-global-light-power-(--key-power)` | Nonnegative number |
-| `--neui-cloth-theme` | `neui-cloth-theme-light` | `light`, `dark` |
 | `--neui-smooth-joints` | `neui-smooth-joints-on` | `on`, `off` |
 | `--neui-landscape-z` | `neui-landscape-z-10` | Integer stacking level |
 
