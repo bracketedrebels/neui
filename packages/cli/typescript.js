@@ -20,7 +20,7 @@ export function setupTypes(edits, manual) {
   const object = file.statements[0]?.expression
   if (file.parseDiagnostics.length || !object || !ts.isObjectLiteralExpression(object)) return instructions()
   const parsed = ts.getParsedCommandLineOfConfigFile(resolve(path), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic() {} })
-  if (!parsed) return instructions()
+  if (!parsed || parsed.errors.length) return instructions()
   if (!parsed.options.plugins?.some(p => p.name === service)) {
     const options = property(object, 'compilerOptions')
     const plugins = options && property(options, 'plugins')
@@ -31,7 +31,7 @@ export function setupTypes(edits, manual) {
     }
   }
   if (path !== 'tsconfig.json' && !settings.tsconfig) {
-    if (existsSync('neui-i18n.json') && !owned('neui-i18n.json')) manual.push('neui-i18n.json: set "tsconfig" to ' + JSON.stringify(path))
+    if (!owned('neui-i18n.json')) manual.push('neui-i18n.json: set "tsconfig" to ' + JSON.stringify(path))
     else edits.set('neui-i18n.json', JSON.stringify({ ...settings, tsconfig: path }, null, 2) + '\n')
   }
   if (settings.tag && settings.tag !== 'tr') {

@@ -1,14 +1,15 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, lstatSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 
 export const read = path => readFileSync(path, 'utf8')
 export const app = realpathSync('.')
 export function owned(path) {
+  const stat = lstatSync(path, { throwIfNoEntry: false })
+  if (stat && (!stat.isFile() || stat.nlink !== 1)) return false
   const target = existsSync(path) ? realpathSync(path) : join(realpathSync(dirname(path)), path.split(sep).at(-1))
   const rel = relative(app, target)
-  return rel && rel !== '..' && !rel.startsWith('..' + sep) && resolve(path) === target &&
-    (!existsSync(path) || statSync(path).nlink === 1)
+  return rel && rel !== '..' && !rel.startsWith('..' + sep) && resolve(path) === target && !rel.split(sep).includes('node_modules')
 }
 
 export function property(object, name) {
@@ -18,7 +19,7 @@ export function property(object, name) {
 // Insert after the last item, ahead of any trailing comma or comment.
 export function append(source, container, values) {
   const items = container.elements ?? container.properties
-  const offset = items.at(-1)?.end ?? container.getStart() + 1
+  const offset = items.at(-1)?.end ?? items.pos
   return source.slice(0, offset) + (items.length ? ', ' : '') + values.join(', ') + source.slice(offset)
 }
 

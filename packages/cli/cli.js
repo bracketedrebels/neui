@@ -23,7 +23,7 @@ function setupVite(manifest, names, edits, manual) {
   const [path = join(app, 'vite.config.mjs')] = paths
   const lines = names.map(name => importLine(name)).join('\n')
   const calls = names.map(name => factories[name] + '()').join(', ')
-  if (paths.size <= 1 && existsSync(dirname(path)) && owned(path) && !/\.c[js]s$|\.cts$|\.cjs$/.test(path)) {
+  if (paths.size <= 1 && existsSync(dirname(path)) && owned(path) && !/\.c[jt]s$/.test(path)) {
     const source = existsSync(path) ? read(path) : 'export default {}\n'
     const result = vite(source, names)
     if (result !== undefined) {

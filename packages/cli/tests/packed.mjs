@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -56,5 +56,13 @@ try {
   assert.ok(first.includes('package-lock.json'))
   add(...names.toReversed(), 'i18n')
   assert.equal(diff(), first)
+  const shared = "export default {plugins: []}\n"
+  write('vite.config.mjs', shared)
+  write('apps/web/package.json', JSON.stringify({ ...manifest, scripts: { build: 'vite build --config ../../vite.config.mjs' } }))
+  const sharedRun = spawnSync('npx', ['--offline', '@neui-tools/cli', 'add', 'i18n'], { cwd: app, encoding: 'utf8' })
+  assert.equal(sharedRun.status, 0, sharedRun.stderr)
+  assert.match(sharedRun.stderr, /import neuiI18n from '@neui-tools\/i18n\/vite'/)
+  assert.match(sharedRun.stderr, /plugins array: neuiI18n\(\)/)
+  assert.equal(readFileSync(join(root, 'vite.config.mjs'), 'utf8'), shared)
   console.log('Packed CLI configured all three packages, built the workspace and preserved the complete diff on repeat.')
 } finally { rmSync(root, { recursive: true, force: true }) }
