@@ -219,11 +219,11 @@ test('the Vite client follows canvas replacement and paints relief into the sele
   const painted = () =>
     canvas.evaluate((el: HTMLCanvasElement) => {
       const { data } = el.getContext('2d')!.getImageData(0, 0, el.width, el.height)
-      let low = 255,
-        high = 0
+      let low = 255, high = 0
       for (let i = 0; i < data.length; i += 16) {
-        low = Math.min(low, data[i])
-        high = Math.max(high, data[i])
+        const brightness = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+        low = Math.min(low, brightness)
+        high = Math.max(high, brightness)
       }
       return high - low
     })
