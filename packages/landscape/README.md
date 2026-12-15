@@ -4,7 +4,19 @@ Render cloth relief, cast shadows and two contour lights on DOM elements using o
 
 [Interactive examples and playground](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs)
 
-## Connect
+## Install
+
+Run this command with Node.js 24+ and npm in the Vite application directory containing `package.json`.
+
+```sh
+npx @neui-tools/cli add landscape
+```
+
+The CLI adds `@neui-tools/landscape` to `dependencies`, registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind in your Tailwind v4 stylesheet. For shared or ambiguous configurations, follow the manual steps printed by the CLI.
+
+## Configure the Vite plugin
+
+To customize the surface or register glyphs, pass options to the existing `neuiLandscape()` call.
 
 ```js
 // vite.config.js
@@ -19,7 +31,7 @@ export default {
 }
 ```
 
-The Vite plugin prepares glyph distance fields and contour tracks at build time. It installs the property registrations and the document runtime from the HTML entry. Mark an existing element with the class `neui-landscape` or the attribute `data-neui-landscape`. For Tailwind v4, import `@neui-tools/landscape/tailwind.css` after Tailwind. A React component can use the same class or `ref={useLandscapeRef()}` from `@neui-tools/landscape/react`. All three forms use the same renderer.
+The Vite plugin prepares glyph distance fields and contour tracks at build time. It installs the property registrations and the document runtime from the HTML entry. Mark an existing element with the class `neui-landscape` or the attribute `data-neui-landscape`. A React component can use the same class or `ref={useLandscapeRef()}` from `@neui-tools/landscape/react`. All three forms use the same renderer.
 
 ```html
 <div class="neui-landscape neui-cast-shadow neui-receive-light medallion"></div>

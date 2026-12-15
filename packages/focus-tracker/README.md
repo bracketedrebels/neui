@@ -4,7 +4,15 @@
 
 ## Подключение
 
-В каталоге Vite-приложения выполните `npx @neui-tools/cli add focus-tracker`. CLI устанавливает пакет и добавляет `neuiFocusTracker()` в массив плагинов Vite. Для настройки классов и префикса используйте те же параметры, что и при прямом подключении.
+В каталоге Vite-приложения с `package.json` выполните команду с Node.js 24+ и npm.
+
+```sh
+npx @neui-tools/cli add focus-tracker
+```
+
+CLI добавит пакет в `dependencies` и зарегистрирует `neuiFocusTracker()` в Vite. Если конфигурация общая для нескольких приложений или CLI не смог выбрать файл, примените правки из вывода команды вручную.
+
+С настройками по умолчанию можно сразу перейти к [примеру в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-focus-tracker--docs). Чтобы изменить классы или префикс, передайте параметры в уже зарегистрированный плагин.
 
 ```js
 import { neuiFocusTracker } from '@neui-tools/focus-tracker/vite'
