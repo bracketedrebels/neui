@@ -11,7 +11,17 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 
 [Интерактивная документация](https://bracketedrebels.github.io/neui/?path=/docs/utilities-leaving--docs) · [npm](https://www.npmjs.com/package/@neui-tools/leaving)
 
-## Запуск
+## Установка в приложение
+
+В каталоге Vite-приложения с `package.json` запустите [NeUI CLI](https://bracketedrebels.github.io/neui/?path=/docs/utilities-cli--docs) с Node.js 24+ и npm. Оставьте в команде только нужные утилиты.
+
+```sh
+npx @neui-tools/cli add i18n leaving landscape focus-tracker
+```
+
+В npm workspaces запускайте команду из каталога приложения. CLI обновит его зависимости и настройки, а для неоднозначных конфигураций выведет инструкции.
+
+## Запуск Storybook из исходников
 
 Используйте Node.js 24 и npm. Из корня репозитория выполните:
 
@@ -20,7 +30,7 @@ npm ci
 npm run storybook
 ```
 
-На порту 6006 откроется руководство с интерактивными примерами. На GitHub Pages то же руководство доступно как отдельная страница. Примеры и их исходники лежат в [apps/storybook](./apps/storybook/stories). Для работы с самим пакетом достаточно установки из npm.
+На порту 6006 откроется руководство с интерактивными примерами. На GitHub Pages то же руководство доступно как отдельная страница. Примеры и их исходники лежат в [apps/storybook](./apps/storybook/stories).
 
 ## Проверки
 
