@@ -81,3 +81,39 @@ test('independent deliverables, version selection and exact release tarball', t 
   assert.deepEqual(plan('base.json', 'newer.json'), ['release=true', 'storybook=false'])
   assert.deepEqual(plan('newer.json', 'base.json'), ['release=false', 'storybook=true'])
 })
+
+test('reconciles an exact registry version with the release archive', async () => {
+  const { publishAsset } = await import('./publish.mjs')
+  const asset = { name: '@fixture/ui', version: '1.0.0', integrity: 'sha512-fixture' }
+  const existing = { version: asset.version, dist: { integrity: asset.integrity } }
+  const conflict = { ...existing, dist: { integrity: 'sha512-other' } }
+  const failed = Error('npm publish failed')
+  async function run(answers, uploadError) {
+    const calls = []
+    await publishAsset(asset, 'fixture.tgz', {
+      lookup: async (name, selector) => {
+        assert.equal(name, asset.name)
+        assert.ok(answers.length, 'unexpected registry request')
+        calls.push(selector)
+        return answers.shift()
+      },
+      upload: async (_, tag) => {
+        calls.push('publish:' + tag)
+        const error = Array.isArray(uploadError) ? uploadError.shift() : uploadError
+        if (error) throw error
+      },
+      wait: async () => {},
+    })
+    return calls
+  }
+  assert.deepEqual(await run([existing]), ['1.0.0'])
+  assert.deepEqual(await run([null, existing]), ['1.0.0', 'latest'])
+  assert.deepEqual(await run([null, { version: '1.1.0' }]), ['1.0.0', 'latest', 'publish:backfill'])
+  assert.deepEqual(await run([null, null, null, existing], failed), ['1.0.0', 'latest', 'publish:latest', '1.0.0', '1.0.0'])
+  const outage = Object.assign(Error('Rekor HTTP 500'), { retryable: true })
+  const retried = await run([null, null, null, null, null, null, null, { version: '1.1.0' }], [outage])
+  assert.deepEqual(retried.filter(step => step.startsWith('publish:')), ['publish:latest', 'publish:backfill'])
+  await assert.rejects(run([conflict]), /Published bytes differ/)
+  await assert.rejects(run([null, null, conflict], failed), /Published bytes differ/)
+  await assert.rejects(run([null, null, null, null, null, null], failed), error => error === failed)
+})
