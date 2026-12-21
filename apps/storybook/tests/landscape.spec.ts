@@ -42,3 +42,58 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
   expect(errors).toEqual([])
 })
+
+test('reflection and grain controls change the rendered detail', async ({ page }) => {
+  for (const [scene, keys] of [
+    ['reflection', ['lift', 'spec']],
+    ['sun', ['amp']],
+  ] as const) {
+    await page.goto('./iframe.html?id=utilities-landscape--' + scene + '&viewMode=story')
+    const layer = page.locator('canvas[data-renderer]')
+    await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+    const pixels = () => page.locator('.ls-lens canvas').evaluate((c) => (c as HTMLCanvasElement).toDataURL())
+    for (const key of keys) {
+      const control = page.getByLabel('--ls-' + key, { exact: true })
+      const before = await pixels()
+      await control.press('End')
+      await expect.poll(async () => (await pixels()) !== before).toBe(true)
+      if (key === 'lift') {
+        expect(
+          await page.locator('.ls-pane .ls-stage').evaluate((el) => getComputedStyle(el).getPropertyValue('--ls-lift')),
+        ).toBe('24px')
+      }
+    }
+  }
+})
+
+test('offset filaments end at the walls without wrapping around either cap', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-landscape--duet&viewMode=story')
+  const layer = page.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  await page.locator('.ls-pane .ls-stage').evaluate((stage) => {
+    for (const key of ['sun', 'direct', 'bounce']) (stage as HTMLElement).style.setProperty('--ls-' + key, '0')
+    stage.querySelector('path')!.setAttribute('d', 'M80 90 H320')
+  })
+  // Only the two filaments remain. A radial cap would extend each by 5px.
+  await expect
+    .poll(() =>
+      layer.evaluate((node) => {
+        const canvas = node as HTMLCanvasElement
+        const path = document.querySelector<SVGPathElement>('.ls-pane path')!
+        const box = canvas.getBoundingClientRect()
+        const { width, height } = canvas
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
+        let first = Infinity,
+          last = -Infinity
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] < 60) continue
+          const x = box.left + ((((i >> 2) % width) + 0.5) * box.width) / width
+          first = Math.min(first, x)
+          last = Math.max(last, x)
+        }
+        const bounds = path.getBoundingClientRect()
+        return Math.max(Math.abs(first - bounds.left), Math.abs(last - bounds.right))
+      }),
+    )
+    .toBeLessThan(2)
+})

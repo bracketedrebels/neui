@@ -74,13 +74,15 @@ for (const [k, syntax] of [
     .filter((k) => !['end', 'end-scope', 'shape', 'sun-angle', 'enabled', 'source', 'text-method', 'width'].includes(k))
     .map((k) => [
       k,
-      k.endsWith('color')
-        ? '<color>'
-        : defaults[k].endsWith('%')
-          ? '<percentage>'
-          : defaults[k].endsWith('px')
-            ? '<length>'
-            : '<number>',
+      k === 'lift'
+        ? '<number> | <length>'
+        : k.endsWith('color')
+          ? '<color>'
+          : defaults[k].endsWith('%')
+            ? '<percentage>'
+            : defaults[k].endsWith('px')
+              ? '<length>'
+              : '<number>',
     ]),
   ['end-scope', 'path | stroke'],
   ['end', '<length>'],

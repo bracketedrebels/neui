@@ -44,13 +44,13 @@ Elevation sets the signed displacement. Width sets the contact band. Bevel contr
 
 ## Global illumination
 
-The angle points toward the light source, clockwise from the top. At 315 degrees the light comes from the upper left. Look at the same rim under warm and cool light. Amp adds grain to the overlay.
+The angle points toward the light source, clockwise from the top. At 315 degrees the light comes from the upper left. Look at the same rim under warm and cool light. Amp sets grain amplitude in 8-bit colour levels. Compare 0 and 64 in the bright shoulder. Transparent areas stay clean.
 
 <LandscapeExample example="sun" />
 
 ## How a stroke ends
 
-End measures distance along the curve from its tips. Zero disables tapering. At shape zero the profile is linear. Positive values reach the plateau sooner. Negative values ease in slowly. Overlapping ends lower the peak.
+End measures distance along the curve from its tips. Zero disables tapering. At shape zero the profile is linear. Positive values reach the plateau sooner. Negative values ease in slowly. Overlapping ends lower the peak. The filament stops at its own wall. Light escaping an open groove follows the stroke tangent.
 
 <LandscapeExample example="ends" />
 
@@ -84,13 +84,13 @@ Each numbered lamp has the same ten controls. Both default to zero power. Use a 
 
 ## Reflection and diffusion
 
-Direct scales the light reaching the surface. Bounce approximates reflected light. Blur filters that pass. Spec controls highlights and lift raises the light in the shading calculation.
+Direct scales the light reaching the surface. Bounce approximates reflected light. Blur filters that pass. Lift raises the emitter relative to the relief. With the sun off, compare 0px and 24px. Then change spec to vary the highlight just beside the thread.
 
 <LandscapeExample example="reflection" />
 
 ## When surfaces meet
 
-Separate supports can be solved in independent regions. As the regions overlap they merge. The gap here is ordinary CSS layout, controlled by a local demo variable.
+Separate supports can be solved in independent regions. Overlapping regions share a height field. Each support keeps its own bevel and edge highlight. Both are off here so you can follow the saddle between the rings. The gap here is ordinary CSS layout, controlled by a local demo variable.
 
 <LandscapeExample example="merge" />
 

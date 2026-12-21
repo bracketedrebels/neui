@@ -55,21 +55,23 @@ export function policy(raw) {
     ]
     for (const v of values) {
       const type =
-        key === 'sun-angle'
-          ? /^-?[\d.]+deg$/
-          : key === 'end-scope'
-            ? /^(path|stroke)$/
-            : key === 'text-method'
-              ? /^(surface|skeleton)$/
-              : key.endsWith('color')
-                ? /^#[0-9a-f]{6}$/i
-                : key.endsWith('-offset')
-                  ? /^-?[\d.]+px$/
-                  : ['width', 'bevel', 'end'].includes(key) || /-(w|r)$/.test(key)
-                    ? /^[\d.]+px$/
-                    : key === 'edge' || /-(at|len|in|out|soft)$/.test(key)
-                      ? /^[\d.]+%$/
-                      : /^-?[\d.]+$/
+        key === 'lift'
+          ? /^-?[\d.]+(?:px)?$/
+          : key === 'sun-angle'
+            ? /^-?[\d.]+deg$/
+            : key === 'end-scope'
+              ? /^(path|stroke)$/
+              : key === 'text-method'
+                ? /^(surface|skeleton)$/
+                : key.endsWith('color')
+                  ? /^#[0-9a-f]{6}$/i
+                  : key.endsWith('-offset')
+                    ? /^-?[\d.]+px$/
+                    : ['width', 'bevel', 'end'].includes(key) || /-(w|r)$/.test(key)
+                      ? /^[\d.]+px$/
+                      : key === 'edge' || /-(at|len|in|out|soft)$/.test(key)
+                        ? /^[\d.]+%$/
+                        : /^-?[\d.]+$/
       if (
         !type.test(v) ||
         (key !== 'end-scope' &&
