@@ -9,7 +9,7 @@ export type Scene = {
 }
 const lamp = { 'lamp-1-power': '1.4', 'lamp-1-color': '#ffbf74', 'lamp-1-r': '62px', 'lamp-1-len': '100%' }
 const relief = { elevation: '4', width: '12px', bevel: '2px', edge: '100%' }
-const groove = { ...relief, ...lamp, elevation: '-4' }
+const groove = { ...relief, ...lamp, elevation: '-4', 'lamp-1-in': '4%', 'lamp-1-out': '100%' }
 const cyan = { 'lamp-2-power': '1.8', 'lamp-2-color': '#65e7da', 'lamp-2-at': '50%', 'lamp-2-len': '50%' }
 export const scenes = {
   ink: {
@@ -19,6 +19,8 @@ export const scenes = {
     focus: 'Look at the valley of the w. Compare the two edges of an outline with the single stroke of a skeleton.',
     defaults: {
       ...groove,
+      'lamp-1-in': '100%',
+      'lamp-1-out': '100%',
       source: 'text',
       'text-method': 'skeleton',
       width: '4.5px',
@@ -30,7 +32,8 @@ export const scenes = {
       'lamp-1-offset': '-2px',
       'lamp-1-power': '3.35',
       'lamp-1-r': '70px',
-      direct: '0.35',
+      lift: '6px',
+      direct: '0.45',
       bounce: '0.6',
     },
     controls: ['text-method', 'width', 'lamp-1-power', 'lamp-1-len'],
@@ -64,16 +67,17 @@ export const scenes = {
     title: 'Turning the sun',
     subject: 'box',
     target: [0.23, 0.29],
-    focus: 'Follow the top-left shoulder. Rotate the light by 180° and watch the shadow change sides.',
+    focus:
+      'Follow the top-left shoulder. Rotate the light by 180° to swap sides. Raise amp to see grain on the bright rim.',
     defaults: { ...relief, 'sun-angle': '315deg', sun: '1.6', 'sun-color': '#fff4db', amp: '1' },
     controls: ['sun-angle', 'sun', 'sun-color', 'amp'],
   },
   ends: {
     title: 'Leaving the surface',
     subject: 'line',
-    target: [0.14, 0.6],
+    target: [0.105, 0.69],
     focus: 'Watch the first few pixels of the curve. Shape changes the rate of ascent while the width stays constant.',
-    defaults: { ...groove, source: 'path', end: '76px', shape: '0' },
+    defaults: { ...groove, 'lamp-1-r': '38px', source: 'path', end: '76px', shape: '0' },
     controls: ['end', 'shape', 'elevation', 'lamp-1-power'],
   },
   gaps: {
@@ -119,12 +123,13 @@ export const scenes = {
     defaults: {
       ...groove,
       ...cyan,
+      lift: '5px',
       'lamp-1-len': '57%',
       'lamp-2-offset': '0px',
       'lamp-2-w': '2px',
       'lamp-2-r': '60px',
-      'lamp-2-in': '25%',
-      'lamp-2-out': '100%',
+      'lamp-2-in': '100%',
+      'lamp-2-out': '4%',
       'lamp-2-soft': '24%',
     },
     controls: [
@@ -145,10 +150,22 @@ export const scenes = {
   reflection: {
     title: 'Light beyond the thread',
     subject: 'line',
-    target: [0.51, 0.44],
+    target: [0.5, 0.5],
     focus:
-      'Reduce direct light to zero. The filament remains visible. Now isolate reflected light and soften its boundary.',
-    defaults: { ...relief, ...lamp, direct: '0.85', bounce: '1.5', blur: '1', spec: '0.8', lift: '3px' },
+      'Sweep lift from 0 to 24px, then vary spec. Look just beside the thread. Set direct to zero to isolate the reflected glow.',
+    defaults: {
+      ...relief,
+      ...lamp,
+      'lamp-1-power': '0.85',
+      'lamp-1-at': '32%',
+      'lamp-1-len': '36%',
+      sun: '0',
+      direct: '1',
+      bounce: '1.5',
+      blur: '1',
+      spec: '0.8',
+      lift: '10px',
+    },
     controls: ['direct', 'bounce', 'blur', 'spec', 'lift'],
   },
   merge: {
@@ -157,7 +174,16 @@ export const scenes = {
     target: [0.5, 0.5],
     focus:
       'Move the two supports together. Inspect the saddle between them, then change sag and compare how quickly the surface settles.',
-    defaults: { ...relief, elevation: '8', sag: '6', gap: '18px' },
+    defaults: {
+      ...relief,
+      bevel: '0px',
+      edge: '0%',
+      elevation: '8',
+      sag: '12',
+      gap: '42px',
+      sun: '2',
+      'sun-angle': '270deg',
+    },
     controls: ['gap', 'sag', 'elevation', 'width'],
   },
 } satisfies Record<string, Scene>
@@ -188,7 +214,7 @@ export const limits: Record<string, number[]> = {
   end: [0, 180, 1],
   'sun-angle': [0, 360, 1],
   sun: [0, 3, 0.05],
-  amp: [0, 14, 0.5],
+  amp: [0, 64, 0.5],
   direct: [0, 2, 0.05],
   bounce: [0, 5, 0.05],
   blur: [0, 1.25, 0.05],

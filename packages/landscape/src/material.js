@@ -179,12 +179,14 @@ export function sources(items, field, withRays = false) {
           const release = 1 + 0.5 * (1 - Math.exp(-g.end / 5))
           samples.push(
             ...(right ? p.b : p.a),
-            g.z,
+            0, // Light has reached the opening at the membrane plane.
             r,
             -sign * dir[1],
             sign * dir[0],
-            lamp.in,
-            lamp.out,
+            // Escaping light follows the tangent. Preserve total flow without
+            // carrying the transverse in/out discontinuity down the beam.
+            (lamp.in + lamp.out) / 2,
+            (lamp.in + lamp.out) / 2,
             ...color,
             flux * depth * release,
             soft,

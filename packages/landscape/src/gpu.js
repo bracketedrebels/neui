@@ -130,8 +130,13 @@ export function renderer() {
       const a = atlas.tiles[i]
       meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, +g.closed, g.width, g.z, g.edge, g.bevel)
       for (const l of g.lamps) meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
-      meta.push(g.end, g.shape, ranges.length / 4, g.whole ? -g.paths.length : g.paths.length)
-      for (const p of g.paths) ranges.push(p.start, p.end, +p.left, +p.right)
+      meta.push(g.end, g.shape, ranges.length / 8, g.whole ? -g.paths.length : g.paths.length)
+      // Offset filaments terminate along the wall normal, even on a round support cap.
+      for (const p of g.paths) {
+        const a = g.segments[p.first],
+          b = g.segments[p.last]
+        ranges.push(p.start, p.end, +p.left, +p.right, -a[3] / a[4], a[2] / a[4], -b[3] / b[4], b[2] / b[4])
+      }
     })
     const rows = Math.max(1, items.length + Math.ceil(ranges.length / 32))
     if (rows > limit) throw Error('Слишком много штрихов для атласа')

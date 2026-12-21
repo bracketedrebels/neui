@@ -151,3 +151,27 @@ test('no corner rays, no escape through an unlit opening', () => {
   assert.deepEqual(tips, [0])
   assert.deepEqual(breaks(segments), [segments[2][5]])
 })
+
+test('lift accepts CSS pixels and existing unitless presets', () => {
+  assert.deepEqual(policy({ lift: ['3', '12px'] }).scales.lift, ['3', '12px'])
+  assert.equal(policy({ lift: '10px' }).fixed.lift, '10px')
+  assert.throws(() => policy({ lift: '10%' }))
+})
+
+test('groove outlets split transverse power equally and point in opposite directions', () => {
+  const segments = [[0, 0, 40, 0, 40, 0]]
+  const lamp = { at: 0, len: 1, power: 1, r: 60, offset: -3, color: [1, 0, 0], soft: 0.3, in: 0, out: 1 }
+  const g = { segments, paths: strokes(segments), L: 40, width: 8, z: -4, end: 6, lamps: [lamp] }
+  const data = sources([g], heights([], 80, 60), true)
+  const left = data.slice(-32, -16),
+    right = data.slice(-16)
+  assert.deepEqual([...data.slice(6, 8)], [0, 1])
+  for (const tip of [left, right]) {
+    assert.equal(tip[13], -1)
+    assert.deepEqual([...tip.slice(6, 8)], [0.5, 0.5])
+    assert.ok(tip[11] > 0)
+  }
+  assert.equal(left[11], right[11])
+  assert.equal(left[5] * left[15], -1)
+  assert.equal(right[5] * right[15], 1)
+})

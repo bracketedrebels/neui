@@ -28,12 +28,12 @@ void main(){
  float side=mix(axis.z,axis.w,smoothstep(-params.x,params.x,dir));
  float power=flux.a*side*(1.-t)*(1.-t)/(1.+2.*t*t);
  vec3 m=surface(p),N=normalize(vec3(-m.yz,1.));
- vec3 L=normalize(vec3(-d,max(0.,emitter.z)+response.y-m.x)+vec3(0.,0.,.001));
+ vec3 L=normalize(vec3(-d,emitter.z+response.y-m.x)+vec3(0.,0.,.001));
  float ndl=max(0.,dot(N,L));
  float spec=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.001)))),18.);
  float vis=1.;
  if(r>6.){
- float ridge=surface(p-d*.5).x-.5*(m.x+max(0.,emitter.z)+response.y);
+ float ridge=surface(p-d*.5).x-.5*(m.x+emitter.z+response.y);
  vis=1.-.84*smoothstep(.15,2.4,ridge);
  }
  float trap=1.;
@@ -47,8 +47,8 @@ void main(){
    // Overlapping intervals add locally. Far-field spill is diffuse and has no tangent spikes.
    float across=abs(dot(d,axis.xy)+params.w);
    float local=exp(-r*r/(2.*pow(params.z+4.,2.)));
-   float strip=exp(-.5*pow(across/(params.z+1.),2.));
-   trap=mix(1.,.165+.835*local*(.4+.6*strip),params.y);
+   float strip=1.-smoothstep(params.z,params.z+max(2.,params.z*.5),across);
+   trap=mix(1.,.09+.91*local*strip,params.y);
  }
  float light=.22+vis*(.24+2.1*ndl+response.x*spec);
  col=vec4(flux.rgb*power*light*trap,0.);
@@ -133,10 +133,10 @@ void main(){
   int base=int(cfg.z),lo=0,hi=int(abs(cfg.w));
   while(hi-lo>1){
    int mid=(lo+hi)/2;
-   if(s<limits(base+mid).x+float(mid))hi=mid;
+   if(s<limits(2*(base+mid)).x+float(mid))hi=mid;
    else lo=mid;
   }
-  vec4 strokeData=limits(base+lo);
+  vec4 strokeData=limits(2*(base+lo));
   vec4 rangeData=cfg.w<0.?vec4(0.,L,1.,1.):strokeData;
   s-=float(lo);
 
@@ -162,6 +162,17 @@ void main(){
   grad=mix(grad,along,c);h=mix(h,z*fade,c);
   sheen+=bevel*sharp*vis*fade*max(0.,dot(faceNormal,sunDir))*min(1.,abs(z)*.5)*.24;
   grad-=faceNormal*min(abs(z)*.23,1.)*bevel*sharp*vis*fade;
+  // On a cap sd is radial. Project back onto the terminal segment so
+  // each filament has its own round end instead of tracing half the cap.
+  vec2 lampCoord=vec2(sd,0.);
+  bool startCap=strokeData.z>.5 && s<=strokeData.x+.0001;
+  bool endCap=strokeData.w>.5 && s>=strokeData.y-.0001;
+  if(startCap||endCap){
+   vec4 axes=limits(2*(base+lo)+1);
+   vec2 axis=startCap?axes.xy:axes.zw;
+   vec2 radial=sd*q.zw;
+   lampCoord=vec2(dot(radial,axis),abs(dot(radial,vec2(axis.y,-axis.x))));
+  }
   for(int i=0;i<2;i++){
    vec4 lamp=info(j,3+i*2),rgb=info(j,4+i*2);
    if(lamp.w<=0.)continue;
@@ -169,8 +180,8 @@ void main(){
    float u=s/L-lamp.x;
    float ds=max(max(0.,-u),u-lamp.y);
    if(tile.w>.5){u=fract(u);ds=min(max(0.,u-lamp.y),1.-u);}
-   ds*=L;
-   float delta=sd-rgb.w,lw=lamp.z;
+   ds=ds*L+lampCoord.y;
+   float delta=lampCoord.x-rgb.w,lw=lamp.z;
    float core=clamp((lw*.5-length(vec2(delta,ds)))/aa+.5,0.,1.);
    if(lamp.y*L>5.){
     float k=vis*(1.-smoothstep(1.,5.,abs(delta)-lw*.5))*(1.-smoothstep(0.,3.,ds));

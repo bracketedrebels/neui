@@ -92,8 +92,8 @@ Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path
 | w | 1px / 1px | filament diameter, limited by support width |
 | offset | 0px / 0px | displacement from the respective wall, negative moves inward |
 | r | 55px / 55px | spill radius |
-| in | 100% / 25% | first side flow |
-| out | 25% / 100% | second side flow |
+| in | 100% / 25% | flow toward the first wall (negative path normal) |
+| out | 25% / 100% | flow toward the second wall (positive path normal) |
 | soft | 24% / 24% | transition between sides |
 
 | Scene | Default | Effect |
@@ -102,8 +102,10 @@ Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path
 | sag | 10 | membrane load |
 | direct / bounce | 1 / 1.5 | direct and reflected illumination |
 | blur | 1 | reflection filter |
-| spec / lift | 0.8 / 3px | specular strength and shading height |
-| amp | 1 | grain |
+| spec / lift | 0.8 / 3px | highlight strength and lamp height relative to the relief (unitless values also denote CSS pixels) |
+| amp | 1 | grain amplitude in 8-bit levels, weighted by overlay opacity |
+
+For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments sit on their default walls. On WebGL 2 each filament ends at its own offset. Light leaving a free groove tip spreads along its tangent. Overlapping supports share membrane tension and retain individual bevels and edge highlights. Set both `--ls-bevel: 0px` and `--ls-edge: 0%` to isolate the shared relief.
 
 ## Limits
 

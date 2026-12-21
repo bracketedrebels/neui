@@ -139,19 +139,19 @@ export function LandscapeExample({ example }: { example: Example }) {
       const ratio = window.devicePixelRatio
       detail.width = Math.round(W * ratio)
       detail.height = Math.round(H * ratio)
-      detail
-        .getContext('2d')!
-        .drawImage(
-          layer,
-          (left * layer.width) / w,
-          (top * layer.height) / h,
-          ((W / 4) * layer.width) / w,
-          ((H / 4) * layer.height) / h,
-          0,
-          0,
-          detail.width,
-          detail.height,
-        )
+      const ctx = detail.getContext('2d')!
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(
+        layer,
+        (left * layer.width) / w,
+        (top * layer.height) / h,
+        ((W / 4) * layer.width) / w,
+        ((H / 4) * layer.height) / h,
+        0,
+        0,
+        detail.width,
+        detail.height,
+      )
     }
     draw.current = render
     const observer = new IntersectionObserver(
