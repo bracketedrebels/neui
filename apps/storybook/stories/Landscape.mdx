@@ -1,127 +1,136 @@
 import { Meta } from '@storybook/addon-docs/blocks'
 import * as Stories from './Landscape.stories'
-import { LandscapeGallery } from './landscape/LandscapeExample'
+import { LandscapeExample } from './landscape/LandscapeExample'
 
 <Meta of={Stories} />
 
 <h1 className="guide-title">Landscape</h1>
 
-Shape a fabric surface with DOM elements, then light its folds with a directional light and two independent sources per figure.
+A border, a word or an SVG path can push a surface up or carve a groove into it. Landscape 2 draws light and shadow on a transparent canvas over your DOM. The page supplies the colour underneath.
+
+**Inspect a detail.** Tap anywhere in a scene or focus it and use the arrow keys. The green rectangle marks the region enlarged four times beside it. Use **Controls** to combine support, lamp and scene settings without losing your edits. Open **Live CSS** to see your changes. Each example has its own canvas and reset button.
+
+<LandscapeExample example="ink" />
 
 ## Installation
 
-<div className="guide-pair">
-
-Run from the application directory with Node.js 24 or later.
+Run this command in the application directory.
 
 ```sh
 npx @neui-tools/cli add landscape
 ```
 
-</div>
-
-<details>
-<summary>What does this command change?</summary>
-
-npm adds Landscape to the application dependencies. The CLI registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind in the application stylesheet. In an npm workspace, npm updates the application manifest and the shared lockfile. For shared or ambiguous configuration, the CLI prints the edits to apply.
-
-</details>
-
-## Demo
-
-Each example isolates one part of the rendering model. Select **Playground** to edit both figures together.
-
-<LandscapeGallery />
-
-[Scroll stress · 256 figures](./iframe.html?viewMode=story&id=utilities-landscape--scroll-stress) exercises a fixed canvas over a scrolling grid with attached lights.
-
-## Tailwind utilities
-
-<div className="guide-pair">
-
-Mark an element with `neui-landscape`, size it with ordinary layout utilities and apply the surface and lighting classes to it. Each example shows the classes on its actual figures and scene. Expand **All applied classes and values** to inspect both lamps or copy a binding.
+The CLI installs the dependency, registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` in your Tailwind stylesheet. Add the marker and styles yourself. The simplest example uses a transparent border as a guide.
 
 ```html
-<div class="neui-landscape size-32 rounded-full border-4 border-transparent
-            neui-contact-contour neui-support-backed neui-elevation-[-2px] neui-cast-shadow neui-receive-light
-            neui-light-at-15 neui-light-length-8 neui-light-strength-3 neui-light-color-amber-300"></div>
+<button class="ls" style="border: 4px solid transparent; border-radius: 20px; --ls-elevation: 5">
+  Continue
+</button>
 ```
 
-</div>
+The default canvas follows the viewport. Supply a canvas with id `neui-landscape` to choose its position, size, stacking order and pointer behaviour in CSS. The examples below use manual mounting for independent scenes.
 
-<div className="guide-pair">
+## Geometry from the DOM
 
-For a slider, keep the full class name in source and change a CSS variable on that element. Tailwind's parenthesized syntax takes a custom property name starting with two hyphens. Include the unit in the variable for lengths, angles and percentages.
+The `ls` marker opts an element into tracking. The default source follows the element box or an SVG path. Set `--ls-source: text` on a single line of direct text. For outlines use `surface`. For a single stroke use `skeleton`. Text uses the bundled Ubuntu Sans Thin face. Match it in CSS and set text colour to transparent if only the relief should show.
 
-```tsx
-const [depth, setDepth] = useState(-2)
-return <>
-  <div className="neui-landscape neui-cast-shadow neui-receive-light size-32 rounded-full neui-elevation-(--value)"
-       style={{ '--value': depth + 'px' } as CSSProperties} />
-  <input aria-label="Elevation" type="range" min="-24" max="24" value={depth}
-         onChange={event => setDepth(event.target.valueAsNumber)} />
-</>
+<LandscapeExample example="support" />
+
+## Height and bevel
+
+Elevation sets the signed displacement. Width sets the contact band. Bevel controls the distance over which an edge catches light. Edge sets its strength. Move the same shape above and below the surface before adjusting the bevel.
+
+<LandscapeExample example="bevel" />
+
+## Global illumination
+
+The angle points toward the light source, clockwise from the top. At 315 degrees the light comes from the upper left. Look at the same rim under warm and cool light. Amp adds grain to the overlay.
+
+<LandscapeExample example="sun" />
+
+## How a stroke ends
+
+End measures distance along the curve from its tips. Zero disables tapering. At shape zero the profile is linear. Positive values reach the plateau sooner. Negative values ease in slowly. Overlapping ends lower the peak.
+
+<LandscapeExample example="ends" />
+
+An SVG move can leave a gap. The default `path` mode uses the first and last ends of the full path. In `stroke` mode each free end tapers. Joined tips, T junctions and closed strokes keep their height.
+
+<LandscapeExample example="gaps" />
+
+## Positioning a filament
+
+The two lamps start on opposite sides. A negative offset pulls a filament inward. Increasing the filament width changes its diameter independently of power, up to the support width.
+
+<LandscapeExample example="offset" />
+
+## Following a path
+
+Start and length are percentages of the accumulated path length. Moves add no distance. A closed track wraps. An open one clips the lit span at the last tip.
+
+<LandscapeExample example="travel" />
+
+## Directing the spill
+
+The direction of travel defines the two sides. Each side has its own intensity. Nearby illuminated segments add light to an inside corner. A free outlet can produce a soft streak along the tangent.
+
+<LandscapeExample example="sides" />
+
+## Two lights
+
+Each numbered lamp has the same ten controls. Both default to zero power. Use a short second arc for a moving accent or light both sides for the full length.
+
+<LandscapeExample example="duet" />
+
+## Reflection and diffusion
+
+Direct scales the light reaching the surface. Bounce approximates reflected light. Blur filters that pass. Spec controls highlights and lift raises the light in the shading calculation.
+
+<LandscapeExample example="reflection" />
+
+## When surfaces meet
+
+Separate supports can be solved in independent regions. As the regions overlap they merge. The gap here is ordinary CSS layout, controlled by a local demo variable.
+
+<LandscapeExample example="merge" />
+
+## Build policy
+
+To configure Tailwind, **replace** the CLI stylesheet import with the plugin block and point Vite at that stylesheet. A single value locks a property and removes its utilities. A list restricts the available classes. Omit a key for normal CSS control.
+
+```css
+@import "tailwindcss" prefix(tw);
+@plugin "@neui-tools/landscape/tailwind" {
+  end-scope: stroke;
+  elevation: -4, 0, 3, 8;
+}
 ```
 
-</div>
+```ts
+import { neuiLandscape } from '@neui-tools/landscape/vite'
+import tailwind from '@tailwindcss/vite'
 
-### Figure utilities
+export default { plugins: [neuiLandscape({ entry: 'src/app.css' }), tailwind()] }
+```
 
-Add `neui-cast-shadow` to a figure to let it cast a shadow. Add `neui-receive-light` to let illumination shade its surface. Each marker applies only to that element. Remove it to switch that behaviour off. A figure can still emit light with both markers absent.
+Use `tw:ls tw:ls-elevation-vm4` for the groove and `tw:ls tw:ls-elevation-v3` for a raised support. Without the prefix use `ls`. Without a lock the scope utilities are `ls-end-scope-path` and `ls-end-scope-stroke`.
 
-The other figure utilities accept an arbitrary CSS value in brackets or a variable in parentheses. Use complete class names for Tailwind's source scanner.
+## Independent canvases
 
-<div className="neui-reference-table" role="region" aria-label="Figure utilities" tabIndex={0}>
+Set `auto: false` on the Vite plugin. Keep the canvas outside the observed root and align their CSS rectangles. Dispose each scene when it leaves the page.
 
-| CSS property | Example class | Accepted values |
-| --- | --- | --- |
-| `--neui-support` | `neui-support-suspended` | `suspended`, `backed` |
-| `--neui-contact` | `neui-contact-contour` | `fill`, `contour` |
-| `--neui-contour-width` | `neui-contour-width-auto` | `auto` reads DOM borders. Bare numbers are pixels |
-| `--neui-elevation` | `neui-elevation-(--value)` | Signed length. `neui-elevation-8` raises by 8 px, `-neui-elevation-8` recesses by 8 px |
-| `--neui-face-curvature` | `neui-face-curvature-[-0.4]` | −1 to 1 |
-| `--neui-bevel` | `neui-bevel-2` | Nonnegative length. Bare numbers are pixels |
-| `--neui-glyph` | `neui-glyph-[chevron]` | Prepared SVG name, or `neui-glyph-none` for the DOM outline |
-| `--neui-cast-shadow` | `neui-cast-shadow` | Present turns casting on. Absent defaults to off |
-| `--neui-receive-light` | `neui-receive-light` | Present turns receiving on. Absent defaults to off |
+```js
+import { mountLandscape } from '@neui-tools/landscape'
 
-</div>
+const scene = mountLandscape(document.querySelector('.scene'), {
+  canvas: document.querySelector('#overlay'),
+})
+// After a layout change that does not resize a tracked element
+scene.invalidate()
+// On unmount
+scene.dispose()
+```
 
-The short classes `neui-suspended`, `neui-backed`, `neui-fill` and `neui-contour` also work. For a symbol that scales proportionally with one width control, use `aspect-square w-(--width)`. The renderer preserves the prepared outline's proportions inside this box.
+## Migrating to 2.0
 
-### Source utilities
-
-<div className="neui-reference-table" role="region" aria-label="Source utilities" tabIndex={0}>
-
-| CSS property | First source | Second source | Value |
-| --- | --- | --- | --- |
-| `--neui-light-at` / `--neui-light-at-2` | `neui-light-at-15` | `neui-light-at-2-(--start-b)` | Start along the track, in percent |
-| `--neui-light-length` / `--neui-light-length-2` | `neui-light-length-25` | `neui-light-length-2-0` | 0 is a point, 100 closes the loop |
-| `--neui-light-width` / `--neui-light-width-2` | `neui-light-width-1` | `neui-light-width-2-3` | Independent source diameter. Defaults to 1px. Bare numbers are pixels. Zero disables the source |
-| `--neui-light-strength` / `--neui-light-strength-2` | `neui-light-strength-3` | `neui-light-strength-2-4` | Nonnegative number, 0 turns the source off |
-| `--neui-light-color` / `--neui-light-color-2` | `neui-light-color-amber-300` | `neui-light-color-2-[#86ddd4]` | Tailwind theme colour, CSS colour or variable |
-
-</div>
-
-### Scene utilities
-
-Set the CSS `background-color` on the stage or an ancestor to change the surface colour. Apply the scene utilities to the stage or document root. The overlay stacking utility applies to the auto-injected layer through inheritance.
-
-<div className="neui-reference-table" role="region" aria-label="Scene utilities" tabIndex={0}>
-
-| CSS property | Class | Value |
-| --- | --- | --- |
-| `--neui-global-light-angle` | `neui-global-light-angle-315` | Clockwise from the top, bare numbers are degrees |
-| `--neui-global-light-power` | `neui-global-light-power-(--key-power)` | Nonnegative number |
-| `--neui-smooth-joints` | `neui-smooth-joints-on` | `on`, `off` |
-| `--neui-landscape-z` | `neui-landscape-z-10` | Integer stacking level |
-
-</div>
-
-## Supply your own canvas
-
-The default overlay contains `canvas[data-neui-landscape-canvas]`. Pass `neuiLandscape({ canvasSelector: '#relief' })` to render into an application-owned canvas. The client follows a matching canvas through mounting and replacement. Its layout, stacking order and bitmap size belong to the application.
-
-## Combine the controls
-
-The [full playground](./iframe.html?viewMode=story&id=utilities-landscape--playground) lets you position and resize figures A and B, change their material response, move and recolour four lights and adjust the shared illumination. Material tension, maximum curvature and SVG glyph preparation belong to the Vite build. The [package reference](https://github.com/bracketedrebels/neui/tree/main/packages/landscape) lists the CSS properties, integrations and model limits.
+Replace the previous React refs, glyph configuration, contour classes and `--neui-*` settings. There is no compatibility layer. Use DOM layout to move shapes, a native SVG path for custom geometry and the two numbered lamp groups for lighting. WebGL 2 with floating-point render targets provides the full effect. The Canvas 2D fallback has simpler lighting.

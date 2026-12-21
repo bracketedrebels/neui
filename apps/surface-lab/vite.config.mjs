@@ -1,5 +1,3 @@
-import { defineConfig } from 'vite'
+import tailwind from '@tailwindcss/vite'
 import { neuiLandscape } from '@neui-tools/landscape/vite'
-import options from './material.mjs'
-
-export default defineConfig({ base: './', plugins: [neuiLandscape(options)] })
+export default { plugins: [neuiLandscape({ entry: 'style.css', auto:false }), tailwind()] }

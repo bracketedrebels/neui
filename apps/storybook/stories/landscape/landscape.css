@@ -1,200 +1,228 @@
-.ls-gallery,
-.ls-example {
-  color: #23332d;
+.ls-lesson {
+  color: #19392f;
+  background: #f5f8f6;
+  padding: 12px;
+  border: 1px solid #d6e5df;
+  border-radius: 17px;
+  margin: 20px auto 42px;
+  container-type: inline-size;
   font:
-    400 0.96rem/1.5 system-ui,
+    14px/1.5 system-ui,
     sans-serif;
+  max-width: 980px;
 }
-.ls-gallery {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.75rem 1.5rem;
-}
-.ls-gallery > a {
-  color: #205e4a;
-  text-underline-offset: 0.2em;
-  text-decoration: underline;
-}
-.ls-example {
-  width: min(44rem, 100%);
-  min-width: 0;
-}
-#storybook-root:has(.ls-example) {
-  width: min(44rem, 100%);
-  margin: auto;
-}
-.ls-example h2 {
-  font-size: 1.45rem;
-  line-height: 1.2;
-  margin: 1.1rem 0 0.4rem;
-  font-weight: 640;
-}
-.ls-example p {
-  margin: 0 0 0.85rem;
-}
-.ls-stage {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  width: 100%;
-  height: clamp(210px, 30vw, 270px);
-  border-radius: 0.85rem;
-  background: #394147;
-}
-.ls-stage canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.ls-stage canvas {
-  z-index: 1;
-}
-.ls-actor {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  border-style: solid;
-  border-color: transparent;
+.ls-lesson * {
   box-sizing: border-box;
 }
-.ls-actor[data-shape='squircle'] {
-  corner-shape: squircle;
-  --corner-fallback: squircle;
-}
-.ls-controls {
+.ls-views {
   display: grid;
-  gap: 0.6rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  margin-top: 0.65rem;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #627b83;
 }
-.ls-controls fieldset {
-  display: grid;
-  align-content: start;
-  gap: 0.48rem;
-  min-width: 0;
-  margin: 0;
-  border: 1px solid #d5dfd9;
-  border-radius: 0.5rem;
-  padding: 0.4rem 0.8rem 0.7rem;
-}
-.ls-controls legend {
-  font-weight: 650;
-  padding: 0 0.3em;
-}
-.ls-example input,
-.ls-gallery select {
-  accent-color: #205e4a;
-}
-.ls-range {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0.1rem 0.5rem;
-}
-.ls-range .ls-value {
-  font-variant-numeric: tabular-nums;
-  color: #52665a;
-}
-.ls-range input {
-  grid-column: 1/-1;
-  width: 100%;
-}
-.ls-example select,
-.ls-gallery select,
-.ls-example button {
-  font: inherit;
-  border: 1px solid #bbc9c1;
-  padding: 0.1rem 0.4rem;
-  border-radius: 0.35rem;
-  background: #f7faf8;
-}
-.ls-example button {
-  justify-self: start;
-  cursor: pointer;
-}
-.ls-applied {
-  margin: 0.75rem 0;
-  font-size: 0.85rem;
-}
-.ls-applied h3 {
-  font:
-    600 0.85rem/1.5 system-ui,
-    sans-serif;
-  margin: 0.35rem 0;
-}
-.ls-applied ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.ls-applied li {
-  display: grid;
-  padding: 0.2rem 0.4rem;
-  border-radius: 0.3rem;
-  background: #edf4f0;
-  overflow-wrap: anywhere;
-}
-.ls-applied li span {
-  color: #485e52;
-  font-size: 0.78rem;
-}
-.ls-applied details {
-  margin-top: 0.55rem;
-}
-.ls-applied summary {
-  cursor: pointer;
-  color: #205e4a;
-}
-
-.ls-control-class {
-  grid-column: 1 / -1;
-  color: #485e52;
-  font-size: 0.73rem;
-  overflow-wrap: anywhere;
-}
-
-.ls-scroll-stage {
+.ls-stage,
+.ls-lens,
+.ls-pane {
   position: relative;
-  width: min(100%, 600px);
-  height: 240px;
-  background: #394147;
+  overflow: hidden;
+  height: 230px;
+  background: radial-gradient(ellipse at 34% 12%, #354959, #202f3d 83%);
 }
-.ls-scroll-port {
-  height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.ls-scroll-grid {
+.ls-stage {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 18px 8px;
-  padding: 14px 8px;
+  place-items: center;
+  container-type: inline-size;
+  transform-origin: top left;
 }
-.ls-scroll-grid > div {
-  height: 36px;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  --neui-elevation: 5px;
-  --neui-bevel: 2px;
+.ls-lens > .ls-stage {
+  position: absolute;
+  inset: 0 auto auto 0;
 }
-.ls-scroll-grid > div:nth-child(3n) {
-  border-radius: 50%;
-  --neui-elevation: -3px;
-}
-.ls-scroll-grid > div:nth-child(9n + 1) {
-  --neui-light-at: 15%;
-  --neui-light-length: 24%;
-  --neui-light-strength: 2;
-}
-.ls-scroll-stage canvas {
+.ls-views canvas,
+.ls-views .ls-inspect {
+  display: block;
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.ls-views .ls-inspect {
+  cursor: crosshair;
+  outline-offset: -4px;
+}
+.ls-views .ls-inspect:focus-visible {
+  outline: 2px solid #93f6cd;
+}
+.ls-views .ls-lens b {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  color: #b1ebd8;
+  font: 13px monospace;
+  background: #142933bf;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.ls-crop {
+  position: absolute;
+  border: 1px solid #a6f2d4cc;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #1236;
+}
+.ls-stage svg {
+  width: 93%;
+  overflow: visible;
+}
+.ls-views .ls-word {
+  font:
+    100 19cqw/1.2 'Ubuntu Sans',
+    sans-serif;
+  color: transparent;
+  white-space: pre;
+}
+.ls-box {
+  height: 50%;
+  width: 62%;
+  border: 5px solid transparent;
+  border-radius: 33px;
+}
+[data-example='support'] .ls-box {
+  border-color: #5a879e;
+}
+.ls-pair {
+  display: flex;
+  gap: var(--distance);
+  align-items: center;
+}
+.ls-pair > div {
+  width: min(24cqw, 134px);
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 50%;
+}
+.ls-note {
+  margin: 14px 5px 16px;
+  max-width: 78ch;
+  color: #37584d;
+}
+.ls-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 25px;
+  padding: 0 5px;
+}
+.ls-fields label {
+  min-width: 0;
+}
+.ls-fields label span,
+.ls-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.ls-fields label span,
+.ls-fields output {
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+}
+.ls-fields output {
+  color: #086847;
+  font-weight: bold;
+}
+.ls-fields input,
+.ls-fields select {
+  display: block;
+  margin: 4px 0 0;
+  width: 100%;
+  height: 28px;
+  accent-color: #147758;
+  cursor: pointer;
+}
+.ls-fields select,
+.ls-fields input[type='color'] {
+  border: 1px solid #bdcfc5;
+  border-radius: 6px;
+  background: #fff;
+  color: #16382e;
+  padding: 2px 6px;
+}
+.ls-foot {
+  border-top: 1px solid #d6e5df;
+  margin: 14px 4px 0;
+  padding-top: 10px;
+  align-items: start;
+}
+.ls-foot details {
+  min-width: 0;
+  flex: 1;
+}
+.ls-foot button,
+.ls-foot summary {
+  cursor: pointer;
+  color: #16604a;
+  font: 600 13px/1.6 system-ui;
+  border: none;
+  background: none;
+  padding: 3px;
+}
+.ls-foot pre {
+  overflow: auto;
+  font: 12px/1.5 monospace;
+  padding: 12px;
+  background: #e6f0eb;
+  border-radius: 8px;
+}
+@container (max-width:600px) {
+  .ls-views {
+    grid-template-columns: 100%;
+  }
+  .ls-pane,
+  .ls-stage {
+    height: 165px;
+  }
+  .ls-lens {
+    height: 107px;
+  }
+  .ls-fields {
+    grid-template-columns: 100%;
+    gap: 8px;
+  }
+}
+.ls-lesson .ls-note {
+  padding: 14px 5px 16px;
+  margin: 0;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+.ls-lesson .ls-fields {
+  padding-bottom: 12px;
+}
+.ls-lesson .ls-foot {
+  padding-top: 10px;
+}
+.ls-lesson .ls-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 5px 12px;
+  border-top: 1px solid #d6e5df;
+  padding-top: 10px;
+  font: 600 13px/1.5 system-ui;
+  color: #16604a;
+}
+.ls-switch select {
+  border: 1px solid #bdcfc5;
+  background: white;
+  border-radius: 6px;
+  color: #16382e;
+  padding: 4px 8px;
+  cursor: pointer;
 }

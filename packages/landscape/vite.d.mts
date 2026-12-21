@@ -1,8 +1,10 @@
 import type { Plugin } from 'vite'
-export interface LandscapeOptions {
-  readonly canvasSelector?: string
-  tension?: number
-  maxFaceCurvature?: number
-  glyphs?: Readonly<Record<string, string>>
+export interface LandscapeBuildOptions {
+  /** ID of the host canvas. Without it Landscape appends a viewport overlay. */
+  canvasId?: string
+  /** Tailwind stylesheet relative to the Vite root. Reads the prefix and @plugin options. */
+  entry?: string
+  /** Disable HTML bootstrapping for manually mounted scenes. Default true. */
+  auto?: boolean
 }
-export function neuiLandscape(options?: LandscapeOptions): Plugin
+export declare function neuiLandscape(options?: LandscapeBuildOptions): Plugin

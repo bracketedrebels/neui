@@ -1,124 +1,206 @@
-export type Lamp = { at: number; length: number; power: number; color: string; width: number }
-export type Actor = {
-  enabled: boolean
-  shape: 'squircle' | 'circle' | 'glyph'
-  x: number
-  y: number
-  width: number
-  height: number
-  radius: number
-  border: number
-  autoWidth: boolean
-  contourWidth: number
-  contact: 'fill' | 'contour'
-  support: 'suspended' | 'backed'
-  elevation: number
-  curvature: number
-  bevel: number
-  casts: boolean
-  receives: boolean
-  lamps: [Lamp, Lamp]
+type Values = Record<string, string>
+export type Scene = {
+  title: string
+  subject: 'text' | 'box' | 'line' | 'split' | 'loop' | 'pair'
+  target: [number, number]
+  focus: string
+  defaults: Values
+  controls: string[]
 }
-export type Scene = { actors: [Actor, Actor]; background: string; angle: number; power: number; smooth: boolean }
-export const examples = {
-  circle: ['Circle', 'Change the diameter of a circular contact under directional light.'],
-  squircle: ['Squircle', 'Change the corner radius while the box keeps its dimensions.'],
-  glyph: ['Prepared symbol', 'A closed SVG chevron supplies the contact and the track for a travelling light.'],
-  contour: ['Contour contact', 'Change the border width to move the inner lip of the ring.'],
-  nested: ['Nested rings', 'A smaller recessed ring cuts a channel into a raised rim.'],
-  overlap: [
-    'Intersecting relief',
-    'Slide the raised squircle across the taller circle. Toggle smoothing to see how the fabric bridges their intersection.',
-  ],
-  support: ['Fabric support', 'Compare a suspended hollow with the same cut pressed into a backing.'],
-  bevel: [
-    'Bevel and curvature',
-    'Adjust the curvature and 45° bevel of a raised face, or lower its elevation to make a recess.',
-  ],
-  lightSource: ['Light source', 'Adjust each source independently. Set length to 0% for a point or 100% for a full ring.'],
-  global: ['Global illumination', 'Rotate the directional light and vary its power. Both local lights start off.'],
-  shadows: [
-    'Casters and receivers',
-    'Toggle the taller circle’s cast shadow and the lower squircle’s response to light independently.',
-  ],
-  playground: ['Playground', 'Combine two figures, four independent sources and a shared directional light.'],
-} as const
-export type Example = keyof typeof examples
-export const storySlug = (key: Example) => key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
-export function preset(example: Example): Scene {
-  const shape = (): Actor => ({
-    enabled: true,
-    shape: 'squircle',
-    x: 50,
-    y: 50,
-    width: 140,
-    height: 108,
-    radius: 32,
-    border: 12,
-    autoWidth: true,
-    contourWidth: 6,
-    contact: 'fill',
-    support: 'suspended',
-    elevation: 13,
-    curvature: 0,
-    bevel: 0,
-    casts: true,
-    receives: true,
-    lamps: [
-      { at: 9, length: 0, width: 1, power: 0, color: '#ffc37c' },
-      { at: 58, length: 0, width: 1, power: 0, color: '#86ddd4' },
+const lamp = { 'lamp-1-power': '1.4', 'lamp-1-color': '#ffbf74', 'lamp-1-r': '62px', 'lamp-1-len': '100%' }
+const relief = { elevation: '4', width: '12px', bevel: '2px', edge: '100%' }
+const groove = { ...relief, ...lamp, elevation: '-4' }
+const cyan = { 'lamp-2-power': '1.8', 'lamp-2-color': '#65e7da', 'lamp-2-at': '50%', 'lamp-2-len': '50%' }
+export const scenes = {
+  ink: {
+    title: 'Writing with light',
+    subject: 'text',
+    target: [0.205, 0.59],
+    focus: 'Look at the valley of the w. Compare the two edges of an outline with the single stroke of a skeleton.',
+    defaults: {
+      ...groove,
+      source: 'text',
+      'text-method': 'skeleton',
+      width: '4.5px',
+      edge: '0%',
+      bevel: '0px',
+      end: '4px',
+      shape: '0.5',
+      'end-scope': 'stroke',
+      'lamp-1-offset': '-2px',
+      'lamp-1-power': '3.35',
+      'lamp-1-r': '70px',
+      direct: '0.35',
+      bounce: '0.6',
+    },
+    controls: ['text-method', 'width', 'lamp-1-power', 'lamp-1-len'],
+  },
+  support: {
+    title: 'From border to support',
+    subject: 'box',
+    target: [0.32, 0.25],
+    focus:
+      'The faint blue line is the DOM border. With automatic width, the relief follows its thickness. Switch off the support to isolate the border.',
+    defaults: {
+      source: 'shape',
+      enabled: 'on',
+      elevation: '5',
+      width: 'auto',
+      'border-width': '6px',
+      'border-radius': '32px',
+    },
+    controls: ['enabled', 'border-radius', 'border-width', 'width', 'elevation'],
+  },
+  bevel: {
+    title: 'A sharp rim',
+    subject: 'box',
+    target: [0.56, 0.25],
+    focus:
+      'Compare the narrow highlight with the full band. Move elevation through zero to put the highlight inside the groove.',
+    defaults: relief,
+    controls: ['elevation', 'width', 'bevel', 'edge'],
+  },
+  sun: {
+    title: 'Turning the sun',
+    subject: 'box',
+    target: [0.23, 0.29],
+    focus: 'Follow the top-left shoulder. Rotate the light by 180° and watch the shadow change sides.',
+    defaults: { ...relief, 'sun-angle': '315deg', sun: '1.6', 'sun-color': '#fff4db', amp: '1' },
+    controls: ['sun-angle', 'sun', 'sun-color', 'amp'],
+  },
+  ends: {
+    title: 'Leaving the surface',
+    subject: 'line',
+    target: [0.14, 0.6],
+    focus: 'Watch the first few pixels of the curve. Shape changes the rate of ascent while the width stays constant.',
+    defaults: { ...groove, source: 'path', end: '76px', shape: '0' },
+    controls: ['end', 'shape', 'elevation', 'lamp-1-power'],
+  },
+  gaps: {
+    title: 'One path, three strokes',
+    subject: 'split',
+    target: [0.34, 0.62],
+    focus: 'Look either side of the first gap. Switch between two ends and six. The lamp still measures one journey.',
+    defaults: { ...groove, end: '46px', 'end-scope': 'stroke', shape: '0.5' },
+    controls: ['end-scope', 'end', 'shape', 'lamp-1-len'],
+  },
+  offset: {
+    title: 'Inside the groove',
+    subject: 'line',
+    target: [0.5, 0.5],
+    focus: 'Move the filament across the centre line. The narrow emitting line moves independently of the two walls.',
+    defaults: { ...groove, width: '18px', 'lamp-1-w': '1.5px', 'lamp-1-offset': '0px' },
+    controls: ['lamp-1-offset', 'lamp-1-w', 'width', 'lamp-1-color'],
+  },
+  travel: {
+    title: 'Crossing the seam',
+    subject: 'loop',
+    target: [0.5, 0.5],
+    focus:
+      'The closed figure eight starts at the crossing. A point becomes an arc as length increases. Watch it wrap across 100%.',
+    defaults: { ...groove, 'lamp-1-at': '92%', 'lamp-1-len': '19%', 'lamp-1-w': '2px' },
+    controls: ['lamp-1-at', 'lamp-1-len', 'lamp-1-w', 'lamp-1-power'],
+  },
+  sides: {
+    title: 'Two sides of a filament',
+    subject: 'line',
+    target: [0.5, 0.5],
+    focus:
+      'Swap the two flows. Softness blends their boundary. Try a large radius and compare the falloff above and below the line.',
+    defaults: { ...lamp, ...relief, 'lamp-1-in': '100%', 'lamp-1-out': '12%', 'lamp-1-soft': '24%' },
+    controls: ['lamp-1-in', 'lamp-1-out', 'lamp-1-soft', 'lamp-1-r'],
+  },
+  duet: {
+    title: 'Two lamps, one track',
+    subject: 'line',
+    target: [0.5, 0.5],
+    focus:
+      'Overlap the amber and cyan arcs. Their offsets start at opposite walls. Turn either lamp all the way down to see the other alone.',
+    defaults: {
+      ...groove,
+      ...cyan,
+      'lamp-1-len': '57%',
+      'lamp-2-offset': '0px',
+      'lamp-2-w': '2px',
+      'lamp-2-r': '60px',
+      'lamp-2-in': '25%',
+      'lamp-2-out': '100%',
+      'lamp-2-soft': '24%',
+    },
+    controls: [
+      'lamp-1-power',
+      'lamp-1-len',
+      'lamp-2-power',
+      'lamp-2-color',
+      'lamp-2-at',
+      'lamp-2-len',
+      'lamp-2-offset',
+      'lamp-2-w',
+      'lamp-2-r',
+      'lamp-2-in',
+      'lamp-2-out',
+      'lamp-2-soft',
     ],
-  })
-  const a = shape(),
-    b = shape()
-  b.enabled = false
-  const scene: Scene = { actors: [a, b], background: '#394147', angle: 315, power: 1, smooth: false }
-  switch (example) {
-    case 'circle':
-      a.shape = 'circle'
-      break
-    case 'glyph':
-      a.shape = 'glyph'
-      a.lamps[0].length = 14
-      a.lamps[0].power = 2
-      break
-    case 'contour':
-      Object.assign(a, { shape: 'circle', contact: 'contour', border: 20 })
-      break
-    case 'nested':
-      Object.assign(a, { shape: 'circle', contact: 'contour', width: 160, border: 33 })
-      Object.assign(b, {
-        enabled: true,
-        shape: 'circle',
-        contact: 'contour',
-        width: 134,
-        border: 6,
-        elevation: -2,
-        support: 'backed',
-      })
-      break
-    case 'overlap':
-    case 'shadows':
-    case 'playground':
-      Object.assign(a, { shape: 'circle', x: 44, y: 44, elevation: 18 })
-      Object.assign(b, { enabled: true, x: 56, y: 60, elevation: 9, contact: 'contour', border: 8 })
-      if (example === 'playground') {
-        a.lamps[0].power = 2
-        b.lamps[1].power = 3
-        b.lamps[1].length = 14
-      }
-      break
-    case 'support':
-      Object.assign(a, { elevation: -12, bevel: 3, support: 'backed' })
-      break
-    case 'bevel':
-      Object.assign(a, { elevation: 12, curvature: -0.5, bevel: 3, support: 'backed' })
-      break
-    case 'lightSource':
-      Object.assign(a, { contact: 'contour', shape: 'circle', elevation: -3, support: 'backed' })
-      Object.assign(a.lamps[0], { power: 4, length: 22, width: 2 })
-      Object.assign(a.lamps[1], { power: 4, length: 32, width: 2 })
-      break
-  }
-  return scene
+  },
+  reflection: {
+    title: 'Light beyond the thread',
+    subject: 'line',
+    target: [0.51, 0.44],
+    focus:
+      'Reduce direct light to zero. The filament remains visible. Now isolate reflected light and soften its boundary.',
+    defaults: { ...relief, ...lamp, direct: '0.85', bounce: '1.5', blur: '1', spec: '0.8', lift: '3px' },
+    controls: ['direct', 'bounce', 'blur', 'spec', 'lift'],
+  },
+  merge: {
+    title: 'Shared tension',
+    subject: 'pair',
+    target: [0.5, 0.5],
+    focus:
+      'Move the two supports together. Inspect the saddle between them, then change sag and compare how quickly the surface settles.',
+    defaults: { ...relief, elevation: '8', sag: '6', gap: '18px' },
+    controls: ['gap', 'sag', 'elevation', 'width'],
+  },
+} satisfies Record<string, Scene>
+export type Example = keyof typeof scenes
+export const globalKeys = new Set([
+  'sun',
+  'sun-angle',
+  'sun-color',
+  'direct',
+  'bounce',
+  'blur',
+  'spec',
+  'lift',
+  'amp',
+  'sag',
+])
+export const choices: Record<string, string[]> = {
+  enabled: ['on', 'off'],
+  'end-scope': ['path', 'stroke'],
+  'text-method': ['skeleton', 'surface'],
+}
+export const limits: Record<string, number[]> = {
+  elevation: [-10, 10, 0.5],
+  width: [1, 28, 0.5],
+  bevel: [0, 9, 0.25],
+  edge: [0, 160, 1],
+  shape: [-3, 3, 0.25],
+  end: [0, 180, 1],
+  'sun-angle': [0, 360, 1],
+  sun: [0, 3, 0.05],
+  amp: [0, 14, 0.5],
+  direct: [0, 2, 0.05],
+  bounce: [0, 5, 0.05],
+  blur: [0, 1.25, 0.05],
+  spec: [0, 4, 0.1],
+  lift: [0, 24, 0.5],
+  power: [0, 4, 0.05],
+  offset: [-14, 14, 0.5],
+  w: [0.25, 9, 0.25],
+  r: [3, 140, 1],
+  soft: [1, 100, 1],
+  gap: [0, 110, 1],
+  sag: [1, 35, 1],
+  'border-width': [1, 20, 1],
+  'border-radius': [0, 70, 1],
 }

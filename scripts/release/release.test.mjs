@@ -74,6 +74,11 @@ test('independent deliverables, version selection and exact release tarball', t 
   commit()
   plan('published.json', 'deployed-pages.json')
   assert.equal(json('release/release.json').assets[0].version, '1.1.1')
+  write('packages/ui/package.json', '{"name":"@fixture/ui","version":"3.0.0","files":["runtime.js"]}')
+  write('.changeset/major.md', '---\n"@fixture/ui": major\n---\nSkip a major.\n')
+  commit()
+  plan('published.json', 'deployed-pages.json')
+  assert.equal(json('release/release.json').assets[0].version, '3.0.0')
   // Retry an earlier commit after only one destination advanced.
   const newer = json('current.json')
   write('newer.json', JSON.stringify(newer))

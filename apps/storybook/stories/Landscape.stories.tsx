@@ -1,30 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { LandscapeExample } from './landscape/LandscapeExample'
-import { ScrollStressScene } from './landscape/ScrollStressScene'
-import { examples } from './landscape/scenes'
-import type { Example } from './landscape/scenes'
+import { scenes, type Example } from './landscape/scenes'
 
-const meta = {
+export default {
   title: 'Utilities/Landscape',
   component: LandscapeExample,
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof LandscapeExample>
-export default meta
-function example(key: Example): StoryObj<typeof meta> {
-  return { name: examples[key][0], args: { example: key } }
-}
-
-export const Circle = example('circle')
-export const Squircle = example('squircle')
-export const Glyph = example('glyph')
-export const Contour = example('contour')
-export const Nested = example('nested')
-export const Overlap = example('overlap')
-export const Support = example('support')
-export const Bevel = example('bevel')
-export const LightSource = example('lightSource')
-export const Global = example('global')
-export const Shadows = example('shadows')
-export const Playground = example('playground')
-
-export const ScrollStress = { name: 'Scroll stress · 256 figures', render: () => <ScrollStressScene /> }
+const demo = (example: Example): StoryObj<typeof LandscapeExample> => ({
+  name: scenes[example].title,
+  args: { example },
+})
+export const Ink = demo('ink')
+export const Support = demo('support')
+export const Bevel = demo('bevel')
+export const Sun = demo('sun')
+export const Ends = demo('ends')
+export const Gaps = demo('gaps')
+export const Offset = demo('offset')
+export const Travel = demo('travel')
+export const Sides = demo('sides')
+export const Duet = demo('duet')
+export const Reflection = demo('reflection')
+export const Merge = demo('merge')
