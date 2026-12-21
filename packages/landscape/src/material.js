@@ -94,7 +94,7 @@ export function sources(items, field, withRays = false) {
       // Never let the midpoint of a moving interval jump between disconnected strokes.
       const cuts = span ? breaks(g.segments) : []
       const paths = g.paths ?? strokes(g.segments)
-      const spill = withRays && g.z < 0 ? new Float32Array(paths.length * 2) : null
+      const spill = withRays && g.z < 0 && g.end > 0 && !g.closed ? new Float32Array(paths.length * 2) : null
       let j = 0,
         cut = 0
       for (let i = 0; i < count; i++) {
@@ -140,7 +140,8 @@ export function sources(items, field, withRays = false) {
             const reach = Math.min(r * 0.5, Math.max(6, g.width * 3))
             for (let side = 0; side < 2; side++) {
               const dir = side ? path.rightDir : path.leftDir
-              if (!dir) continue
+              // Whole-path taper only opens the first and last free tips.
+              if (!dir || (g.whole && pathIndex !== (side ? paths.length - 1 : 0))) continue
               const distance = side ? path.end - s : s - path.start
               if (distance > reach * 4) continue
               const alignment = Math.max(0, (side ? 1 : -1) * (dir[0] * ny - dir[1] * nx))
@@ -175,10 +176,15 @@ export function sources(items, field, withRays = false) {
             right = index % 2
           const dir = right ? p.rightDir : p.leftDir,
             sign = right ? 1 : -1
+          // Match the exact cap normal used by the filament. Keep the smoother
+          // secant direction for the outgoing lobe on noisy skeleton paths.
+          const tip = right ? p.b : p.a
+          const [, , dx, dy, length] = g.segments[right ? p.last : p.first]
           const depth = clamp(-g.z / Math.max(1, g.width / 2))
-          const release = 1 + 0.5 * (1 - Math.exp(-g.end / 5))
+          const release = 1.5 * (1 - Math.exp(-g.end / 3))
           samples.push(
-            ...(right ? p.b : p.a),
+            tip[0] - (offset * dy) / length,
+            tip[1] + (offset * dx) / length,
             0, // Light has reached the opening at the membrane plane.
             r,
             -sign * dir[1],

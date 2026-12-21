@@ -144,7 +144,7 @@ test('no corner rays, no escape through an unlit opening', () => {
     [80, 40, 20, 0, 20, 20 + Math.hypot(18, 8)],
   ]
   const lamp = { at: 0, len: 0.25, power: 1, r: 70, offset: 0, color: [1, 0, 0], soft: 0.3, in: 1, out: 1 }
-  const g = { segments, paths: strokes(segments), L: 40 + Math.hypot(18, 8), width: 5, z: -4, lamps: [lamp] }
+  const g = { segments, paths: strokes(segments), L: 40 + Math.hypot(18, 8), end: 4, width: 5, z: -4, lamps: [lamp] }
   const data = sources([g], heights([], 120, 60), true)
   const tips = []
   for (let i = 0; i < data.length; i += 16) if (data[i + 13] < 0) tips.push(data[i])
@@ -174,4 +174,46 @@ test('groove outlets split transverse power equally and point in opposite direct
   assert.equal(left[11], right[11])
   assert.equal(left[5] * left[15], -1)
   assert.equal(right[5] * right[15], 1)
+})
+
+test('only tapered free tips emit streaks, with the offset of each filament', () => {
+  const segments = [
+    [0, 0, 20, 0, 20, 0],
+    [40, 0, 0, 20, 20, 20],
+  ]
+  const lamps = [-3, 2].map((offset) => ({
+    at: 0,
+    len: 1,
+    power: 1,
+    r: 60,
+    offset,
+    color: [1, 0, 0],
+    soft: 0.3,
+    in: 1,
+    out: 1,
+  }))
+  const g = { segments, paths: strokes(segments), L: 40, width: 8, z: -4, lamps }
+  const outlets = (end, whole = false) => {
+    const data = sources([{ ...g, end, whole }], heights([], 80, 60), true)
+    const tips = []
+    for (let i = 0; i < data.length; i += 16) if (data[i + 13] < 0) tips.push([data[i], data[i + 1]])
+    return tips
+  }
+  assert.deepEqual(outlets(0), [])
+  assert.deepEqual(outlets(5, true), [
+    [0, -3],
+    [43, 20],
+    [0, 2],
+    [38, 20],
+  ])
+  assert.deepEqual(outlets(5), [
+    [0, -3],
+    [20, -3],
+    [43, 0],
+    [43, 20],
+    [0, 2],
+    [20, 2],
+    [38, 0],
+    [38, 20],
+  ])
 })
