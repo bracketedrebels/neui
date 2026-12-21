@@ -97,3 +97,39 @@ test('offset filaments end at the walls without wrapping around either cap', asy
     )
     .toBeLessThan(2)
 })
+
+test('equal height rings share the same plateau in either draw order', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 860 })
+  await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
+  const layer = page.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  const result = await layer.evaluate(async (node) => {
+    const canvas = node as HTMLCanvasElement
+    const pair = document.querySelector<HTMLElement>('.ls-pane .ls-pair')!
+    const lens = document.querySelector('.ls-lens canvas')!
+    const capture = (direction: string) =>
+      new Promise<Uint8ClampedArray>((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect()
+          resolve(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data)
+        })
+        observer.observe(lens, { attributes: true, attributeFilter: ['width'] })
+        pair.style.flexDirection = direction
+      })
+    pair.style.setProperty('--distance', '3px')
+    pair.closest<HTMLElement>('.ls-stage')!.style.setProperty('--ls-sag', '11')
+    for (const el of pair.querySelectorAll<HTMLElement>('.ls')) {
+      el.style.setProperty('--ls-width', '18px')
+      el.style.setProperty('--ls-elevation', '6.5')
+    }
+    const before = await capture('row')
+    const left = pair.children[0].getBoundingClientRect().left
+    const after = await capture('row-reverse')
+    return {
+      moved: pair.children[0].getBoundingClientRect().left > left,
+      visible: before.some((v) => v > 0),
+      changes: before.reduce((n, v, i) => n + Number(Math.abs(v - after[i]) > 1), 0),
+    }
+  })
+  expect(result).toEqual({ moved: true, visible: true, changes: 0 })
+})

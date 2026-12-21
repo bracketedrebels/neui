@@ -151,7 +151,7 @@ export function renderer() {
       items.map((g) => [g.geomKey, g.width, g.z, g.end, g.shape, g.whole, g.lamps]),
     ])
     if (lit && (scene.direct || scene.bounce) && lightKey !== lk) {
-      const samples = sources(items, field, true)
+      const samples = sources(items, field)
       const loc = pass(direct, D)
       gl.uniform2f(loc.response, spec, lift)
       gl.clearColor(0, 0, 0, 0)

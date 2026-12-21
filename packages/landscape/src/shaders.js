@@ -37,14 +37,8 @@ void main(){
  vis=1.-.84*smoothstep(.15,2.4,ridge);
  }
  float trap=1.;
- if(params.y<0.){
-   // A soft widening lobe at an illuminated outlet. No beams at bends.
-   float along=dot(d,vec2(axis.y,-axis.x))*params.w;
-   float width=max(1.,params.z)+r*.105;
-   float transverse=dot(d,axis.xy)/width;
-   trap=smoothstep(-1.,4.,along)*exp(-transverse*transverse);
- }else if(params.y>0.){
-   // Overlapping intervals add locally. Far-field spill is diffuse and has no tangent spikes.
+ if(params.y>0.){
+   // Groove walls attenuate spill. All samples use the same local falloff.
    float across=abs(dot(d,axis.xy)+params.w);
    float local=exp(-r*r/(2.*pow(params.z+4.,2.)));
    float strip=1.-smoothstep(params.z,params.z+max(2.,params.z*.5),across);
@@ -120,7 +114,8 @@ void main(){
  float aa=1.12*extent.x/texels.x;
  vec3 f=surface(p),glow=vec3(0.),filament=vec3(0.);
  float h=f.x,wall=0.,sheen=0.,weight=0.;
- vec2 grad=f.yz,tangent=vec2(0.);
+ vec2 slope=vec2(0.),topSlope=vec2(0.),rim=vec2(0.),tangent=vec2(0.);
+ float slopeWeight=0.,influence=0.,coverage=0.,topWeight=0.,topHeight=0.;
  for(int j=0;j<count;j++){
   vec4 region=info(j,0);
   vec2 local=floor(uv*texels)-region.xy;
@@ -148,20 +143,29 @@ void main(){
   float vis=count>1&&z>0.?1.-smoothstep(.025,.35,f.x-z):1.;
   float c=clamp(.5-d/aa,0.,1.)*vis*fade;
   float bevel=1.-smoothstep(0.,max(.85*aa,bevelWidth),abs(d));
+  // Combine slopes before flattening the union of support tops. A neighbouring
+  // shoulder must never paint over a plateau already covered by another support.
+  vec2 along=vec2(0.);
   if(z<0.){
    wall+=dot(faceNormal,sunDir)*clamp(1.-abs(d)/aa,0.,1.)*min(1.,-z*.6)*fade;
   }else{
    vec2 gn=surface(p+normal*6.).yz;
-   grad=mix(grad,normal*dot(gn,normal),(1.-smoothstep(0.,8.,d))*vis*fade);
+   float k=(1.-smoothstep(0.,8.,d))*vis*fade;
+   vec2 projected=normal*dot(gn,normal);
+   slope+=k*projected;
+   slopeWeight+=k;
+   influence=max(influence,k);
+   if(profile.x>0.&&z>0.){
+    vec2 axis=vec2(q.w,-q.z);
+    along=axis*dot(axis,mix(f.yz,projected,k))*(1.-smoothstep(profile.x,profile.x+8.,tipDistance(s,rangeData)));
+   }
   }
-  vec2 along=vec2(0.);
-  if(profile.x>0.&&z>0.){
-   vec2 axis=vec2(q.w,-q.z);
-   along=axis*dot(axis,grad)*(1.-smoothstep(profile.x,profile.x+8.,tipDistance(s,rangeData)));
-  }
-  grad=mix(grad,along,c);h=mix(h,z*fade,c);
+  coverage=max(coverage,c);
+  topWeight+=c;
+  topSlope+=c*along;
+  topHeight+=c*z*fade;
   sheen+=bevel*sharp*vis*fade*max(0.,dot(faceNormal,sunDir))*min(1.,abs(z)*.5)*.24;
-  grad-=faceNormal*min(abs(z)*.23,1.)*bevel*sharp*vis*fade;
+  rim-=faceNormal*min(abs(z)*.23,1.)*bevel*sharp*vis*fade;
   // On a cap sd is radial. Project back onto the terminal segment so
   // each filament has its own round end instead of tracing half the cap.
   vec2 lampCoord=vec2(sd,0.);
@@ -191,6 +195,9 @@ void main(){
    filament+=rgb.rgb*lamp.w*vis*core*taper(origin,rangeData,profile);
   }
  }
+ vec2 grad=mix(f.yz,slope/max(slopeWeight,1e-8),influence);
+ grad=mix(grad,topSlope/max(topWeight,1e-8),coverage)+rim;
+ h=mix(h,topHeight/max(topWeight,1e-8),coverage);
  float l=(dot(grad,-sunDir)+.8)*inversesqrt(1.+dot(grad,grad))-.8+wall;
  if(gain.x>0.){
   vec3 direct=texture(directMap,uv).rgb;

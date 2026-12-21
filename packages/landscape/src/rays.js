@@ -24,21 +24,6 @@ export function strokes(segments) {
     const isolated = segments[p.first][6] === true
     p.left = !isolated && !p.loop && free(p.a, p.start)
     p.right = !isolated && !p.loop && free(p.b, p.end)
-    // Direction from a short secant is less sensitive to skeleton pixel noise.
-    for (const side of ['left', 'right']) {
-      if (!p[side]) continue
-      const left = side === 'left',
-        tip = left ? p.a : p.b
-      const s = left ? Math.min(p.start + 4, p.end) : Math.max(p.end - 4, p.start)
-      let i = left ? p.first : p.last
-      while (i < p.last && segments[i + 1][5] <= s) i++
-      while (i > p.first && segments[i][5] > s) i--
-      const [x, y, u, v, d, k] = segments[i],
-        dx = tip[0] - x - (u * (s - k)) / d,
-        dy = tip[1] - y - (v * (s - k)) / d,
-        l = Math.hypot(dx, dy)
-      if (l > 0.001) p[side + 'Dir'] = [dx / l, dy / l]
-    }
   }
   cache.set(segments, paths)
   return paths
