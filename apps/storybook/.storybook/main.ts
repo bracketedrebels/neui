@@ -20,7 +20,7 @@ const config: StorybookConfig = {
     ...config,
     base: './',
     plugins: [...(config.plugins ?? []), neuiI18n(), neuiFocusTracker(), tailwindcss(), neuiLeaving(), neuiLandscape({
-      canvasSelector: '#landscape-demo-canvas', glyphs: { chevron: 'M0 0 L12 8 L0 16 L3 8 Z' },
+      auto: false,
     })],
   }),
 }

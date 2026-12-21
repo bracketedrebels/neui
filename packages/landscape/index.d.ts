@@ -1,17 +1,15 @@
-export interface LandscapeConfig {
-  readonly canvasSelector?: string
-  readonly tension: number
-  readonly maxFaceCurvature: number
-  readonly fieldSize: number
-  readonly glyphs: Readonly<Record<string, {
-    field: string
-    drape?: string
-    openings?: string
-    contours: readonly (readonly (readonly number[])[])[]
-  }>>
+export interface Frame {
+  renderer: 'WebGL 2' | 'CPU'
+  boxes: number
+  ms: number
+  reused: boolean
 }
-export interface Landscape {
-  refresh(): void
+export interface LandscapeOptions {
+  /** Supply a dedicated canvas for an isolated scene. */
+  canvas?: HTMLCanvasElement
+  onFrame?: (frame: Frame) => void
+}
+export declare function mountLandscape(root?: HTMLElement, options?: LandscapeOptions): {
+  invalidate(): void
   dispose(): void
 }
-export function mountLandscape(doc?: Document, config?: LandscapeConfig): Landscape

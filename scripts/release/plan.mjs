@@ -31,7 +31,13 @@ if (!superseded(previous.commit)) {
     const relevant = changes.filter(change => change.releases.some(release => release.name === name))
     const types = relevant.flatMap(change => change.releases.filter(r => r.name === name).map(r => r.type))
     const bump = ['major', 'minor', 'patch'].find(type => types.includes(type)) ?? 'patch'
-    pkg.version = old ? semver.inc(old.version, bump) : pkg.version
+    // An explicit major changeset may skip a generation (e.g. 0.x to 2.0.0).
+    // Only stable major boundaries ahead of the normal bump qualify.
+    if (old) {
+      const next = semver.inc(old.version, bump)
+      const explicit = bump === 'major' && /^[1-9]\d*\.0\.0$/.test(pkg.version) && semver.gt(pkg.version, next)
+      if (!explicit) pkg.version = next
+    }
     if (!pkg.version) throw Error('Invalid release version for ' + name)
     const cwd = join('packages', pkg.dir)
     const manifestPath = join(cwd, 'package.json')

@@ -1,0 +1,21 @@
+import plugin from 'tailwindcss/plugin'
+import { policy, defaults, token } from './src/policy.mjs'
+export default plugin.withOptions((opts = {}) => ({ addUtilities, matchUtilities }) => {
+  const { fixed, scales } = policy(opts)
+  const u = { '.ls': { '--_ls-marker': '1' } }
+  for (const k of Object.keys(defaults)) {
+    if (k in fixed) continue
+    const prop = '--ls-' + k
+    if (scales[k]) for (const v of scales[k]) u['.ls-' + k + '-' + token(v)] = { [prop]: token(v) }
+    else if (['source', 'enabled', 'end-scope', 'text-method'].includes(k))
+      for (const v of {
+        source: ['shape', 'text', 'path'],
+        enabled: ['on', 'off'],
+        'end-scope': ['path', 'stroke'],
+        'text-method': ['surface', 'skeleton'],
+      }[k])
+        u['.ls-' + k + '-' + v] = { [prop]: v }
+    else matchUtilities({ ['ls-' + k]: (v) => ({ [prop]: v }) })
+  }
+  addUtilities(u)
+})
