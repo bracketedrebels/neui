@@ -46,12 +46,50 @@ function Control({ name, value, change }: { name: string; value: string; change:
 export function LandscapeExample({ example }: { example: Example }) {
   const scene: Scene = scenes[example]
   const [values, set] = useState(scene.defaults)
+  const [group, setGroup] = useState('Focus')
+  const [initial, setInitial] = useState<Record<string, string>>({})
+  const lampKeys = (n: number) =>
+    ['power', 'color', 'at', 'len', 'w', 'offset', 'r', 'in', 'out', 'soft'].map((k) => 'lamp-' + n + '-' + k)
+  const groups: Record<string, string[]> = {
+    Focus: scene.controls,
+    Support: [
+      'enabled',
+      'elevation',
+      'width',
+      'edge',
+      'bevel',
+      ...(scene.subject === 'text' ? ['text-method'] : []),
+      ...(['text', 'line', 'split'].includes(scene.subject) ? ['end', 'shape', 'end-scope'] : []),
+    ],
+    'Lamp 1': lampKeys(1),
+    'Lamp 2': lampKeys(2),
+    Scene: [...globalKeys],
+  }
   const [point, move] = useState(scene.target)
   const host = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const zoom = useRef<HTMLCanvasElement>(null),
     frame = useRef<HTMLDivElement>(null),
     back = useRef<HTMLDivElement>(null)
+  // Read registered defaults from this build without writing them into Live CSS.
+  function chooseGroup(next: string) {
+    const root = host.current!
+    const support = root.querySelector('.ls')!
+    const defaults: Record<string, string> = { width: 'auto', enabled: 'on', 'text-method': 'surface' }
+    for (const k of groups[next]) {
+      if (k in defaults || k in scene.defaults || k in initial) continue
+      const node = globalKeys.has(k) ? root : support
+      let v = getComputedStyle(node).getPropertyValue(property(k)).trim()
+      if (k.endsWith('color') && v.startsWith('rgb(')) {
+        const ctx = document.createElement('canvas').getContext('2d')!
+        ctx.fillStyle = v
+        v = ctx.fillStyle
+      }
+      defaults[k] = v
+    }
+    setInitial((old) => ({ ...old, ...defaults }))
+    setGroup(next)
+  }
   const draw = useRef(() => {})
   const pos = useRef(point)
   const styles = (global: boolean) =>
@@ -60,6 +98,15 @@ export function LandscapeExample({ example }: { example: Example }) {
         .filter(([k]) => globalKeys.has(k) === global)
         .map(([k, v]) => [property(k), v]),
     )
+  const inline = (global: boolean) =>
+    Object.fromEntries(
+      Object.entries(styles(global)).map(([key, value]) => [
+        key.replace(/^border-(width|radius)$/, (_, prop: string) =>
+          prop === 'radius' ? 'borderRadius' : 'borderWidth',
+        ),
+        value,
+      ]),
+    ) as CSSProperties
   const declarations = (global: boolean) =>
     Object.entries(styles(global))
       .map(([k, v]) => '  ' + k + ': ' + v + ';')
@@ -151,7 +198,7 @@ export function LandscapeExample({ example }: { example: Example }) {
     }
   }
   function subject(copy = false) {
-    const style = styles(false) as CSSProperties,
+    const style = inline(false),
       mark = copy ? '' : 'ls'
     if (scene.subject === 'text')
       return (
@@ -184,7 +231,7 @@ export function LandscapeExample({ example }: { example: Example }) {
     <section className="ls-lesson" aria-label={scene.title} data-example={example}>
       <div className="ls-views">
         <div className="ls-pane">
-          <div className="ls-stage" ref={host} style={styles(true)}>
+          <div className="ls-stage" ref={host} style={inline(true)}>
             {subject()}
           </div>
           <canvas ref={canvas} aria-hidden="true" />
@@ -209,9 +256,22 @@ export function LandscapeExample({ example }: { example: Example }) {
         </div>
       </div>
       <div className="ls-note">{scene.focus}</div>
+      <div className="ls-switch">
+        <span>Controls</span>
+        <select aria-label="Control group" value={group} onChange={(e) => chooseGroup(e.target.value)}>
+          {Object.keys(groups).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </div>
       <div className="ls-fields">
-        {scene.controls.map((k) => (
-          <Control key={k} name={k} value={values[k]} change={(v) => set((old) => ({ ...old, [k]: v }))} />
+        {groups[group].map((k) => (
+          <Control
+            key={k}
+            name={k}
+            value={values[k] ?? initial[k]}
+            change={(v) => set((old) => ({ ...old, [k]: v }))}
+          />
         ))}
       </div>
       <div className="ls-foot">
@@ -221,6 +281,7 @@ export function LandscapeExample({ example }: { example: Example }) {
         </details>
         <button
           onClick={() => {
+            setGroup('Focus')
             set(scene.defaults)
             move(scene.target)
           }}

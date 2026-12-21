@@ -208,3 +208,21 @@
 .ls-lesson .ls-foot {
   padding-top: 10px;
 }
+.ls-lesson .ls-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 5px 12px;
+  border-top: 1px solid #d6e5df;
+  padding-top: 10px;
+  font: 600 13px/1.5 system-ui;
+  color: #16604a;
+}
+.ls-switch select {
+  border: 1px solid #bdcfc5;
+  background: white;
+  border-radius: 6px;
+  color: #16382e;
+  padding: 4px 8px;
+  cursor: pointer;
+}

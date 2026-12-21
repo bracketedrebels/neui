@@ -15,6 +15,12 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   await ink.getByLabel('--ls-text-method', { exact: true }).selectOption('surface')
   await ink.locator('summary').click()
   await expect(ink.locator('pre')).toContainText('--ls-text-method: surface')
+  await ink.getByLabel('Control group').selectOption('Lamp 2')
+  await ink.getByLabel('--ls-lamp-2-power', { exact: true }).press('End')
+  await ink.getByLabel('Control group').selectOption('Scene')
+  await ink.getByLabel('--ls-sun-angle', { exact: true }).press('Home')
+  await expect(ink.locator('pre')).toContainText('--ls-lamp-2-power: 4')
+  await expect(ink.locator('pre')).toContainText('--ls-sun-angle: 0deg')
   await ink.getByText('Reset').click()
   await expect(ink.locator('pre')).toContainText('--ls-text-method: skeleton')
 
