@@ -105,7 +105,7 @@ Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path
 | spec / lift | 0.8 / 3px | highlight strength and lamp height relative to the relief (unitless values also denote CSS pixels) |
 | amp | 1 | grain amplitude in 8-bit levels, weighted by overlay opacity |
 
-For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments sit on their default walls. On WebGL 2 each filament ends at its own offset. A directional streak follows the tangent from that offset only at a free groove tip with a nonzero taper. A hard end still receives diffuse light. With `--ls-end-scope: path`, internal breaks do not emit streaks. Overlapping supports share membrane tension and retain individual bevels and edge highlights. Set both `--ls-bevel: 0px` and `--ls-edge: 0%` to isolate the shared relief.
+For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments sit on their default walls. On WebGL 2 each filament ends at its own offset. The glow uses samples along the lit interval. Each sample on a rising groove redirects part of the confined light uphill along its local tangent. Depth, width, offset and the slope of the end profile affect the result. A flat bottom and a hard stop have no uphill component. The slope estimate never crosses an SVG move. This is a fixed-view approximation of reflected light. Overlapping supports share membrane tension and retain individual bevels and edge highlights. Set both `--ls-bevel: 0px` and `--ls-edge: 0%` to isolate the shared relief.
 
 ## Limits
 
