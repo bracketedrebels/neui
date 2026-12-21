@@ -133,3 +133,65 @@ test('equal height rings share the same plateau in either draw order', async ({ 
   })
   expect(result).toEqual({ moved: true, visible: true, changes: 0 })
 })
+
+test('offset filaments skip empty atlas blocks and preserve subpixel coverage at high power', async ({ page }) => {
+  await page.setViewportSize({ width: 577, height: 860 })
+  await page.goto('./iframe.html?id=utilities-landscape--offset&viewMode=story')
+  const layer = page.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  const result = await layer.evaluate(async (node) => {
+    const canvas = node as HTMLCanvasElement
+    const stage = document.querySelector<HTMLElement>('.ls-pane .ls-stage')!
+    const path = stage.querySelector('path')!
+    const ctx = canvas.getContext('2d')!
+    const { width, height } = canvas
+    const redraw = (change: () => void) =>
+      new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect()
+          resolve()
+        })
+        observer.observe(document.querySelector('.ls-lens canvas')!, { attributes: true, attributeFilter: ['width'] })
+        change()
+      })
+    await redraw(() => {
+      for (const key of ['sun', 'direct', 'bounce']) stage.style.setProperty('--ls-' + key, '0')
+      path.style.setProperty('--ls-lamp-1-offset', '-8.5px')
+    })
+    const pixels = ctx.getImageData(0, 0, width, height).data
+    // Isolate the filament. Even its brightest pixels must lie inside the stroke.
+    const mask = document.createElement('canvas')
+    mask.width = width
+    mask.height = height
+    const brush = mask.getContext('2d')!
+    const rect = canvas.getBoundingClientRect()
+    const m = path.getScreenCTM()!
+    brush.setTransform(m.a, m.b, m.c, m.d, m.e - rect.left, m.f - rect.top)
+    brush.lineWidth = 18 / m.a
+    brush.lineCap = 'round'
+    brush.stroke(new Path2D(path.getAttribute('d')!))
+    const strip = brush.getImageData(0, 0, width, height).data
+    let stray = 0,
+      lit = 0
+    for (let i = 3; i < pixels.length; i += 4)
+      if (pixels[i] > 30) {
+        lit++
+        if (!strip[i]) stray++
+      }
+    const y = Math.floor(height / 2)
+    const py = (rect.top + y - m.f) / m.d
+    await redraw(() => {
+      path.style.setProperty('--ls-lamp-1-w', '1px')
+      path.style.setProperty('--ls-lamp-1-power', '4')
+      path.setAttribute('d', `M60 ${py} H340`)
+    })
+    const column = ctx.getImageData(Math.floor(width / 2), y - 1, 1, 2).data
+    return { stray, lit, alpha: [column[3], column[7]] }
+  })
+  expect(result.lit).toBeGreaterThan(200)
+  expect(result.stray).toBe(0)
+  for (const a of result.alpha) {
+    expect(a).toBeGreaterThan(120)
+    expect(a).toBeLessThan(136)
+  }
+})

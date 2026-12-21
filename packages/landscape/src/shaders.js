@@ -111,7 +111,8 @@ void main(){
  vec2 uv=gl_FragCoord.xy/texels;
  uv.y=1.-uv.y;
  vec2 p=uv*extent;
- float aa=1.12*extent.x/texels.x;
+ vec2 pixel=extent/texels;
+ float aa=1.12*pixel.x;
  vec3 f=surface(p),glow=vec3(0.),filament=vec3(0.);
  float h=f.x,wall=0.,sheen=0.,weight=0.;
  vec2 slope=vec2(0.),topSlope=vec2(0.),rim=vec2(0.),tangent=vec2(0.);
@@ -122,6 +123,9 @@ void main(){
   if(any(lessThan(local,vec2(0.)))||any(greaterThanEqual(local,region.zw)))continue;
   vec4 tile=info(j,1),support=info(j,2);
   vec4 q=texelFetch(curve,ivec2(local+tile.xy),0);
+  // Unrasterized blocks have no normal. A real sample, even on the
+  // centreline, has a unit normal. Never project an empty block onto a cap.
+  if(dot(q.zw,q.zw)<.5)continue;
   float sd=q.x,s=q.y,w=support.x*.5,z=support.y,sharp=support.z,bevelWidth=support.w,L=tile.z;
   vec4 cfg=info(j,7);
   vec2 profile=cfg.xy;
@@ -177,6 +181,9 @@ void main(){
    vec2 radial=sd*q.zw;
    lampCoord=vec2(dot(radial,axis),abs(dot(radial,vec2(axis.y,-axis.x))));
   }
+  // Project the pixel footprint onto the normal without derivatives across
+  // stroke boundaries. Round caps have a changing radial normal.
+  float footprint=dot(abs(q.zw),pixel);
   for(int i=0;i<2;i++){
    vec4 lamp=info(j,3+i*2),rgb=info(j,4+i*2);
    if(lamp.w<=0.)continue;
@@ -186,13 +193,20 @@ void main(){
    if(tile.w>.5){u=fract(u);ds=min(max(0.,u-lamp.y),1.-u);}
    ds=ds*L+lampCoord.y;
    float delta=lampCoord.x-rgb.w,lw=lamp.z;
-   float core=clamp((lw*.5-length(vec2(delta,ds)))/aa+.5,0.,1.);
+   float dist=length(vec2(delta,ds));
+   float span=ds>0.?aa:footprint;
+   float coverageLight=clamp((lw*.5-dist)/span+.5,0.,min(1.,lw/span));
    if(lamp.y*L>5.){
     float k=vis*(1.-smoothstep(1.,5.,abs(delta)-lw*.5))*(1.-smoothstep(0.,3.,ds));
     if(k>weight){weight=k;tangent=vec2(-q.w,q.z);}
    }
    float origin=clamp(s,lamp.x*L,min(L,(lamp.x+lamp.y)*L));
-   filament+=rgb.rgb*lamp.w*vis*core*taper(origin,rangeData,profile);
+   // Tone-map the lit fraction before weighting it by pixel coverage.
+   // Otherwise bright filaments saturate even barely touched pixels.
+   if(coverageLight>0.){
+    vec3 lit=1.-exp(-2.75*rgb.rgb*lamp.w*vis*taper(origin,rangeData,profile));
+    filament+=(1.-filament)*lit*coverageLight;
+   }
   }
  }
  vec2 grad=mix(f.yz,slope/max(slopeWeight,1e-8),influence);
@@ -214,8 +228,7 @@ void main(){
  float alpha=opacity+shadow*(1.-opacity);
  float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
  vec3 rgb=light*(opacity/max(.000001,peak));
- vec3 core=1.-exp(-2.75*filament);
- rgb=1.-(1.-rgb)*(1.-core);
- alpha=1.-(1.-alpha)*(1.-max(core.r,max(core.g,core.b)));
+ rgb=1.-(1.-rgb)*(1.-filament);
+ alpha=1.-(1.-alpha)*(1.-max(filament.r,max(filament.g,filament.b)));
  color=vec4(clamp(rgb+alpha*noise*noiseLevel/255.,0.,alpha),alpha);
 }`
