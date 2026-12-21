@@ -37,26 +37,12 @@ void main(){
  vis=1.-.84*smoothstep(.15,2.4,ridge);
  }
  float trap=1.;
- if(emitter.z<0.){
-   float halfWidth=params.z;
-   float depth=clamp(-emitter.z/max(1.,halfWidth),0.,1.);
-   float lateral=dot(d,axis.xy);
-   float across=abs(lateral+params.w);
-   float local=exp(-r*r/(2.*pow(halfWidth+4.,2.)));
-   float strip=1.-smoothstep(halfWidth,halfWidth+max(2.,halfWidth*.5),across);
-   trap=mix(1.,.09+.91*local*strip,depth);
-   // Redirect the confined portion up the actual slope from this sample.
-   // Deeper walls narrow the spread. No terminal position or extra emitter.
-   if(params.y!=0.){
-     float uphill=dot(d,vec2(axis.y,-axis.x))*params.y;
-     float spread=max(1.,halfWidth)+r*mix(.32,.10,depth);
-     float transverse=lateral/spread;
-     float projected=smoothstep(0.,max(1.,halfWidth),uphill)*exp(-transverse*transverse);
-     // In the screen plane a Gaussian covers ~sqrt(pi)*spread/r radians.
-     // Concentrate a share of the blocked flow into this narrower angle.
-     float focus=1.772454*r/spread;
-     trap+=(1.-trap)*abs(params.y)*projected*vis*focus;
-   }
+ if(params.y>0.){
+   // Groove walls attenuate spill. All samples use the same local falloff.
+   float across=abs(dot(d,axis.xy)+params.w);
+   float local=exp(-r*r/(2.*pow(params.z+4.,2.)));
+   float strip=1.-smoothstep(params.z,params.z+max(2.,params.z*.5),across);
+   trap=mix(1.,.09+.91*local*strip,params.y);
  }
  float light=.22+vis*(.24+2.1*ndl+response.x*spec);
  col=vec4(flux.rgb*power*light*trap,0.);

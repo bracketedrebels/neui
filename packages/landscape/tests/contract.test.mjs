@@ -145,11 +145,10 @@ test('no corner rays, no escape through an unlit opening', () => {
   ]
   const lamp = { at: 0, len: 0.25, power: 1, r: 70, offset: 0, color: [1, 0, 0], soft: 0.3, in: 1, out: 1 }
   const g = { segments, paths: strokes(segments), L: 40 + Math.hypot(18, 8), end: 4, width: 5, z: -4, lamps: [lamp] }
-  const data = sources([g], heights([], 120, 60), true)
-  assert.ok(data[13] < 0)
+  const data = sources([g], heights([], 120, 60))
   for (let i = 0; i < data.length; i += 16) {
-    assert.ok(data[i] < 20)
-    if (data[i] > 6) assert.equal(Math.abs(data[i + 13]), 0)
+    assert.ok(data[i] > 0 && data[i] < 20)
+    assert.equal(data[i + 1], 0)
   }
   assert.deepEqual(breaks(segments), [segments[2][5]])
 })
@@ -165,46 +164,44 @@ const flatLine = [[0, 0, 60, 0, 60, 0]]
 const groove = { segments: flatLine, paths: strokes(flatLine), L: 60, width: 8, z: -4, end: 4, lamps: [grooveLamp] }
 const field = heights([], 80, 60)
 
-test('projection preserves the fixed lamp grid, power, offset and side flows without adding emitters', () => {
-  const direct = sources([groove], field)
-  const projected = sources([groove], field, true)
-  assert.equal(projected.length, 20 * 16)
-  for (let i = 0; i < projected.length; i += 16) {
-    assert.equal(projected[i], (i / 16) * 3 + 1.5)
-    assert.equal(projected[i + 1], -3)
-    assert.ok(Math.abs(projected[i + 13]) <= 1)
-    projected[i + 13] = direct[i + 13]
+test('a tapered groove uses only the regular offset lamp samples', () => {
+  const data = sources([groove], field)
+  assert.equal(data.length, 20 * 16)
+  for (let i = 0; i < data.length; i += 16) {
+    assert.equal(data[i], (i / 16) * 3 + 1.5)
+    assert.equal(data[i + 1], -3)
+    assert.deepEqual([...data.slice(i + 6, i + 8)], [0, 1])
+    assert.equal(data[i + 13], -data[i + 2] / 4)
   }
-  assert.deepEqual(projected, direct)
 })
-test('point lamp projects uphill according to the slope beneath it, including partial intervals', () => {
-  function response(x, settings = {}) {
-    const lamp = { ...grooveLamp, at: x / 60, len: 0 }
-    const data = sources([{ ...groove, ...settings, lamps: [lamp] }], field, true)
-    assert.equal(data.length, 16)
-    assert.equal(data[0], x)
-    return data[13]
+
+test('point lamp intensity follows the relief without extra power at either end', () => {
+  for (const end of [0, 4, 20]) {
+    for (const x of [0, 2, 30, 58, 60]) {
+      const lamp = { ...grooveLamp, at: x / 60, len: 0 }
+      const data = sources([{ ...groove, end, lamps: [lamp] }], field)
+      assert.equal(data.length, 16)
+      assert.equal(data[0], x)
+      const fade = end ? Math.min(1, x / end, (60 - x) / end) : 1
+      assert.ok(Math.abs(data[11] - 0.44 * fade) < 1e-6)
+    }
   }
-  assert.equal(response(2), -1)
-  assert.equal(response(58), 1)
-  assert.equal(Math.abs(response(30)), 0)
-  assert.equal(response(2, { end: 0 }), 0)
-  assert.equal(response(2, { z: 4 }), 0)
-  assert.ok(Math.abs(response(2, { end: 20 })) < 0.5)
-  assert.notEqual(response(2, { shape: -1 }), response(2))
 })
-test('a move never contributes a false slope between disconnected strokes', () => {
+
+test('disconnected strokes fade only where the selected profile tapers', () => {
   const segments = [
     [0, 0, 30, 0, 30, 0],
     [40, 0, 0, 30, 30, 30],
   ]
   const item = { ...groove, segments, paths: strokes(segments) }
   for (const whole of [true, false]) {
-    const data = sources([{ ...item, whole }], field, true)
+    const data = sources([{ ...item, whole }], field)
     assert.equal(data.length, 20 * 16)
     assert.deepEqual([...data.slice(9 * 16, 9 * 16 + 2)], [28.5, -3])
     assert.deepEqual([...data.slice(10 * 16, 10 * 16 + 2)], [43, 1.5])
-    assert.equal(data[9 * 16 + 13] > 0, !whole)
-    assert.equal(data[10 * 16 + 13] < 0, !whole)
+    for (const index of [9, 10]) {
+      assert.equal(data[index * 16 + 2], whole ? -4 : -1.5)
+      assert.ok(Math.abs(data[index * 16 + 11] / data[5 * 16 + 11] - (whole ? 1 : 0.375)) < 1e-6)
+    }
   }
 })

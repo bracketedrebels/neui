@@ -76,20 +76,7 @@ export function distances(items, W, H, w, h, limit, cache) {
   if (aw > limit || Y + row > limit) throw Error('Атлас расстояний превышает размер текстуры')
   return { tiles, aw, ah: Math.max(1, Y + row) }
 }
-// Project the reflected vertical direction onto the screen. For an axial
-// height slope m, the signed horizontal component is sin(2 atan(m)).
-// Average over one light cell, never across a move. This bounds sharp
-// superellipse derivatives and gives flat or vertical walls no axial throw.
-function axialResponse(g, path, s, pitch) {
-  const radius = Math.min(pitch, g.end) / 2
-  const a = Math.max(path.start, s - radius)
-  const b = Math.min(path.end, s + radius)
-  if (b <= a) return 0
-  const m = (g.z * (taper(g, b, path) - taper(g, a, path))) / (b - a)
-  return (2 * m) / (1 + m * m)
-}
-
-export function sources(items, field, project = false) {
+export function sources(items, field) {
   const samples = []
   const { data, w, h } = field
   for (const g of items)
@@ -107,7 +94,6 @@ export function sources(items, field, project = false) {
       // Never let the midpoint of a moving interval jump between disconnected strokes.
       const cuts = span ? breaks(g.segments) : []
       const paths = g.paths ?? strokes(g.segments)
-      const recessed = project && g.z < 0 && g.end > 0 && !g.closed
       let j = 0,
         cut = 0
       for (let i = 0; i < count; i++) {
@@ -159,7 +145,7 @@ export function sources(items, field, project = false) {
             ...color,
             energy,
             soft,
-            recessed ? axialResponse(g, path, s, pitch) : 0,
+            clamp(-z / Math.max(1, g.width / 2)),
             g.width / 2,
             offset,
           )

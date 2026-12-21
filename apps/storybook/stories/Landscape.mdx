@@ -50,7 +50,7 @@ The angle points toward the light source, clockwise from the top. At 315 degrees
 
 ## How a stroke ends
 
-End measures distance along the curve from its tips. Zero disables tapering. At shape zero the profile is linear. Positive values reach the plateau sooner. Negative values ease in slowly. Overlapping ends lower the peak. The filament stops at its own wall. Compare end at 0px, 6px and 76px. At zero the groove has a hard stop. On a ramp, illuminated samples redirect some light uphill. Vary shape to move the steepest part of the slope.
+End measures distance along the curve from its tips. Zero disables tapering. At shape zero the profile is linear. Positive values reach the plateau sooner. Negative values ease in slowly. Overlapping ends lower the peak. The filament stops at its own wall. Compare end at 0px, 6px and 76px. At zero the groove has a hard stop. On a ramp, the filament fades with the relief. Vary shape to see how quickly it fades.
 
 <LandscapeExample example="ends" />
 
@@ -72,7 +72,7 @@ Start and length are percentages of the accumulated path length. Moves add no di
 
 ## Directing the spill
 
-The direction of travel defines the two sides. Each side has its own intensity. Nearby illuminated segments add light to an inside corner. The local rise and tangent of the groove guide the light from each sample. There is no separate lamp at the tip.
+The direction of travel defines the two sides. Each side has its own intensity. Nearby illuminated segments add light to an inside corner. The same falloff applies along the entire stroke, including its tips.
 
 <LandscapeExample example="sides" />
 
