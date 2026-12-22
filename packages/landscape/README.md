@@ -32,6 +32,8 @@ Replace the previous React refs, contours, glyph registry, benchmark import, sty
 
 Vite injects the client into HTML by default. It uses a canvas with id `neui-landscape`, or appends a fixed viewport overlay with pointer events disabled. For your own canvas set its size, position, pointer behaviour and stacking in CSS. The drawing buffer follows its CSS rectangle and device pixel ratio. Set the scene properties on the root HTML element.
 
+For direct WebGL 2 rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
+
 For separate scenes, SSR applications or a custom entry, switch off injection and mount from client code after the DOM exists. Pass a dedicated canvas aligned with each root, outside the tracked subtree. Call `invalidate()` after layout changes that do not resize a tracked node. Call `dispose()` on unmount.
 
 ```js

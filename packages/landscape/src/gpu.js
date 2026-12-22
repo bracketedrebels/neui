@@ -13,9 +13,22 @@ import {
 import { emission, intervals, layout, padding } from './material.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
-export function renderer() {
-  const layer = document.createElement('canvas'),
-    gl = layer.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, depth: false })
+export function renderer(target) {
+  // Probe before committing the visible canvas to a context type. A 2D context
+  // cannot be acquired after WebGL initialization, even if an extension is missing.
+  if (available === undefined) {
+    const probe = document.createElement('canvas').getContext('webgl2', options)
+    available = !!probe?.getExtension('EXT_color_buffer_float')
+    probe?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  if (!available) return null
+  let layer = target
+  let gl = layer.getContext('webgl2', { ...options, preserveDrawingBuffer: true })
+  if (!gl) {
+    // A caller may already have acquired the visible canvas for Canvas 2D.
+    layer = document.createElement('canvas')
+    gl = layer.getContext('webgl2', options)
+  }
   if (!gl || !gl.getExtension('EXT_color_buffer_float')) return null
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   function program(v, f) {
@@ -46,7 +59,8 @@ export function renderer() {
     direct = program(lightVS, lightFS),
     bounce = program(vs, bounceFS),
     blur = program(vs, filterFS),
-    main = program(vs, compose)
+    main = program(vs, compose(false)),
+    boxes = program(vs, compose(true))
   const tex = Array.from({ length: 10 }, (_, unit) => {
     const obj = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + unit)
@@ -314,7 +328,7 @@ export function renderer() {
         filterKey = filter
       }
     }
-    const loc = pass(main)
+    const loc = pass(sampled.length ? main : boxes)
     gl.uniform1i(loc.count, items.length)
     gl.uniform1i(loc.curve, 1)
     gl.uniform1i(loc.meta, 2)
@@ -325,15 +339,34 @@ export function renderer() {
     gl.uniform3f(loc.gain, lit ? scene.direct : 0, lit ? scene.bounce : 0, sun)
     gl.uniform1f(loc.noiseLevel, amp)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    if (layer === target) return
     ctx.save()
     ctx.resetTransform()
     ctx.drawImage(layer, 0, 0)
     ctx.restore()
   }
-  draw.dispose = () => gl.getExtension('WEBGL_lose_context')?.loseContext()
+  draw.context = layer === target ? gl : null
+  draw.dispose = () => {
+    if (layer !== target) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+      return
+    }
+    // Remounts reuse the same canvas. Release our objects without losing its context.
+    gl.useProgram(null)
+    for (const { p } of [distance, horizontal, vertical, direct, bounce, blur, main, boxes]) gl.deleteProgram(p)
+    for (const { obj, fb } of tex) {
+      if (fb) gl.deleteFramebuffer(fb)
+      gl.deleteTexture(obj)
+    }
+    gl.deleteRenderbuffer(depth)
+    gl.deleteVertexArray(vao)
+    gl.deleteBuffer(buffer)
+  }
   return draw
 }
 
+let available
+const options = { alpha: true, antialias: false, premultipliedAlpha: true, depth: false }
 const neutral = new Float32Array(4).fill(0.5),
   zero = new Float32Array(4)
 const emptyBox = Array(20).fill(0)
