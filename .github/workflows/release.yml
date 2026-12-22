@@ -26,7 +26,6 @@ jobs:
       - name: Publish the tarballs attached to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          NEUI_JSON_SCHEMA_FIRST_PUBLISH_TOKEN: ${{ secrets.NEUI_JSON_SCHEMA_FIRST_PUBLISH_TOKEN }}
         run: |
           test "$GITHUB_REF_NAME" = "neui-release-$GITHUB_SHA"
           gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft | grep -Fx false
