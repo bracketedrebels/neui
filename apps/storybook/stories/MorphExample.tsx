@@ -1,18 +1,22 @@
 import { useState } from 'react'
+import { match, right } from 'fp-ts/lib/Either.js'
 import morph, { module as field, pathEq } from '@neui-tools/morph'
+
+import type { Satisfies } from '@neui-tools/json-schema'
 
 /** A controlled quantity picker with a schema-enforced limit. */
 export function TicketPicker() {
-  const [value, setValue] = useState(2)
+  const [value, setValue] = useState<Tickets>(2)
   const [errors, setErrors] = useState<Errors>([])
+
+  const onChange = match(setErrors, (next: Tickets) => {
+    setErrors([])
+    setValue(next)
+  })
 
   return (
     <section className="w-full max-w-sm rounded-2xl border border-[#cfdfd6] bg-white p-5 text-[#172e26]">
-      <Form value={value} errors={errors} onChange={change => {
-        if (change._tag === 'Left') return setErrors(change.left)
-        setErrors([])
-        setValue(change.right)
-      }} />
+      <Form value={value} errors={errors} onChange={onChange} />
       <div className="mt-4 flex items-baseline justify-between border-t border-[#dce5df] pt-4">
         <span>Total</span>
         <strong className="text-xl tabular-nums">${value * 18}</strong>
@@ -21,7 +25,10 @@ export function TicketPicker() {
   )
 }
 
-const { configure, predicate } = morph()({ type: 'integer', minimum: 1, maximum: 6 })
+const schema = { type: 'integer', minimum: 1, maximum: 6 } as const
+type Tickets = Satisfies<typeof schema>
+
+const { configure, predicate } = morph()(schema)
 const root = predicate(pathEq(''))
 const button = 'h-10 w-10 cursor-pointer rounded-full border border-[#bed5c9] text-xl hover:bg-[#eaf5ee] focus-visible:outline-2 focus-visible:outline-[#186047]'
 const Form = configure(
@@ -35,9 +42,9 @@ const Form = configure(
   )),
   field(root)(() => ({ value, onChange }) => (
     <div className="flex items-center justify-between gap-8">
-      <button type="button" className={button} aria-label="Remove ticket" onClick={() => onChange({ _tag: 'Right', right: value - 1 })}>−</button>
+      <button type="button" className={button} aria-label="Remove ticket" onClick={() => onChange(right(value - 1))}>−</button>
       <output aria-label="Tickets" className="text-2xl font-semibold tabular-nums">{value}</output>
-      <button type="button" className={button} aria-label="Add ticket" onClick={() => onChange({ _tag: 'Right', right: value + 1 })}>+</button>
+      <button type="button" className={button} aria-label="Add ticket" onClick={() => onChange(right(value + 1))}>+</button>
     </div>
   ))
 )
