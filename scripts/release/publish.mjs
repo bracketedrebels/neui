@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import semver from 'semver'
 
 const dir = process.argv[2]
+const { NEUI_JSON_SCHEMA_FIRST_PUBLISH_TOKEN: firstPublishToken, ...npmEnv } = process.env
 const { commit, assets } = JSON.parse(readFileSync(join(dir, 'release.json')))
 if (commit !== process.env.GITHUB_SHA) throw Error('Release manifest belongs to a different commit')
 for (const { name, version, filename, integrity } of assets) {
@@ -24,5 +25,9 @@ for (const { name, version, filename, integrity } of assets) {
   // An older failed run can be retried after a newer version has reached npm.
   const latest = metadata['dist-tags']?.latest
   const tag = latest && semver.lt(version, latest) ? 'backfill' : 'latest'
-  execFileSync('npm', ['publish', archive, '--access', 'public', '--provenance', '--tag', tag], { stdio: 'inherit' })
+  const firstJsonSchemaPublish = name === '@neui-tools/json-schema' && response.status === 404
+  const env = firstJsonSchemaPublish && firstPublishToken
+    ? { ...npmEnv, NODE_AUTH_TOKEN: firstPublishToken }
+    : npmEnv
+  execFileSync('npm', ['publish', archive, '--access', 'public', '--provenance', '--tag', tag], { stdio: 'inherit', env })
 }
