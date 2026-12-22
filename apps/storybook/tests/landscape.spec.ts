@@ -79,10 +79,18 @@ test('offset filaments end at the walls without wrapping around either cap', asy
     .poll(() =>
       layer.evaluate((node) => {
         const canvas = node as HTMLCanvasElement
+        const read = () => {
+          const copy = document.createElement('canvas')
+          copy.width = canvas.width
+          copy.height = canvas.height
+          const surface = copy.getContext('2d')!
+          surface.drawImage(canvas, 0, 0)
+          return surface
+        }
         const path = document.querySelector<SVGPathElement>('.ls-pane path')!
         const box = canvas.getBoundingClientRect()
         const { width, height } = canvas
-        const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
+        const pixels = read().getImageData(0, 0, width, height).data
         let first = Infinity,
           last = -Infinity
         for (let i = 3; i < pixels.length; i += 4) {
@@ -105,15 +113,22 @@ test('equal height rings share the same plateau in either draw order', async ({ 
   await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
   const result = await layer.evaluate(async (node) => {
     const canvas = node as HTMLCanvasElement
+    const read = () => {
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      const surface = copy.getContext('2d')!
+      surface.drawImage(canvas, 0, 0)
+      return surface
+    }
     const pair = document.querySelector<HTMLElement>('.ls-pane .ls-pair')!
-    const lens = document.querySelector('.ls-lens canvas')!
     const capture = (direction: string) =>
       new Promise<Uint8ClampedArray>((resolve) => {
         const observer = new MutationObserver(() => {
           observer.disconnect()
-          resolve(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data)
+          resolve(read().getImageData(0, 0, canvas.width, canvas.height).data)
         })
-        observer.observe(lens, { attributes: true, attributeFilter: ['width'] })
+        observer.observe(canvas, { attributes: true, attributeFilter: ['data-renderer'] })
         pair.style.flexDirection = direction
       })
     pair.style.setProperty('--distance', '3px')
@@ -141,9 +156,16 @@ test('offset filaments skip empty atlas blocks and preserve subpixel coverage at
   await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
   const result = await layer.evaluate(async (node) => {
     const canvas = node as HTMLCanvasElement
+    const read = () => {
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      const surface = copy.getContext('2d')!
+      surface.drawImage(canvas, 0, 0)
+      return surface
+    }
     const stage = document.querySelector<HTMLElement>('.ls-pane .ls-stage')!
     const path = stage.querySelector('path')!
-    const ctx = canvas.getContext('2d')!
     const { width, height } = canvas
     const redraw = (change: () => void) =>
       new Promise<void>((resolve) => {
@@ -151,14 +173,14 @@ test('offset filaments skip empty atlas blocks and preserve subpixel coverage at
           observer.disconnect()
           resolve()
         })
-        observer.observe(document.querySelector('.ls-lens canvas')!, { attributes: true, attributeFilter: ['width'] })
+        observer.observe(node, { attributes: true, attributeFilter: ['data-renderer'] })
         change()
       })
     await redraw(() => {
       for (const key of ['sun', 'direct', 'bounce']) stage.style.setProperty('--ls-' + key, '0')
       path.style.setProperty('--ls-lamp-1-offset', '-8.5px')
     })
-    const pixels = ctx.getImageData(0, 0, width, height).data
+    const pixels = read().getImageData(0, 0, width, height).data
     // Isolate the filament. Even its brightest pixels must lie inside the stroke.
     const mask = document.createElement('canvas')
     mask.width = width
@@ -185,7 +207,7 @@ test('offset filaments skip empty atlas blocks and preserve subpixel coverage at
       path.style.setProperty('--ls-lamp-1-power', '4')
       path.setAttribute('d', `M60 ${py} H340`)
     })
-    const column = ctx.getImageData(Math.floor(width / 2), y - 1, 1, 2).data
+    const column = read().getImageData(Math.floor(width / 2), y - 1, 1, 2).data
     return { stray, lit, alpha: [column[3], column[7]] }
   })
   expect(result.lit).toBeGreaterThan(200)
@@ -231,7 +253,7 @@ test('dragging unlit rings skips distance uploads and a lamp reuses the same seg
           observer.disconnect()
           resolve((node as HTMLCanvasElement).toDataURL())
         })
-        observer.observe(document.querySelector('.ls-lens canvas')!, { attributes: true, attributeFilter: ['width'] })
+        observer.observe(node, { attributes: true, attributeFilter: ['data-renderer'] })
         change()
       })
     const tiles = () => Number(document.documentElement.dataset.tiles || 0)
@@ -266,4 +288,74 @@ test('dragging unlit rings skips distance uploads and a lamp reuses the same seg
     lamp: true,
     restored: true,
   })
+})
+
+test('presents directly, restores a lost context and survives scrolling away and back', async ({ page }) => {
+  await page.goto('./?path=/docs/utilities-landscape--docs')
+  const scene = page.locator('[data-example="merge"]')
+  await scene.scrollIntoViewIfNeeded()
+  const layer = scene.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  const image = () => layer.evaluate((node) => (node as HTMLCanvasElement).toDataURL())
+  const initial = await image()
+  await layer.evaluate(async (node) => {
+    const gl = (node as HTMLCanvasElement).getContext('webgl2')!
+    const extension = gl.getExtension('WEBGL_lose_context')!
+    const lost = new Promise<void>((resolve) =>
+      node.addEventListener('webglcontextlost', () => resolve(), { once: true }),
+    )
+    extension.loseContext()
+    await lost
+    const restored = new Promise<void>((resolve) =>
+      node.addEventListener('webglcontextrestored', () => resolve(), { once: true }),
+    )
+    // Wait until the browser has processed preventDefault on the loss event.
+    requestAnimationFrame(() => extension.restoreContext())
+    await restored
+  })
+  await expect.poll(image).toBe(initial)
+  await page.locator('[data-example="ink"]').scrollIntoViewIfNeeded()
+  await expect.poll(async () => (await image()) !== initial).toBe(true)
+  await scene.scrollIntoViewIfNeeded()
+  await expect.poll(image).toBe(initial)
+})
+
+test('keeps a pre-existing 2D context usable when a scene mounts', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      if (args[0] === 'webgl2' && this.closest('.ls-pane')) Reflect.apply(get, this, ['2d'])
+      return Reflect.apply(get, this, args)
+    } as typeof get
+  })
+  await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
+  const layer = page.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  await expect
+    .poll(() =>
+      layer.evaluate((node) => {
+        const c = node as HTMLCanvasElement
+        return c
+          .getContext('2d')!
+          .getImageData(0, 0, c.width, c.height)
+          .data.some((value) => value > 0)
+      }),
+    )
+    .toBe(true)
+})
+
+test('retains the software renderer when WebGL 2 is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      return args[0] === 'webgl2' ? null : Reflect.apply(get, this, args)
+    } as typeof get
+  })
+  await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
+  const layer = page.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'CPU')
+  const image = () => layer.evaluate((node) => (node as HTMLCanvasElement).toDataURL())
+  const initial = await image()
+  await page.getByLabel('--distance', { exact: true }).press('End')
+  await expect.poll(async () => (await image()) !== initial).toBe(true)
 })

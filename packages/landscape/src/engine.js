@@ -108,11 +108,6 @@ export function reader(el) {
 export function mount(root, report, exec = executor(), supplied) {
   let gpu = null,
     previousKey
-  try {
-    gpu = renderer()
-  } catch (e) {
-    console.error(e)
-  }
   let motion = false,
     target,
     auto,
@@ -126,6 +121,29 @@ export function mount(root, report, exec = executor(), supplied) {
     last = [],
     version = 0
   const ro = new ResizeObserver(invalidate)
+  function lost(event) {
+    event.preventDefault()
+  }
+  function restore() {
+    // All GPU resources were invalidated, but the solved fields are still valid.
+    gpu = renderer(target)
+    ctx = gpu?.context || target.getContext('2d')
+    invalidate()
+  }
+  function release() {
+    target.removeEventListener('webglcontextlost', lost)
+    target.removeEventListener('webglcontextrestored', restore)
+    if (gpu?.context) {
+      ctx.bindFramebuffer(ctx.FRAMEBUFFER, null)
+      ctx.clearColor(0, 0, 0, 0)
+      ctx.clear(ctx.COLOR_BUFFER_BIT)
+    } else if (ctx) {
+      ctx.resetTransform()
+      ctx.clearRect(0, 0, target.width, target.height)
+    }
+    gpu?.dispose()
+    gpu = null
+  }
   function bind() {
     let el = supplied || document.getElementById(canvasId)
     if (!(el instanceof HTMLCanvasElement)) {
@@ -141,15 +159,23 @@ export function mount(root, report, exec = executor(), supplied) {
     if (el === target) return
     if (target) {
       ro.unobserve(target)
-      ctx.resetTransform()
-      ctx.clearRect(0, 0, target.width, target.height)
+      release()
     }
     if (el !== auto) {
       auto?.remove()
       auto = null
     }
     target = el
-    ctx = el.getContext('2d')
+    try {
+      gpu = renderer(el)
+    } catch (e) {
+      console.error(e)
+    }
+    ctx = gpu?.context || el.getContext('2d')
+    if (gpu?.context) {
+      el.addEventListener('webglcontextlost', lost)
+      el.addEventListener('webglcontextrestored', restore)
+    }
     ro.observe(el)
     invalidate()
   }
@@ -196,7 +222,7 @@ export function mount(root, report, exec = executor(), supplied) {
         rect = canvas.getBoundingClientRect(),
         W = rect.width,
         H = rect.height
-      if (!W || !H) return
+      if (!W || !H || !ctx || gpu?.context?.isContextLost()) return
       const scene = reader(root),
         sag = +scene('sag'),
         sun = +scene('sun'),
@@ -247,7 +273,7 @@ export function mount(root, report, exec = executor(), supplied) {
         fallback = !full && sag > 0 && fields.some((f) => f.leak || f.err >= 0.0004)
         if (fallback) fields = await Promise.all(zones(input, sag, W, H, true).map((b) => exec.run(b)))
       }
-      if (dead || canvas !== target) return
+      if (dead || canvas !== target || gpu?.context?.isContextLost()) return
       const ready = performance.now(),
         w = Math.round(W * devicePixelRatio),
         h = Math.round(H * devicePixelRatio)
@@ -255,7 +281,6 @@ export function mount(root, report, exec = executor(), supplied) {
         canvas.width = w
         canvas.height = h
       }
-      ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
       const settings = {
         sun,
         angle,
@@ -267,7 +292,11 @@ export function mount(root, report, exec = executor(), supplied) {
         bounce: +scene('bounce'),
         filter: +scene('blur'),
       }
-      paint(ctx, fields, items, settings, debug, gpu, W, H)
+      if (gpu?.context) gpu(ctx, fields, items, settings, W, H)
+      else {
+        ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
+        paint(ctx, fields, items, settings, debug, gpu, W, H)
+      }
       previousKey = key
       last = fields
       report({
@@ -318,15 +347,13 @@ export function mount(root, report, exec = executor(), supplied) {
     dispose() {
       if (dead) return
       dead = true
-      gpu?.dispose()
+      release()
       for (const k of watch) window.removeEventListener(k, onEvent, true)
       mo.disconnect()
       ro.disconnect()
       tracker.dispose()
       exec.dispose()
       cancelAnimationFrame(raf)
-      ctx.resetTransform()
-      ctx.clearRect(0, 0, target.width, target.height)
       auto?.remove()
     },
   }

@@ -1,48 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
-import { scenes, choices, globalKeys, limits, type Example, type Scene } from './scenes'
+import { scenes, choices, globalKeys, limits } from './scenes'
+import type { Example, Scene } from './scenes'
 import './landscape.css'
 
-const paths = {
-  line: 'M24 118 C124 -52 276 232 376 62',
-  split: 'M22 116 C58 46 95 46 131 116 M151 116 C184 46 217 46 250 116 M270 116 C306 46 342 46 378 116',
-  loop: 'M200 90 C105 -60 0 45 42 110 C100 210 182 114 200 90 C315 -62 400 67 358 114 C303 184 243 145 200 90Z',
-}
-const property = (key: string) => (key.startsWith('border-') ? key : key === 'gap' ? '--distance' : '--ls-' + key)
-const clamp = (v: number) => Math.max(0, Math.min(1, v))
-function Control({ name, value, change }: { name: string; value: string; change: (value: string) => void }) {
-  const [min, max, step] = limits[name.replace(/^lamp-\d-/, '')] ?? [0, 100, 1]
-  const auto = value === 'auto',
-    unit = auto ? 'px' : value.replace(/^-?[.\d]+/, '')
-  const label = property(name)
-  return (
-    <label>
-      <span>
-        {label}
-        <output>{value}</output>
-      </span>
-      {choices[name] ? (
-        <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
-          {choices[name].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      ) : value.startsWith('#') ? (
-        <input type="color" aria-label={label} value={value} onChange={(e) => change(e.target.value)} />
-      ) : (
-        <input
-          type="range"
-          aria-label={label}
-          min={name === 'width' ? 0 : min}
-          max={max}
-          step={step}
-          value={auto ? 0 : parseFloat(value)}
-          onChange={(e) => change(name === 'width' && +e.target.value === 0 ? 'auto' : e.target.value + unit)}
-        />
-      )}
-    </label>
-  )
-}
+/** Interactive scene with a movable detail view and live CSS. */
 export function LandscapeExample({ example }: { example: Example }) {
   const scene: Scene = scenes[example]
   const [values, set] = useState(scene.defaults)
@@ -120,7 +83,9 @@ export function LandscapeExample({ example }: { example: Example }) {
       box = frame.current!,
       base = back.current!
     let sceneHandle: ReturnType<typeof mountLandscape> | undefined
+    let pending = 0
     const render = () => {
+      pending = 0
       const w = root.clientWidth,
         h = root.clientHeight,
         W = detail.clientWidth,
@@ -137,9 +102,12 @@ export function LandscapeExample({ example }: { example: Example }) {
         transform: 'scale(4) translate(' + -left + 'px,' + -top + 'px)',
       })
       const ratio = window.devicePixelRatio
-      detail.width = Math.round(W * ratio)
-      detail.height = Math.round(H * ratio)
+      const width = Math.round(W * ratio),
+        height = Math.round(H * ratio)
+      if (detail.width !== width) detail.width = width
+      if (detail.height !== height) detail.height = height
       const ctx = detail.getContext('2d')!
+      ctx.globalCompositeOperation = 'copy'
       ctx.imageSmoothingQuality = 'high'
       ctx.drawImage(
         layer,
@@ -153,7 +121,11 @@ export function LandscapeExample({ example }: { example: Example }) {
         detail.height,
       )
     }
-    draw.current = render
+    // Give the compositor a chance to finish the main view before sampling its crop.
+    const schedule = () => {
+      if (!pending) pending = requestAnimationFrame(render)
+    }
+    draw.current = schedule
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -161,7 +133,7 @@ export function LandscapeExample({ example }: { example: Example }) {
             canvas: layer,
             onFrame: ({ renderer }) => {
               layer.dataset.renderer = renderer
-              render()
+              schedule()
             },
           })
         } else if (sceneHandle) {
@@ -172,9 +144,10 @@ export function LandscapeExample({ example }: { example: Example }) {
       { rootMargin: '140px' },
     )
     observer.observe(root)
-    const resize = new ResizeObserver(render)
+    const resize = new ResizeObserver(schedule)
     resize.observe(detail)
     return () => {
+      cancelAnimationFrame(pending)
       observer.disconnect()
       resize.disconnect()
       sceneHandle?.dispose()
@@ -290,5 +263,46 @@ export function LandscapeExample({ example }: { example: Example }) {
         </button>
       </div>
     </section>
+  )
+}
+
+const paths = {
+  line: 'M24 118 C124 -52 276 232 376 62',
+  split: 'M22 116 C58 46 95 46 131 116 M151 116 C184 46 217 46 250 116 M270 116 C306 46 342 46 378 116',
+  loop: 'M200 90 C105 -60 0 45 42 110 C100 210 182 114 200 90 C315 -62 400 67 358 114 C303 184 243 145 200 90Z',
+}
+const property = (key: string) => (key.startsWith('border-') ? key : key === 'gap' ? '--distance' : '--ls-' + key)
+const clamp = (v: number) => Math.max(0, Math.min(1, v))
+function Control({ name, value, change }: { name: string; value: string; change: (value: string) => void }) {
+  const [min, max, step] = limits[name.replace(/^lamp-\d-/, '')] ?? [0, 100, 1]
+  const auto = value === 'auto',
+    unit = auto ? 'px' : value.replace(/^-?[.\d]+/, '')
+  const label = property(name)
+  return (
+    <label>
+      <span>
+        {label}
+        <output>{value}</output>
+      </span>
+      {choices[name] ? (
+        <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
+          {choices[name].map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      ) : value.startsWith('#') ? (
+        <input type="color" aria-label={label} value={value} onChange={(e) => change(e.target.value)} />
+      ) : (
+        <input
+          type="range"
+          aria-label={label}
+          min={name === 'width' ? 0 : min}
+          max={max}
+          step={step}
+          value={auto ? 0 : parseFloat(value)}
+          onChange={(e) => change(name === 'width' && +e.target.value === 0 ? 'auto' : e.target.value + unit)}
+        />
+      )}
+    </label>
   )
 }

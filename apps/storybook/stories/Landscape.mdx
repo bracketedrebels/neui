@@ -119,6 +119,8 @@ Use `tw:ls tw:ls-elevation-vm4` for the groove and `tw:ls tw:ls-elevation-v3` fo
 
 Set `auto: false` on the Vite plugin. Keep the canvas outside the observed root and align their CSS rectangles. Dispose each scene when it leaves the page.
 
+For direct WebGL 2 rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
+
 ```js
 import { mountLandscape } from '@neui-tools/landscape'
 

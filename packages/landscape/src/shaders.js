@@ -188,7 +188,8 @@ void main(){
  col=vec4(c,1.);
 }`
 // Final pass in CSS coordinates. The distance atlas is sampled on the display grid.
-export const compose = `#version 300 es
+export const compose = (boxesOnly) => `#version 300 es
+const bool boxesOnly=${boxesOnly};
 precision highp float;
 precision highp int;
 uniform highp sampler2D field, curve, meta, directMap, bounceMap;
@@ -214,7 +215,7 @@ void main(){
  for(int j=0;j<count;j++){
   vec4 region=info(j,0);
   vec4 tile=info(j,1),support=info(j,2);
-  bool box=tile.w<0.;
+  bool box=boxesOnly||tile.w<0.;
   vec4 q,strokeData=vec4(0.),rangeData=vec4(0.);
   vec2 profile=vec2(0.);
   int base=0,lo=0;
@@ -326,13 +327,13 @@ void main(){
  grad=mix(grad,topSlope/max(topWeight,1e-8),coverage)+rim;
  h=mix(h,topHeight/max(topWeight,1e-8),coverage);
  float l=(dot(grad,-sunDir)+.8)*inversesqrt(1.+dot(grad,grad))-.8+wall;
- if(gain.x>0.){
+ if(!boxesOnly&&gain.x>0.){
   vec3 direct=texture(directMap,uv).rgb;
   vec2 offset=tangent*1.78/extent;
   vec3 pair=texture(directMap,uv+offset).rgb+texture(directMap,uv-offset).rgb;
   glow+=gain.x*(direct+weight*.315*(pair-2.*direct));
  }
- if(gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y;
+ if(!boxesOnly&&gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y;
  // Premultiplied transparent overlay. Neutral parts leave the DOM untouched.
  float shadow=clamp(-min(l,0.)*.65*gain.z,0.,.95);
  vec3 light=glow+sunColor*gain.z*(sheen+max(h,0.)*.004+max(l,0.)*.45);

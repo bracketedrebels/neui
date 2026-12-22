@@ -524,4 +524,6 @@ $('csv').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 select('stroke')
+// The lab draws dashed solver bounds on the same canvas after rendering.
+$(config.canvasId).getContext('2d')
 engine = mount(root, report)
