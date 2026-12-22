@@ -1,5 +1,6 @@
 import { Meta, Source, Story } from '@storybook/addon-docs/blocks'
 import * as Stories from './Morph.stories'
+import branchSource from './MorphBranchExample.tsx?raw'
 import source from './MorphExample.tsx?raw'
 
 <Meta of={Stories} />
@@ -50,3 +51,19 @@ Pass `value`, optional `errors` and `onChange` to the form. The parent chooses t
 A factory receives `Next`, `Restart`, `logger` and `validate`. Render `Next` with the full input to continue at the next module. Render `Restart` for a child with its schema, absolute path, value and an update handler that rebuilds the parent. Returning JSX ends the chain unless it includes a continuation. An exhausted chain returns null.
 
 Use `validate(schema)(value)` to check data outside the form. The default validator uses Ajv. The named settings `validate`, `logger` and `fabricate` customize validation, logging and renderer creation. The core leaves schema branch selection and draft storage to the pipeline.
+
+## Modules and branch switching
+
+Change the full name, switch **Bill to** to **Company** and enter a company name. Switch back to **Person**. Both alternatives use the same `name` property, but each remembers its own text.
+
+<Story of={Stories.Branches} />
+
+Install the optional modules alongside the form builder.
+
+```sh
+npm install @neui-tools/morph-branching @neui-tools/json-schema
+```
+
+The selector proposes a complete object with a new `kind` and an empty name. The `const` constraint on `kind` selects exactly one `oneOf` alternative. Put `branching(resolve)` first so later modules receive the active schema. Add `drafts()` before the controls to restore the last valid recipient on return. Remove just that module to start with a blank name on every switch. Unmounting the form clears its drafts.
+
+<Source code={branchSource} language="tsx" />
