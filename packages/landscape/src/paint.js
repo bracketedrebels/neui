@@ -1,6 +1,20 @@
 import { rasterTaper } from './profile.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
+import { sources, heights, distances } from './material.js'
+
+export function paint(ctx, fields, items, settings, debug, gpu, W, H) {
+  ctx.clearRect(0, 0, W, H)
+  ;(gpu || fallback)(ctx, fields, items, settings, W, H)
+  if (debug)
+    for (const { x, y, w, h } of fields) {
+      ctx.strokeStyle = '#84eed29c'
+      ctx.setLineDash([4, 4])
+      ctx.strokeRect(x * step, y * step, (w - 1) * step, (h - 1) * step)
+      ctx.setLineDash([])
+    }
+}
+
 const tile = document.createElement('canvas'),
   t = tile.getContext('2d')
 function relief(ctx, { x, y, w, h, H }, sun, angle) {
@@ -18,7 +32,6 @@ function relief(ctx, { x, y, w, h, H }, sun, angle) {
   t.putImageData(image, 0, 0)
   ctx.drawImage(tile, (x - 0.5) * step, (y - 0.5) * step, w * step, h * step)
 }
-import { sources, heights, distances } from './material.js'
 const maps = new WeakMap()
 function fallback(ctx, fields, items, scene, W, H) {
   const { sun, angle } = scene,
@@ -27,7 +40,9 @@ function fallback(ctx, fields, items, scene, W, H) {
   const w = ctx.canvas.width,
     h = ctx.canvas.height
   const { tiles } = distances(items, W, H, w, h, Infinity, maps)
+  const cuts = tiles.filter((_, i) => items[i].z < 0)
   for (const [j, g] of items.entries()) {
+    if (g.z < 0) continue
     const { tw, th, x, y, data } = tiles[j]
     tile.width = tw
     tile.height = th
@@ -47,6 +62,7 @@ function fallback(ctx, fields, items, scene, W, H) {
     ctx.drawImage(tile, x, y)
     ctx.restore()
   }
+  if (cuts.length && sun > 0) grooves(ctx, items, tiles, cuts, W / w, sx, sy, sun)
   const samples = sources(items, heights(fields, W, H))
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
@@ -69,14 +85,73 @@ function fallback(ctx, fields, items, scene, W, H) {
   }
   ctx.restore()
 }
-export function paint(ctx, fields, items, settings, debug, gpu, W, H) {
-  ctx.clearRect(0, 0, W, H)
-  ;(gpu || fallback)(ctx, fields, items, settings, W, H)
-  if (debug)
-    for (const { x, y, w, h } of fields) {
-      ctx.strokeStyle = '#84eed29c'
-      ctx.setLineDash([4, 4])
-      ctx.strokeRect(x * step, y * step, (w - 1) * step, (h - 1) * step)
-      ctx.setLineDash([])
+
+// Compose the signed union before painting any wall. Retain one row of
+// intermediate data so the software fallback needs no second full-size map.
+function grooves(ctx, items, tiles, cuts, pixel, sx, sy, sun) {
+  const x = Math.min(...cuts.map((a) => a.x)),
+    y = Math.min(...cuts.map((a) => a.y))
+  const w = Math.max(...cuts.map((a) => a.x + a.tw)) - x,
+    h = Math.max(...cuts.map((a) => a.y + a.th)) - y
+  const aa = 1.12 * pixel
+  const cut = new Float64Array(w),
+    lip = new Float64Array(w),
+    wall = new Float64Array(w),
+    depth = new Float64Array(w),
+    width = new Float64Array(w)
+  tile.width = w
+  tile.height = h
+  const im = t.createImageData(w, h)
+  for (let row = 0; row < h; row++) {
+    cut.fill(Infinity)
+    depth.fill(0)
+    wall.fill(0)
+    for (const [j, g] of items.entries()) {
+      if (g.z >= 0) continue
+      const a = tiles[j],
+        local = row + y - a.y
+      if (local < 0 || local >= a.th) continue
+      for (let col = 0; col < a.tw; col++) {
+        const i = col + a.x - x,
+          k = 4 * (local * a.tw + col),
+          sd = a.data[k],
+          d = Math.abs(sd) - g.width / 2
+        if (d > Math.max(aa, g.bevel)) continue
+        const z = -g.z * rasterTaper(g, a.data[k + 1])
+        if (!z) continue
+        const floor = z * Math.min(1, Math.max(0, 0.5 - d / aa))
+        if (floor > depth[i] || (floor === depth[i] && g.width > width[i])) {
+          depth[i] = floor
+          width[i] = g.width
+        }
+        if (d > cut[i] || (d === cut[i] && z <= lip[i])) continue
+        cut[i] = d
+        lip[i] = z
+        const face = -(a.data[k + 2] * sx + a.data[k + 3] * sy) * Math.sign(sd)
+        wall[i] =
+          face *
+          (Math.max(0, 1 - Math.abs(d) / aa) * Math.min(1, z * 0.6) +
+            g.edge * Math.max(0, 1 - Math.abs(d) / Math.max(aa, g.bevel)) * Math.min(1, z * 0.23))
+      }
     }
+    for (let i = 0; i < w; i++) {
+      const k = 4 * (row * w + i),
+        z = depth[i],
+        b = width[i]
+      let alpha = Math.min(215, Math.abs(wall[i]) * 138 * sun)
+      if (wall[i] > 0) im.data.fill(255, k, k + 3)
+      else if (z > 0) {
+        const sky = b / (Math.sqrt(b * b + z * z) + z)
+        const u = Math.min(1, Math.max(0, -cut[i] / Math.min(b * 0.5, z)))
+        const contact = 1 - u * u * (3 - 2 * u)
+        alpha += ((255 - alpha) * (1 - sky * (1 - (contact * z) / (b + z))) * sun) / (1 + sun)
+      }
+      im.data[k + 3] = alpha
+    }
+  }
+  t.putImageData(im, 0, 0)
+  ctx.save()
+  ctx.resetTransform()
+  ctx.drawImage(tile, x, y)
+  ctx.restore()
 }

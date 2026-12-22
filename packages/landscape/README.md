@@ -77,7 +77,7 @@ All keys below take the `--ls-` prefix. Set support and lamp values directly on 
 | enabled | on | off removes relief and lamps while keeping tracking |
 | source | auto | shape follows the border, path uses an SVG path, text uses direct text |
 | text-method | surface | outline or skeleton centre line |
-| elevation | 3 | signed displacement, negative cuts a groove |
+| elevation | 3 | signed displacement. Negative values cut grooves that merge on overlap. Deeper floors receive less light |
 | width | auto | explicit px, otherwise border width or SVG stroke width, then 1px |
 | bevel / edge | 1.5px / 85% | rim extent and highlight strength |
 | end / shape | 0px / 0 | taper distance and profile from −3 to 3, positive reaches the plateau sooner |
