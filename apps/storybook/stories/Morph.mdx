@@ -1,0 +1,52 @@
+import { Meta, Source, Story } from '@storybook/addon-docs/blocks'
+import * as Stories from './Morph.stories'
+import source from './MorphExample.tsx?raw'
+
+<Meta of={Stories} />
+
+<h1 className="guide-title">Morph</h1>
+
+Build a controlled React form from a Draft-07 schema. The schema describes valid data. Your modules choose the controls, the order of the fields and the layout.
+
+## Installation
+
+```sh
+npm install @neui-tools/morph react@18 react-dom@18
+```
+
+The package ships ESM and TypeScript declarations. No Vite plugin or stylesheet is required.
+
+## Try a change
+
+Each ticket costs $18. Remove two tickets to request zero. The schema rejects that change, so the count and total stay at their last valid values. Add a ticket to clear the error.
+
+<Story of={Stories.Tickets} />
+
+## Build the pipeline
+
+```tsx
+import morph, { module as field, pathEq } from '@neui-tools/morph'
+
+const { configure, predicate, validate } = morph()({
+  type: 'integer', minimum: 1, maximum: 6,
+})
+const root = predicate(pathEq(''))
+const Form = configure(
+  field(root)(({ Next }) => props => <label>Tickets <Next {...props} /></label>),
+  field(root)(() => ({ value }) => <output>{value.toFixed(0)}</output>)
+)
+```
+
+Declare the form outside the parent component so that renders preserve component identity. The empty path selects the root. A dotted path such as `customer.name` selects an object property. Use a literal schema to infer its paths and value types. Array elements have no typed wildcard selector.
+
+## Control the value
+
+Pass `value`, optional `errors` and `onChange` to the form. The parent chooses the initial value and owns both state variables. A successful change carries the new value in `Right`. A failed change carries path and message pairs in `Left`. Keep incomplete input in local component state when needed.
+
+<Source code={source} language="tsx" />
+
+## Extend a renderer
+
+A factory receives `Next`, `Restart`, `logger` and `validate`. Render `Next` with the full input to continue at the next module. Render `Restart` for a child with its schema, absolute path, value and an update handler that rebuilds the parent. Returning JSX ends the chain unless it includes a continuation. An exhausted chain returns null.
+
+Use `validate(schema)(value)` to check data outside the form. The default validator uses Ajv. The named settings `validate`, `logger` and `fabricate` customize validation, logging and renderer creation. The core leaves schema branch selection and draft storage to the pipeline.
