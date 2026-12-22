@@ -19,6 +19,15 @@ const config: StorybookConfig = {
   viteFinal: async config => ({
     ...config,
     base: './',
+    // Linked CommonJS workspaces live outside node_modules after Vite resolves symlinks.
+    optimizeDeps: { ...config.optimizeDeps, include: [...(config.optimizeDeps?.include ?? []), '@neui-tools/json-schema'] },
+    build: {
+      ...config.build,
+      commonjsOptions: {
+        ...config.build?.commonjsOptions,
+        include: [/node_modules/, /packages[\\/]json-schema[\\/]dist/],
+      },
+    },
     plugins: [...(config.plugins ?? []), neuiI18n(), neuiFocusTracker(), tailwindcss(), neuiLeaving(), neuiLandscape({
       auto: false,
     })],
