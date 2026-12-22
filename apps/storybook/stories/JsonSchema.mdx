@@ -1,0 +1,52 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Utilities/JSON Schema" name="Docs" />
+
+<h1 className="guide-title">JSON Schema</h1>
+
+Author Draft-07 schemas in TypeScript, infer their data types, and resolve schema branches at runtime.
+
+## Installation
+
+```sh
+npm install @neui-tools/json-schema
+```
+
+## Infer a data type
+
+Use `as const satisfies Draft7Schema` to check the schema while preserving literals for inference.
+
+```ts
+import type { Draft7Schema, Satisfies } from '@neui-tools/json-schema'
+
+const account = {
+  type: 'object',
+  properties: { id: { type: 'integer' } },
+  required: ['id'],
+  additionalProperties: false,
+} as const satisfies Draft7Schema
+
+type Account = Satisfies<typeof account>
+// { id: number }
+```
+
+## Resolve branches and generate defaults
+
+Pass a synchronous `Validator` to `traversal`. It accepts a schema and returns a value checker. An empty issue list means the value passed validation.
+
+```ts
+import { traversal } from '@neui-tools/json-schema'
+import type { Draft7Schema, Validator } from '@neui-tools/json-schema'
+
+declare const validate: Validator
+
+const schema = {
+  oneOf: [{ type: 'string', default: 'draft' }, { type: 'integer' }],
+} as const satisfies Draft7Schema
+
+const { define, resolve } = traversal(validate)
+const initial = define(schema) // 'draft' with a Draft-07 validator
+const { model, branches } = resolve(schema)(42) // integer, ['oneOf:1']
+```
+
+`define` returns the first accepted candidate, or `undefined` when the search runs out. `resolve` selects the first matching branch and throws if an alternative group has no match. Use a Draft-07 validator for runtime constraints such as numeric bounds and string patterns.
