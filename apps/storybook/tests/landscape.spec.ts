@@ -208,8 +208,22 @@ test('offset filaments skip empty atlas blocks and preserve subpixel coverage at
       path.setAttribute('d', `M60 ${py} H340`)
     })
     const column = read().getImageData(Math.floor(width / 2), y - 1, 1, 2).data
-    return { stray, lit, alpha: [column[3], column[7]] }
+    // A diagonal crosses the pixel grid at different phases. Its integrated
+    // brightness per column should stay constant even at full power.
+    await redraw(() => {
+      path.style.setProperty('--ls-lamp-1-w', '1.5px')
+      path.setAttribute('d', 'M65 45 L335 135')
+    })
+    const diagonal = read().getImageData(Math.floor(width / 2) - 30, 0, 60, height).data
+    const sums = Array.from({ length: 60 }, (_, x) => {
+      let sum = 0
+      for (let row = 0; row < height; row++) sum += diagonal[4 * (row * 60 + x) + 3]
+      return sum / 255
+    })
+    return { stray, lit, alpha: [column[3], column[7]], sums }
   })
+  const expected = 1.5 * Math.hypot(1, 1 / 3)
+  for (const sum of result.sums) expect(Math.abs(sum - expected)).toBeLessThan(0.04)
   expect(result.lit).toBeGreaterThan(200)
   expect(result.stray).toBe(0)
   for (const a of result.alpha) {
