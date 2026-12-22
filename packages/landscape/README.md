@@ -45,6 +45,12 @@ const scene = mountLandscape(document.querySelector('.scene'), {
 })
 ```
 
+## Tailwind lamp utilities
+
+Use square brackets for a literal value such as `ls-lamp-2-at-[25%]` and parentheses for a CSS variable such as `ls-lamp-2-at-(--start)`. The same syntax works for other unrestricted numeric and colour utilities.
+
+For either lamp, `ls-lamp-2-span-[25%_50%]` starts at 25% and illuminates the next 50% of the path. The underscore separates start and length. Use `ls-lamp-2-span-full` for 0% and 100%. Replace `2` with `1` for the first lamp. Both span forms are disabled if either start or length has a fixed value or a restricted scale.
+
 ## Build policy
 
 Use Vite 7.2+ or 8. The plugin also works without Tailwind when using plain CSS properties. For a prefixed or restricted build, replace the CLI stylesheet import with the block below and point Vite at the file containing that block.

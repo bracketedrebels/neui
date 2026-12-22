@@ -20,7 +20,7 @@ try {
   )
   await write(
     'index.html',
-    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4">Example</div>',
+    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4 tw:ls-lamp-1-span-full tw:ls-lamp-2-span-[25%_50%] tw:ls-lamp-1-r-[118px] tw:ls-lamp-2-offset-(--shift)">Example</div>',
   )
   await write(
     'types.mts',
@@ -35,7 +35,7 @@ try {
     await write(
       'style.css',
       '@import "tailwindcss" prefix(tw);\n@plugin "@neui-tools/landscape/tailwind" {elevation:-4,0,3;' +
-        (locked ? 'end-scope:stroke;' : '') +
+        (locked ? 'end-scope:stroke;lamp-1-at:0%;lamp-2-len:25%,50%;' : '') +
         '}',
     )
     execFileSync(join(deps, '.bin/vite'), ['build', '--logLevel', 'error'], { cwd: root, stdio: 'inherit' })
@@ -51,6 +51,11 @@ try {
       'utf8',
     )
     assert.match(css, /--ls-elevation:\s*vm4/)
+    assert.match(css, /--ls-lamp-1-r:\s*118px/)
+    assert.match(css, /--ls-lamp-2-offset:\s*var\(--shift\)/)
+    for (const [key, value] of [['1-at', '0%'], ['1-len', '100%'], ['2-at', '25%'], ['2-len', '50%']]) {
+      assert.equal(css.replaceAll(' ', '').includes('--ls-lamp-' + key + ':' + value), !locked)
+    }
     assert.equal(css.includes('--ls-end-scope:'), !locked)
   }
 } finally {

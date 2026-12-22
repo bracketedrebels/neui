@@ -1,7 +1,8 @@
 type Values = Record<string, string>
+/** Interactive demonstration with initial values and focused controls. */
 export type Scene = {
   title: string
-  subject: 'text' | 'box' | 'line' | 'split' | 'loop' | 'pair'
+  subject: 'box' | 'line' | 'split' | 'loop' | 'pair'
   target: [number, number]
   focus: string
   defaults: Values
@@ -11,35 +12,8 @@ const lamp = { 'lamp-1-power': '1.4', 'lamp-1-color': '#ffbf74', 'lamp-1-r': '62
 const relief = { elevation: '4', width: '12px', bevel: '2px', edge: '100%' }
 const groove = { ...relief, ...lamp, elevation: '-4', 'lamp-1-in': '4%', 'lamp-1-out': '100%' }
 const cyan = { 'lamp-2-power': '1.8', 'lamp-2-color': '#65e7da', 'lamp-2-at': '50%', 'lamp-2-len': '50%' }
+/** Interactive scenes in guide order. */
 export const scenes = {
-  ink: {
-    title: 'Writing with light',
-    subject: 'text',
-    target: [0.205, 0.59],
-    focus: 'Look at the valley of the w. Compare the two edges of an outline with the single stroke of a skeleton.',
-    defaults: {
-      ...groove,
-      'lamp-1-in': '100%',
-      'lamp-1-out': '100%',
-      source: 'text',
-      'text-method': 'skeleton',
-      width: '7px',
-      edge: '0%',
-      bevel: '0px',
-      end: '22px',
-      shape: '-1.5',
-      'end-scope': 'stroke',
-      'lamp-1-offset': '-3px',
-      'lamp-1-w': '1.5px',
-      'lamp-1-color': '#ffb96a',
-      'lamp-1-power': '3.35',
-      'lamp-1-r': '44px',
-      lift: '4px',
-      direct: '1.75',
-      bounce: '0.6',
-    },
-    controls: ['text-method', 'width', 'lamp-1-power', 'lamp-1-len'],
-  },
   support: {
     title: 'From border to support',
     subject: 'box',
@@ -189,7 +163,9 @@ export const scenes = {
     controls: ['gap', 'sag', 'elevation', 'width'],
   },
 } satisfies Record<string, Scene>
+/** Identifier for an interactive scene. */
 export type Example = keyof typeof scenes
+/** Settings applied to the scene root. */
 export const globalKeys = new Set([
   'sun',
   'sun-angle',
@@ -202,11 +178,12 @@ export const globalKeys = new Set([
   'amp',
   'sag',
 ])
+/** Available values for discrete controls. */
 export const choices: Record<string, string[]> = {
   enabled: ['on', 'off'],
   'end-scope': ['path', 'stroke'],
-  'text-method': ['skeleton', 'surface'],
 }
+/** Minimum, maximum and increment for numeric controls. */
 export const limits: Record<string, number[]> = {
   elevation: [-10, 10, 0.5],
   width: [1, 28, 0.5],

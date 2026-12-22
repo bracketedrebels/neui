@@ -1,25 +1,42 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { LandscapeExample } from './landscape/LandscapeExample'
-import { scenes, type Example } from './landscape/scenes'
+import { LandscapeExample, LandscapeShowcase } from './landscape/LandscapeExample'
+import { scenes } from './landscape/scenes'
+import type { Example } from './landscape/scenes'
 
+/** Landscape guide and examples. */
 export default {
   title: 'Utilities/Landscape',
   component: LandscapeExample,
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof LandscapeExample>
-const demo = (example: Example): StoryObj<typeof LandscapeExample> => ({
-  name: scenes[example].title,
-  args: { example },
-})
-export const Ink = demo('ink')
+/** Ink scene. */
+export const Ink = { name: 'Writing with light', render: () => <LandscapeShowcase /> }
+/** Support scene. */
 export const Support = demo('support')
+/** Bevel scene. */
 export const Bevel = demo('bevel')
+/** Sun scene. */
 export const Sun = demo('sun')
+/** Ends scene. */
 export const Ends = demo('ends')
+/** Gaps scene. */
 export const Gaps = demo('gaps')
+/** Offset scene. */
 export const Offset = demo('offset')
+/** Travel scene. */
 export const Travel = demo('travel')
+/** Sides scene. */
 export const Sides = demo('sides')
+/** Duet scene. */
 export const Duet = demo('duet')
+/** Reflection scene. */
 export const Reflection = demo('reflection')
+/** Merge scene. */
 export const Merge = demo('merge')
+
+function demo(example: Example): StoryObj<typeof LandscapeExample> {
+  return {
+    name: scenes[example].title,
+    args: { example },
+  }
+}
