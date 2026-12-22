@@ -1,5 +1,17 @@
-import { compose, vs, lightVS, lightFS, bounceFS, filterFS } from './shaders.js'
-import { sources, distances, heights } from './material.js'
+import {
+  compose,
+  vs,
+  distanceVS,
+  distanceFS,
+  horizontalFS,
+  verticalFS,
+  lightVS,
+  lightFS,
+  bounceFS,
+  filterFS,
+} from './shaders.js'
+import { emission, intervals, layout, padding } from './material.js'
+import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
 export function renderer() {
   const layer = document.createElement('canvas'),
@@ -28,15 +40,18 @@ export function renderer() {
     }
     return { p, loc }
   }
-  const direct = program(lightVS, lightFS),
+  const distance = program(distanceVS, distanceFS),
+    horizontal = program(vs, horizontalFS),
+    vertical = program(vs, verticalFS),
+    direct = program(lightVS, lightFS),
     bounce = program(vs, bounceFS),
     blur = program(vs, filterFS),
     main = program(vs, compose)
-  const tex = Array.from({ length: 7 }, (_, unit) => {
+  const tex = Array.from({ length: 10 }, (_, unit) => {
     const obj = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, obj)
-    const mode = unit === 1 || unit === 2 ? gl.NEAREST : gl.LINEAR
+    const mode = [1, 2, 7, 8, 9].includes(unit) ? gl.NEAREST : gl.LINEAR
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, mode)
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
     return { obj }
@@ -48,20 +63,25 @@ export function renderer() {
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
-        unit === 1 || unit === 2 ? gl.RGBA32F : gl.RGBA16F,
+        unit === 7 ? gl.R32F : [1, 2, 8, 9].includes(unit) ? gl.RGBA32F : gl.RGBA16F,
         w,
         h,
         0,
-        gl.RGBA,
+        unit === 7 ? gl.RED : gl.RGBA,
         gl.FLOAT,
         data,
       )
       t.w = w
       t.h = h
-      if (unit >= 3) {
+      if (unit !== 2 && unit !== 9) {
         t.fb ??= gl.createFramebuffer()
         gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb)
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.obj, 0)
+        if (unit === 1) {
+          gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h)
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth)
+        }
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
           throw Error('Framebuffer creation failed')
       }
@@ -72,14 +92,12 @@ export function renderer() {
     buffer = gl.createBuffer()
   gl.bindVertexArray(vao)
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-  for (let i = 0; i < 4; i++) {
-    gl.enableVertexAttribArray(i)
-    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16)
-    gl.vertexAttribDivisor(i, 1)
-  }
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0)
+  gl.vertexAttribDivisor(0, 1)
   gl.bindVertexArray(null)
-  const cache = new WeakMap()
-  let lastField, field, atlas, atlasKey, lightKey, bounceKey, filterKey
+  const depth = gl.createRenderbuffer()
+  let lastField, atlas, atlasKey, lightKey, bounceKey, filterKey, segmentKey
   function draw(ctx, fields, items, scene, W, H) {
     const { sun, angle, sunColor, amp, spec, lift, filter } = scene
     const w = ctx.canvas.width,
@@ -106,28 +124,109 @@ export function renderer() {
       tmp = upload(5, bw, bh),
       filtered = upload(6, bw, bh)
     if (lastField !== fields) {
-      field = heights(fields, W, H)
-      upload(0, field.w, field.h, field.data)
+      const fw = Math.ceil(W / step) + 1,
+        fh = Math.ceil(H / step) + 1
+      const surface = upload(0, fw, fh)
+      if (!fields.length) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, surface.fb)
+        gl.clearBufferfv(gl.COLOR, 0, neutral)
+      } else {
+        // Five smoothing taps and one central difference require a three-cell halo.
+        const raw = upload(7, fw + 6, fh + 6)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, raw.fb)
+        gl.clearBufferfv(gl.COLOR, 0, zero)
+        for (const box of fields) {
+          const x = box.x + 3,
+            y = box.y + 3,
+            left = Math.max(0, -x),
+            top = Math.max(0, -y)
+          const width = Math.min(box.w, raw.w - x) - left,
+            height = Math.min(box.h, raw.h - y) - top
+          if (width <= 0 || height <= 0) continue
+          gl.pixelStorei(gl.UNPACK_ROW_LENGTH, box.w)
+          gl.texSubImage2D(
+            gl.TEXTURE_2D,
+            0,
+            x + left,
+            y + top,
+            width,
+            height,
+            gl.RED,
+            gl.FLOAT,
+            box.H,
+            top * box.w + left,
+          )
+        }
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0)
+        gl.uniform1i(pass(horizontal, upload(8, raw.w, raw.h)).raw, 7)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        gl.uniform1i(pass(vertical, surface).horizontal, 8)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+      }
       lastField = fields
       lightKey = null
     }
-    const key = JSON.stringify([
-      W,
-      H,
-      w,
-      h,
-      items.map((g) => [g.geomKey, g.width, g.bevel, g.lamps.map((a) => a.offset)]),
-    ])
+    // Uniform rounded boxes need no arc-length atlas until a lamp is active.
+    const sampled = items.filter(needsAtlas)
+    const key = JSON.stringify([W, H, w, h, sampled.map((g) => [g.geomKey, margin(g)])])
     if (key !== atlasKey) {
-      atlas = distances(items, W, H, w, h, limit, cache)
-      upload(1, atlas.aw, atlas.ah)
-      for (const a of atlas.tiles) gl.texSubImage2D(gl.TEXTURE_2D, 0, a.u, a.v, a.tw, a.th, gl.RGBA, gl.FLOAT, a.data)
+      atlas = layout(sampled, W, w, h, limit, margin)
+      const curve = upload(1, atlas.aw, atlas.ah)
+      if (sampled.length) {
+        const geometry = JSON.stringify(sampled.map((g) => g.geomKey))
+        let count = 0
+        sampled.forEach((g, i) => {
+          atlas.tiles[i].first = count
+          count += g.segments.length
+        })
+        if (geometry !== segmentKey) {
+          // Two RGBA records per segment, shared by the distance and light passes.
+          const width = Math.min(limit, 2 * count),
+            height = Math.ceil((2 * count) / width)
+          if (height > limit) throw Error('Too many path segments')
+          const data = new Float32Array(width * height * 4)
+          let offset = 0
+          for (const g of sampled)
+            g.paths.forEach(({ first, last }, path) => {
+              for (let i = first; i <= last; i++) {
+                const [x, y, u, v, d, k] = g.segments[i]
+                data.set([x, y, u, v, d, k, path, 0], offset)
+                offset += 8
+              }
+            })
+          upload(9, width, height, data)
+          segmentKey = geometry
+        }
+        const loc = pass(distance, curve)
+        gl.uniform1i(loc.segments, 9)
+        gl.uniform1f(loc.pixel, W / w)
+        gl.clearColor(0, 0, 0, 0)
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+        gl.enable(gl.DEPTH_TEST)
+        gl.enable(gl.SCISSOR_TEST)
+        atlas.tiles.forEach((a, i) => {
+          gl.scissor(a.u, a.v, a.tw, a.th)
+          gl.uniform1i(loc.first, a.first)
+          gl.uniform1f(loc.pad, a.pad)
+          gl.uniform2f(loc.translation, a.u - a.x, a.v - a.y)
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sampled[i].segments.length)
+        })
+        gl.disable(gl.SCISSOR_TEST)
+        gl.disable(gl.DEPTH_TEST)
+      }
       atlasKey = key
     }
     const meta = [],
       ranges = []
-    items.forEach((g, i) => {
-      const a = atlas.tiles[i]
+    let tileIndex = 0
+    items.forEach((g) => {
+      if (!needsAtlas(g)) {
+        // A negative tile flag selects an analytic contour in CSS coordinates.
+        const [cx, cy, hx, hy, r] = g.box
+        meta.push(cx, cy, hx, hy, r, 0, 0, -1, g.width, g.z, g.edge, g.bevel, ...emptyBox)
+        return
+      }
+      const a = atlas.tiles[tileIndex++]
       meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, +g.closed, g.width, g.z, g.edge, g.bevel)
       for (const l of g.lamps) meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
       meta.push(g.end, g.shape, ranges.length / 8, g.whole ? -g.paths.length : g.paths.length)
@@ -151,16 +250,44 @@ export function renderer() {
       items.map((g) => [g.geomKey, g.width, g.z, g.end, g.shape, g.whole, g.lamps]),
     ])
     if (lit && (scene.direct || scene.bounce) && lightKey !== lk) {
-      const samples = sources(items, field)
       const loc = pass(direct, D)
       gl.uniform2f(loc.response, spec, lift)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE)
-      gl.bindVertexArray(vao)
-      gl.bufferData(gl.ARRAY_BUFFER, samples, gl.DYNAMIC_DRAW)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, samples.length / 16)
+      gl.uniform1i(loc.segments, 9)
+      gl.uniform1i(loc.meta, 2)
+      gl.uniform1i(loc.count, items.length)
+      let index = 0
+      items.forEach((g, item) => {
+        if (!needsAtlas(g)) return
+        const { first } = atlas.tiles[index++]
+        gl.uniform1i(loc.item, item)
+        for (const lamp of g.lamps) {
+          if (!lamp.power) continue
+          gl.uniform4f(loc.lamp, lamp.r, lamp.in, lamp.out, lamp.offset)
+          gl.uniform4f(loc.lightColor, ...lamp.color, lamp.power)
+          gl.uniform1f(loc.softness, lamp.soft)
+          if (g.paths.length === 1) {
+            // A continuous stroke needs just one clipped sampling grid per lamp.
+            const grid = emission(g, lamp)
+            gl.bindVertexArray(null)
+            gl.uniform2i(loc.run, first, first + g.segments.length)
+            gl.uniform4f(loc.grid, grid.start, grid.span, grid.pitch, grid.total)
+            gl.uniform1i(loc.cell, grid.first)
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, grid.count)
+          } else {
+            // A cell crossing a pen lift must emit separately on each side.
+            const samples = []
+            intervals(g, lamp, (j, s, weight) => samples.push(first + j, s, weight))
+            gl.bindVertexArray(vao)
+            gl.uniform2i(loc.run, 0, 0)
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(samples), gl.DYNAMIC_DRAW)
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, samples.length / 3)
+          }
+        }
+      })
       gl.disable(gl.BLEND)
       gl.bindVertexArray(null)
       lightKey = lk
@@ -205,4 +332,16 @@ export function renderer() {
   }
   draw.dispose = () => gl.getExtension('WEBGL_lose_context')?.loseContext()
   return draw
+}
+
+const neutral = new Float32Array(4).fill(0.5),
+  zero = new Float32Array(4)
+const emptyBox = Array(20).fill(0)
+function needsAtlas(g) {
+  return !g.box || !g.closed || g.lamps.some((l) => l.power > 0)
+}
+
+// Round the margin up so small changes in offset and width reuse the same GPU atlas.
+function margin(g) {
+  return Math.ceil(padding(g) / 8) * 8
 }

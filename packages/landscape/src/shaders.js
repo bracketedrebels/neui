@@ -1,16 +1,119 @@
 export const vs = `#version 300 es
 void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.);}`
-export const lightVS = `#version 300 es
-layout(location=0) in vec4 src;
-layout(location=1) in vec4 orient;
-layout(location=2) in vec4 rgb;
-layout(location=3) in vec4 param;
-out vec4 emitter,axis,flux,params;
-uniform vec2 extent,texels;
+export const distanceVS = `#version 300 es
+uniform vec2 texels,translation;
+uniform float pixel,pad;
+uniform int first;
+flat out vec4 line;
+flat out vec2 arc;
+${segmentLookup()}
 void main(){
+ int i=2*(first+gl_InstanceID);
+ line=coefficient(i);
+ vec4 a=coefficient(i+1);
+ arc=vec2(a.x,a.y+a.z);
+ vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1);
+ vec2 point=line.xy+mix(min(line.zw,vec2(0.))-pad,max(line.zw,vec2(0.))+pad,corner);
+ gl_Position=vec4((point/pixel+translation)/texels*2.-1.,0.,1.);
+}`
+export const distanceFS = `#version 300 es
+precision highp float;
+uniform vec2 translation;
+uniform float pixel,pad;
+flat in vec4 line;
+flat in vec2 arc;
+out vec4 result;
+void main(){
+ vec2 delta=(gl_FragCoord.xy-translation)*pixel-line.xy;
+ vec2 tangent=line.zw/arc.x;
+ float t=clamp(dot(delta,tangent),0.,arc.x);
+ vec2 v=delta-t*tangent;
+ float d=length(v);
+ if(d>=pad)discard;
+ vec2 normal=vec2(-tangent.y,tangent.x);
+ float side=dot(delta,normal)<0.?-1.:1.;
+ // The nearest segment wins. Strict LESS preserves path order at ties.
+ gl_FragDepth=d/pad;
+ result=vec4(side*d,arc.y+t,d>1e-5?side*v/d:normal);
+}`
+export const horizontalFS = `#version 300 es
+precision highp float;
+uniform highp sampler2D raw;
+out vec4 result;
+float heightAt(int x){
+ ivec2 p=ivec2(gl_FragCoord.xy)+ivec2(x,0);
+ return texelFetch(raw,clamp(p,ivec2(0),textureSize(raw,0)-1),0).r;
+}
+void main(){
+ float a=heightAt(-3),b=heightAt(-2),c=heightAt(-1),d=heightAt(0);
+ float e=heightAt(1),f=heightAt(2),g=heightAt(3);
+ float smoothX=(b+f+4.*(c+e)+6.*d)/16.;
+ float slope=(g-a+4.*(f-b)+5.*(e-c))/16.;
+ result=vec4(d,smoothX,slope,0.);
+}`
+export const verticalFS = `#version 300 es
+precision highp float;
+uniform highp sampler2D horizontal;
+out vec4 result;
+vec3 rowAt(int y){return texelFetch(horizontal,ivec2(gl_FragCoord.xy)+ivec2(3,3+y),0).rgb;}
+void main(){
+ vec3 a=rowAt(-3),b=rowAt(-2),c=rowAt(-1),d=rowAt(0);
+ vec3 e=rowAt(1),f=rowAt(2),g=rowAt(3);
+ float dx=(b.z+f.z+4.*(c.z+e.z)+6.*d.z)/16.;
+ float dy=(g.y-a.y+4.*(f.y-b.y)+5.*(e.y-c.y))/16.;
+ result=vec4(.5+vec3(d.x/32.,dx/30.,dy/30.),.5);
+}`
+export const lightVS = `#version 300 es
+layout(location=0) in vec3 interval;
+uniform highp sampler2D field,meta;
+uniform int count,item,cell;
+uniform ivec2 run;
+uniform vec4 grid;
+uniform vec2 extent,texels;
+uniform vec4 lamp,lightColor;
+uniform float softness;
+out vec4 emitter,axis,flux,params;
+${segmentLookup()}
+${endProfile()}
+void main(){
+ vec4 tile=texelFetch(meta,ivec2(1,item),0);
+ float L=tile.z;
+ int segment=int(interval.x);
+ float s=interval.y,weight=interval.z;
+ if(run.y>0){
+  float index=float(cell+gl_InstanceID);
+  float a=max(grid.x,index*grid.z),b=min(grid.x+grid.y,(index+1.)*grid.z);
+  s=grid.y>0.?.5*(a+b):grid.x;
+  if(tile.w>.5)s=mod(s,L);
+  weight=grid.w*(grid.y>0.?max(0.,b-a)/grid.y:1.);
+  segment=run.x;
+  int end=run.y;
+  while(end-segment>1){
+   int mid=(segment+end)/2;
+   if(s<coefficient(2*mid+1).y)end=mid;
+   else segment=mid;
+  }
+ }
+ int i=2*segment;
+ vec4 line=coefficient(i),arc=coefficient(i+1);
+ vec2 tangent=line.zw/arc.x,normal=vec2(-tangent.y,tangent.x);
+ vec2 center=line.xy+tangent*(s-arc.y);
+ vec4 cfg=texelFetch(meta,ivec2(7,item),0);
+ vec4 support=texelFetch(meta,ivec2(2,item),0);
+ int k=2*(int(cfg.z)+int(arc.z));
+ vec4 bounds=cfg.w<0.?vec4(0.,L,1.,1.):texelFetch(meta,ivec2(k%8,count+k/8),0);
+ float fade=taper(s,bounds,cfg.xy);
+ float z=support.y*fade,energy=weight*fade*lightColor.a;
+ if(count>1&&support.y>0.){
+  float height=(textureLod(field,(center/3.+.5)/vec2(textureSize(field,0)),0.).r-.5)*32.;
+  energy*=1.-smoothstep(.025,.35,height-z);
+ }
+ emitter=vec4(center+lamp.w*normal,z,lamp.x);
+ axis=vec4(normal,lamp.yz);
+ flux=vec4(lightColor.rgb,energy);
+ params=vec4(softness,clamp(-z/max(1.,support.x*.5),0.,1.),support.x*.5,lamp.w);
  vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
- gl_Position=vec4((src.xy+corner*src.w)/(extent*.5)-1.,0.,1.);
- emitter=src;axis=orient;flux=rgb;params=param;
+ gl_Position=vec4((emitter.xy+corner*emitter.w)/(extent*.5)-1.,0.,1.);
 }`
 export const lightFS = `#version 300 es
 precision highp float;
@@ -96,16 +199,7 @@ uniform int count;
 out vec4 color;
 vec3 surface(vec2 p){return (texture(field,(p/3.+.5)/vec2(textureSize(field,0))).rgb-.5)*vec3(32.,5.,5.);}
 vec4 limits(int i){return texelFetch(meta,ivec2(i%8,count+i/8),0);}
-float tipDistance(float s,vec4 rangeData){
- return min(rangeData.z>.5?s-rangeData.x:1e20,rangeData.w>.5?rangeData.y-s:1e20);
-}
-float taper(float s,vec4 rangeData,vec2 profile){
- if(profile.x<=0.)return 1.;
- float u=clamp(tipDistance(s,rangeData)/profile.x,0.,1.);
- if(profile.y==0.||u<=0.||u>=1.)return u;
- float n=exp2(abs(profile.y));
- return profile.y>0.?pow(max(0.,1.-pow(1.-u,n)),1./n):1.-pow(max(0.,1.-pow(u,n)),1./n);
-}
+${endProfile()}
 vec4 info(int j,int k){return texelFetch(meta,ivec2(k,j),0);}
 void main(){
  vec2 uv=gl_FragCoord.xy/texels;
@@ -119,25 +213,43 @@ void main(){
  float slopeWeight=0.,influence=0.,coverage=0.,topWeight=0.,topHeight=0.;
  for(int j=0;j<count;j++){
   vec4 region=info(j,0);
-  vec2 local=floor(uv*texels)-region.xy;
-  if(any(lessThan(local,vec2(0.)))||any(greaterThanEqual(local,region.zw)))continue;
   vec4 tile=info(j,1),support=info(j,2);
-  vec4 q=texelFetch(curve,ivec2(local+tile.xy),0);
-  // Unrasterized blocks have no normal. A real sample, even on the
-  // centreline, has a unit normal. Never project an empty block onto a cap.
-  if(dot(q.zw,q.zw)<.5)continue;
-  float sd=q.x,s=q.y,w=support.x*.5,z=support.y,sharp=support.z,bevelWidth=support.w,L=tile.z;
-  vec4 cfg=info(j,7);
-  vec2 profile=cfg.xy;
-  int base=int(cfg.z),lo=0,hi=int(abs(cfg.w));
-  while(hi-lo>1){
-   int mid=(lo+hi)/2;
-   if(s<limits(2*(base+mid)).x+float(mid))hi=mid;
-   else lo=mid;
+  bool box=tile.w<0.;
+  vec4 q,strokeData=vec4(0.),rangeData=vec4(0.);
+  vec2 profile=vec2(0.);
+  int base=0,lo=0;
+  if(box){
+   vec2 v=p-region.xy;
+   vec2 side=abs(v)-region.zw;
+   float reach=support.x*.5+max(8.,support.w);
+   if(max(side.x,side.y)>reach)continue;
+   vec2 corner=side+tile.x;
+   vec2 outer=max(corner,vec2(0.));
+   float len=length(outer);
+   float dist=len+min(max(corner.x,corner.y),0.)-tile.x;
+   if(abs(dist)>reach)continue;
+   vec2 axis=len>0.?outer/len:(corner.x>corner.y?vec2(1.,0.):vec2(0.,1.));
+   q=vec4(dist,0.,axis*sign(v));
+  }else{
+   vec2 local=floor(uv*texels)-region.xy;
+   if(any(lessThan(local,vec2(0.)))||any(greaterThanEqual(local,region.zw)))continue;
+   q=texelFetch(curve,ivec2(local+tile.xy),0);
+   // Unrasterized blocks have no normal. A real sample, even on the
+   // centreline, has a unit normal. Never project an empty block onto a cap.
+   if(dot(q.zw,q.zw)<.5)continue;
+   vec4 cfg=info(j,7);
+   profile=cfg.xy;
+   base=int(cfg.z);int hi=int(abs(cfg.w));
+   while(hi-lo>1){
+    int mid=(lo+hi)/2;
+    if(q.y<limits(2*(base+mid)).x+float(mid))hi=mid;
+    else lo=mid;
+   }
+   strokeData=limits(2*(base+lo));
+   rangeData=cfg.w<0.?vec4(0.,tile.z,1.,1.):strokeData;
+   q.y-=float(lo);
   }
-  vec4 strokeData=limits(2*(base+lo));
-  vec4 rangeData=cfg.w<0.?vec4(0.,L,1.,1.):strokeData;
-  s-=float(lo);
+  float sd=q.x,s=q.y,w=support.x*.5,z=support.y,sharp=support.z,bevelWidth=support.w,L=tile.z;
 
   float fade=taper(s,rangeData,profile);
   float d=abs(sd)-w;
@@ -170,6 +282,7 @@ void main(){
   topHeight+=c*z*fade;
   sheen+=bevel*sharp*vis*fade*max(0.,dot(faceNormal,sunDir))*min(1.,abs(z)*.5)*.24;
   rim-=faceNormal*min(abs(z)*.23,1.)*bevel*sharp*vis*fade;
+  if(box)continue;
   // On a cap sd is radial. Project back onto the terminal segment so
   // each filament has its own round end instead of tracing half the cap.
   vec2 lampCoord=vec2(sd,0.);
@@ -232,3 +345,24 @@ void main(){
  alpha=1.-(1.-alpha)*(1.-max(filament.r,max(filament.g,filament.b)));
  color=vec4(clamp(rgb+alpha*noise*noiseLevel/255.,0.,alpha),alpha);
 }`
+
+function segmentLookup() {
+  return `uniform highp sampler2D segments;
+vec4 coefficient(int i){
+ int w=textureSize(segments,0).x;
+ return texelFetch(segments,ivec2(i%w,i/w),0);
+}`
+}
+function endProfile() {
+  return `float tipDistance(float s,vec4 rangeData){
+ return min(rangeData.z>.5?s-rangeData.x:1e20,rangeData.w>.5?rangeData.y-s:1e20);
+}
+float taper(float s,vec4 rangeData,vec2 profile){
+ if(profile.x<=0.)return 1.;
+ float u=clamp(tipDistance(s,rangeData)/profile.x,0.,1.);
+ if(profile.y==0.||u<=0.||u>=1.)return u;
+ float n=exp2(abs(profile.y));
+ return profile.y>0.?pow(max(0.,1.-pow(1.-u,n)),1./n):1.-pow(max(0.,1.-pow(u,n)),1./n);
+}
+`
+}
