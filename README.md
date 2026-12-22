@@ -4,6 +4,8 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 
 | Пакет | Для чего нужен |
 | --- | --- |
+| [@neui-tools/morph](./packages/morph) | Управляемые React-формы по JSON Schema. [Пример в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-morph--docs) |
+| [@neui-tools/morph-branching](./packages/morph-branching) | Опциональные модули для выбора веток схемы и восстановления черновиков. |
 | [@neui-tools/focus-tracker](./packages/focus-tracker) | Координаты сфокусированного потомка и его контейнеров в CSS. |
 | [@neui-tools/i18n](./packages/i18n) | Маркировка строк в TypeScript, удаление тегов в Vite и извлечение каталогов для i18next. [I18N в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-i18n--docs) |
 | [@neui-tools/leaving](./packages/leaving) | CSS-переходы при удалении React-элементов, включая раскрывающиеся блоки и списки со стабильными ключами. |

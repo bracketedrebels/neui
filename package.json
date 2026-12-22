@@ -15,12 +15,13 @@
     "pretest": "npm run build",
     "test": "vitest run",
     "precoverage": "npm run build",
-    "coverage": "vitest run --coverage",
+    "coverage": "vitest run --coverage && npm test -w @neui-tools/morph -w @neui-tools/morph-branching",
     "test:pack": "node scripts/test-pack.mjs",
     "test:browser": "playwright test",
     "storybook": "npm run build && npm run dev -w @neui-internal/storybook",
     "build:storybook": "npm run build && npm run build:storybook -w @neui-internal/storybook",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "pretypecheck": "npm run build -w @neui-tools/json-schema -w @neui-tools/morph"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",

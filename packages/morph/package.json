@@ -1,0 +1,52 @@
+{
+  "name": "@neui-tools/morph",
+  "version": "0.1.0",
+  "description": "Typed React form pipelines for Draft-07 JSON Schema.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bracketedrebels/neui.git",
+    "directory": "packages/morph"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./path": {
+      "types": "./dist/utils/path/index.d.ts",
+      "default": "./dist/utils/path/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.tests.json",
+    "test": "node --test \"src/**/*.test.cjs\""
+  },
+  "dependencies": {
+    "@neui-tools/json-schema": "^0.2.0",
+    "fp-ts": "^2.16.9",
+    "ajv": "^8.17.1"
+  },
+  "peerDependencies": {
+    "react": "^18.0.1",
+    "react-dom": "^18.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "7.1.2"
+  },
+  "homepage": "https://bracketedrebels.github.io/neui/?path=/docs/utilities-morph--docs"
+}

@@ -1,0 +1,54 @@
+# Controlled React forms from JSON Schema
+
+A Draft-07 schema describes the data. A pipeline of React components decides which fields to visit, how to present them, and where to handle changes. The parent owns the current value and errors.
+
+## Installation
+
+Install the ESM package with React 18 and React DOM 18. TypeScript declarations are included. No Vite plugin or stylesheet is required. In the examples, `create` is the default export and `field` is the named export `module`.
+
+## A controlled quantity
+
+```tsx
+import { useState } from 'react'
+
+const { configure, predicate, validate } = create()({
+  type: 'integer', minimum: 1, maximum: 6,
+})
+const root = predicate(pathEq(''))
+const Form = configure(
+  field(root)(({ Next }) => props => (
+    <fieldset>
+      <legend>Tickets</legend>
+      <Next {...props} />
+      {props.errors.length > 0 && <p role="alert">Choose 1–6 tickets.</p>}
+    </fieldset>
+  )),
+  field(root)(() => ({ value, onChange }) => (
+    <button onClick={() => onChange({ _tag: 'Right', right: value + 1 })}>
+      Add one ({value} selected)
+    </button>
+  ))
+)
+
+type Props = Parameters<typeof Form>[0]
+
+function Tickets() {
+  const [value, setValue] = useState(2)
+  const [errors, setErrors] = useState<NonNullable<Props['errors']>>([])
+  return <Form value={value} errors={errors} onChange={change => {
+    if (change._tag === 'Left') return setErrors(change.left)
+    setErrors([])
+    setValue(change.right)
+  }} />
+}
+```
+
+Create the component outside the parent render so its identity stays stable. Supply an initial value that satisfies the schema. Each proposed value is checked before it reaches the parent. A successful `Right` preserves references to unchanged subtrees. A `Left` carries pairs of paths and messages. Keep incomplete input in local component state if needed.
+
+## Pipeline
+
+- `predicate(pathEq(''))` selects the root. A dotted path such as `customer.name` selects a property. A literal schema gives TypeScript enough information to check paths and infer values. Typed wildcard paths into arrays are unsupported.
+- `module(test)(factory)` creates a step. Factories receive `Next`, `Restart`, `validate` and `logger`. The first matching step decides whether to continue. An exhausted chain renders nothing.
+- `<Next {...props} />` continues with the remaining steps. It keeps the supplied change handler. `<Restart {...props} />` starts at the first step and checks changes against the supplied schema. For a child, provide its schema, absolute path, value and a handler that reconstructs its parent.
+- `validate(schema)(value)` returns issues. Ajv is the default. The named settings `validate`, `logger` and `fabricate` customize validation, logging and renderer creation.
+- The application chooses when to generate initial values, resolve schema alternatives or store snapshots. The core never selects a layout.
