@@ -359,3 +359,76 @@ test('retains the software renderer when WebGL 2 is unavailable', async ({ page 
   await page.getByLabel('--distance', { exact: true }).press('End')
   await expect.poll(async () => (await image()) !== initial).toBe(true)
 })
+for (const renderer of ['WebGL 2', 'CPU']) {
+  test(`overlapping grooves have one floor and two outer walls on ${renderer}`, async ({ page }) => {
+    if (renderer === 'CPU') {
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+          return args[0] === 'webgl2' ? null : Reflect.apply(get, this, args)
+        } as typeof get
+      })
+    }
+    await page.setViewportSize({ width: 577, height: 860 })
+    await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
+    const layer = page.locator('canvas[data-renderer]')
+    await expect(layer).toHaveAttribute('data-renderer', renderer)
+    const result = await layer.evaluate(async (node) => {
+      const canvas = node as HTMLCanvasElement
+      const pair = document.querySelector<HTMLElement>('.ls-pane .ls-pair')!
+      const rings = pair.querySelectorAll<HTMLElement>('.ls')
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      const ctx = copy.getContext('2d')!
+      const sample = (change: () => void) =>
+        new Promise<number[]>((resolve) => {
+          const observer = new MutationObserver(() => {
+            observer.disconnect()
+            ctx.globalCompositeOperation = 'copy'
+            ctx.drawImage(canvas, 0, 0)
+            const line = ctx.getImageData(Math.floor(canvas.width / 2) - 22, Math.floor(canvas.height / 2), 45, 1).data
+            resolve(Array.from(line.filter((_, i) => i % 4 === 3)))
+          })
+          observer.observe(canvas, { attributes: true, attributeFilter: ['data-renderer'] })
+          change()
+        })
+      const stage = pair.closest<HTMLElement>('.ls-stage')!
+      stage.style.setProperty('--ls-amp', '0')
+      pair.style.setProperty('--distance', '6px')
+      for (const ring of rings) {
+        ring.style.setProperty('--ls-width', '28px')
+        ring.style.setProperty('--ls-bevel', '2px')
+        ring.style.setProperty('--ls-edge', '100%')
+      }
+      const levels = []
+      for (const depth of [0.5, 1, 2, 4, 6, 8, 10]) {
+        const row = await sample(() =>
+          rings.forEach((ring) => ring.style.setProperty('--ls-elevation', String(-depth))),
+        )
+        levels.push(row[22])
+      }
+      const row = await sample(() => (pair.style.flexDirection = 'row-reverse'))
+      const flipped = await sample(() => (pair.style.flexDirection = 'row'))
+      const left = await sample(() => rings[1].style.setProperty('--ls-enabled', 'off'))
+      const right = await sample(() => {
+        rings[1].style.removeProperty('--ls-enabled')
+        rings[0].style.setProperty('--ls-enabled', 'off')
+      })
+      const dark = await sample(() => {
+        rings[0].style.removeProperty('--ls-enabled')
+        stage.style.setProperty('--ls-sun', '0')
+      })
+      return { levels, row, flipped, dark, left, right }
+    })
+    for (let i = 1; i < result.levels.length; i++) expect(result.levels[i]).toBeGreaterThan(result.levels[i - 1])
+    expect(result.row).toEqual(result.flipped)
+    // Compare with the uninterrupted floor at exactly the same distance from
+    // the outer wall. Adding the other ring must leave no trace of its hidden lip.
+    expect(result.row.slice(0, 22)).toEqual(result.left.slice(0, 22))
+    expect(result.row.slice(23)).toEqual(result.right.slice(23))
+    expect(Math.max(...result.row.slice(3, 8))).toBeGreaterThan(result.row[22])
+    expect(Math.max(...result.row.slice(-8, -3))).toBeGreaterThan(result.row[22])
+    expect(Math.max(...result.dark)).toBe(0)
+  })
+}

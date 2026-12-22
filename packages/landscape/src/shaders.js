@@ -209,7 +209,10 @@ void main(){
  vec2 pixel=extent/texels;
  float aa=1.12*pixel.x;
  vec3 f=surface(p),glow=vec3(0.),filament=vec3(0.);
- float h=f.x,wall=0.,sheen=0.,weight=0.;
+ float h=f.x,sheen=0.,weight=0.;
+ // Union of the groove footprints and lower envelope of their floors.
+ float cut=1e20,depth=0.,aperture=0.,lipDepth=0.,lipEdge=0.,lipBevel=0.;
+ vec2 inward=vec2(0.);
  vec2 slope=vec2(0.),topSlope=vec2(0.),rim=vec2(0.),tangent=vec2(0.);
  float slopeWeight=0.,influence=0.,coverage=0.,topWeight=0.,topHeight=0.;
  for(int j=0;j<count;j++){
@@ -264,7 +267,19 @@ void main(){
   // shoulder must never paint over a plateau already covered by another support.
   vec2 along=vec2(0.);
   if(z<0.){
-   wall+=dot(faceNormal,sunDir)*clamp(1.-abs(d)/aa,0.,1.)*min(1.,-z*.6)*fade;
+   float localDepth=-z*fade;
+   float floorDepth=localDepth*clamp(.5-d/aa,0.,1.);
+   if(floorDepth>depth || (floorDepth==depth && 2.*w>aperture)){
+    depth=floorDepth;
+    aperture=2.*w;
+   }
+   if(localDepth>0. && (d<cut || (d==cut && localDepth>lipDepth))){
+    cut=d;
+    inward=faceNormal;
+    lipDepth=localDepth;
+    lipEdge=sharp;
+    lipBevel=bevel;
+   }
   }else{
    vec2 gn=surface(p+normal*6.).yz;
    float k=(1.-smoothstep(0.,8.,d))*vis*fade;
@@ -278,11 +293,13 @@ void main(){
    }
   }
   coverage=max(coverage,c);
-  topWeight+=c;
-  topSlope+=c*along;
-  topHeight+=c*z*fade;
-  sheen+=bevel*sharp*vis*fade*max(0.,dot(faceNormal,sunDir))*min(1.,abs(z)*.5)*.24;
-  rim-=faceNormal*min(abs(z)*.23,1.)*bevel*sharp*vis*fade;
+  if(z>=0.){
+   topWeight+=c;
+   topSlope+=c*along;
+   topHeight+=c*z*fade;
+   sheen+=bevel*sharp*vis*fade*max(0.,dot(faceNormal,sunDir))*min(1.,abs(z)*.5)*.24;
+   rim-=faceNormal*min(abs(z)*.23,1.)*bevel*sharp*vis*fade;
+  }
   if(box)continue;
   // On a cap sd is radial. Project back onto the terminal segment so
   // each filament has its own round end instead of tracing half the cap.
@@ -323,9 +340,25 @@ void main(){
    }
   }
  }
+ float wall=0.,occlusion=0.;
+ if(cut<1e20){
+  // Shade the exposed lip once, including its bevel. A covered wall cannot reflect sunlight.
+  float facing=dot(inward,sunDir);
+  wall=facing*clamp(1.-abs(cut)/aa,0.,1.)*min(1.,lipDepth*.6);
+  sheen+=lipBevel*lipEdge*max(0.,facing)*min(1.,lipDepth*.5)*.24;
+  rim-=inward*min(lipDepth*.23,1.)*lipBevel*lipEdge;
+  // Diffuse view factor between equal parallel strips (floor and opening).
+  // Use one aperture for the floor, never sum the occlusion of overlapping cuts.
+  if(depth>0.){
+   float sky=aperture/(length(vec2(aperture,depth))+depth);
+   float contact=1.-smoothstep(0.,min(aperture*.5,depth),-cut);
+   occlusion=1.-sky*(1.-contact*depth/(aperture+depth));
+  }
+ }
  vec2 grad=mix(f.yz,slope/max(slopeWeight,1e-8),influence);
  grad=mix(grad,topSlope/max(topWeight,1e-8),coverage)+rim;
  h=mix(h,topHeight/max(topWeight,1e-8),coverage);
+ if(depth>0.)h=-depth;
  float l=(dot(grad,-sunDir)+.8)*inversesqrt(1.+dot(grad,grad))-.8+wall;
  if(!boxesOnly&&gain.x>0.){
   vec3 direct=texture(directMap,uv).rgb;
@@ -333,9 +366,10 @@ void main(){
   vec3 pair=texture(directMap,uv+offset).rgb+texture(directMap,uv-offset).rgb;
   glow+=gain.x*(direct+weight*.315*(pair-2.*direct));
  }
- if(!boxesOnly&&gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y;
+ if(!boxesOnly&&gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y*(1.-occlusion);
  // Premultiplied transparent overlay. Neutral parts leave the DOM untouched.
  float shadow=clamp(-min(l,0.)*.65*gain.z,0.,.95);
+ shadow+=(1.-shadow)*occlusion*gain.z/(1.+gain.z);
  vec3 light=glow+sunColor*gain.z*(sheen+max(h,0.)*.004+max(l,0.)*.45);
  float peak=max(light.r,max(light.g,light.b));
  float opacity=1.-exp(-peak*1.36);
