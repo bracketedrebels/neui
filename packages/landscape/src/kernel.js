@@ -84,7 +84,7 @@ export function solve({ x, y, w, h, items, sag }) {
     lo = new Float32Array(n),
     pins = new Float32Array(n),
     load = 0.0135 * sag
-  const contacts = Array(n),
+  const contacts = Array(n).fill(null),
     bias = new Float64Array(n),
     mul = new Float64Array(n)
   for (const g of items) {
@@ -146,8 +146,11 @@ export function solve({ x, y, w, h, items, sag }) {
           b = H[i - w] + H[i + w] + H[i - 1] + H[i + 1] - load
         if (!a && b <= 0 && !mul[i]) continue
         let t = b / (4 + pins[i])
-        if (!pins[i] && mul[i]) t = Math.max(t, (b + bias[i]) * mul[i])
-        if (!pins[i] && contacts[i]) for (const [q, z] of contacts[i]) t = Math.max(t, (b + q * z) / (4 + q))
+        // Additional contacts only exist where the first support set mul.
+        if (!pins[i] && mul[i]) {
+          t = Math.max(t, (b + bias[i]) * mul[i])
+          if (contacts[i]) for (const [q, z] of contacts[i]) t = Math.max(t, (b + q * z) / (4 + q))
+        }
         const next = Math.max(pins[i] ? 0 : lo[i], a + 1.79 * (t - a))
         H[i] = next
         err = Math.max(err, Math.abs(a - next))

@@ -195,3 +195,75 @@ test('offset filaments skip empty atlas blocks and preserve subpixel coverage at
     expect(a).toBeLessThan(136)
   }
 })
+
+test('dragging unlit rings skips distance uploads and a lamp reuses the same segment coefficients', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype
+    const buffer = proto.bufferData
+    proto.bufferData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      if (args[1] instanceof Float32Array) document.documentElement.dataset.samples = 'true'
+      Reflect.apply(buffer, this, args)
+    }
+    for (const key of ['texImage2D', 'texSubImage2D'] as const) {
+      const upload = proto[key]
+      proto[key] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+        if (args[8] instanceof Float32Array) {
+          const unit = this.getParameter(this.ACTIVE_TEXTURE)
+          const root = document.documentElement
+          if (unit === this.TEXTURE1) root.dataset.raster = 'true'
+          if (unit === this.TEXTURE9) root.dataset.tiles = String(Number(root.dataset.tiles || 0) + 1)
+        }
+        Reflect.apply(upload, this, args)
+      }
+    }
+  })
+  await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
+  const layer = page.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  const result = await layer.evaluate(async (node) => {
+    const pair = document.querySelector<HTMLElement>('.ls-pane .ls-pair')!
+    const ring = pair.querySelectorAll<HTMLElement>('.ls')[1]
+    const draw = (change: () => void) =>
+      new Promise<string>((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect()
+          resolve((node as HTMLCanvasElement).toDataURL())
+        })
+        observer.observe(document.querySelector('.ls-lens canvas')!, { attributes: true, attributeFilter: ['width'] })
+        change()
+      })
+    const tiles = () => Number(document.documentElement.dataset.tiles || 0)
+    const start = (node as HTMLCanvasElement).toDataURL()
+    const moved = await draw(() => pair.style.setProperty('--distance', '3px'))
+    const unlit = tiles()
+    const lit = await draw(() => {
+      ring.style.setProperty('--ls-lamp-1-power', '3')
+      ring.style.setProperty('--ls-lamp-1-len', '20%')
+      ring.style.setProperty('--ls-lamp-1-at', '95%')
+    })
+    const shifted = await draw(() => ring.style.setProperty('--ls-lamp-1-at', '40%'))
+    const restored = await draw(() => ring.style.setProperty('--ls-lamp-1-power', '0'))
+    return {
+      samples: !!document.documentElement.dataset.samples,
+      shifted: shifted !== lit,
+      raster: !!document.documentElement.dataset.raster,
+      unlit,
+      total: tiles(),
+      moved: start !== moved,
+      lamp: lit !== moved,
+      restored: restored === moved,
+    }
+  })
+  expect(result).toEqual({
+    samples: false,
+    shifted: true,
+    raster: false,
+    unlit: 0,
+    total: 1,
+    moved: true,
+    lamp: true,
+    restored: true,
+  })
+})

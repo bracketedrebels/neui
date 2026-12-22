@@ -1,49 +1,8 @@
 import { strokes } from './rays.js'
-const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-let text
 export async function prepareText() {
   text ??= await import('./text.js')
 }
-const cache = new WeakMap(),
-  shared = new Map()
-const num = (x) => parseFloat(x) || 0
-export function rounded(w, h, corners, inset) {
-  const rad = corners.map((v) => {
-    let [x, y = x] = v.split(' ')
-    return [num(x) * (x.endsWith('%') ? w / 100 : 1), num(y) * (y.endsWith('%') ? h / 100 : 1)]
-  })
-  const [a, b, c, d] = rad,
-    k = Math.min(1, w / (a[0] + b[0]), w / (c[0] + d[0]), h / (a[1] + d[1]), h / (b[1] + c[1]))
-  for (const p of rad) {
-    for (let i = 0; i < 2; i++) p[i] = Math.max(0, p[i] * k - inset)
-    if (!p[0] || !p[1]) p.fill(0)
-  }
-  const l = inset,
-    r = w - l,
-    t = l,
-    B = h - l
-  const arc = (p, x, y) => (p[0] ? 'A' + p.join(' ') + ' 0 0 1 ' + x + ' ' + y : 'L' + x + ' ' + y)
-  return (
-    'M' +
-    (l + a[0]) +
-    ' ' +
-    t +
-    'H' +
-    (r - b[0]) +
-    arc(b, r, t + b[1]) +
-    'V' +
-    (B - c[1]) +
-    arc(c, r - c[0], B) +
-    'H' +
-    (l + d[0]) +
-    arc(d, l, B - d[1]) +
-    'V' +
-    (t + a[1]) +
-    arc(a, l + a[0], t) +
-    'Z'
-  )
-}
-const transformed = new WeakMap()
+
 export function geometry(el, read, origin) {
   const c = getComputedStyle(el),
     b = el.getBoundingClientRect()
@@ -73,12 +32,19 @@ export function geometry(el, read, origin) {
   if (kind === 'shape' && shared.has(key)) local = shared.get(key)
   if (local?.key !== key) {
     const dots = new Set()
-    let d
+    let d, box
     if (kind === 'path') d = c.d?.match(/^path\("(.*)"\)$/)?.[1] || el.getAttribute('d') || ''
     else if (kind === 'text') {
       if (el.children.length || !el.textContent.trim()) return
       d = text.textPath(el, method, dots)
-    } else d = rounded(b.width, b.height, corners, Math.min(border, b.width, b.height) / 2)
+    } else {
+      const inset = Math.min(border, b.width, b.height) / 2
+      const radii = normalizedRadii(b.width, b.height, corners, inset)
+      d = rounded(b.width, b.height, radii, inset)
+      const radius = radii[0][0]
+      if (radii.every(([x, y]) => x === radius && y === radius))
+        box = [b.width / 2 - inset, b.height / 2 - inset, radius]
+    }
     const parts = []
     // Prefix relative moves with the previous pen position. The synthetic M adds no length.
     let pen = { x: 0, y: 0 }
@@ -98,7 +64,7 @@ export function geometry(el, read, origin) {
         prev = pt
       }
     }
-    local = { key, d, parts }
+    local = { key, d, parts, box }
     cache.set(el, local)
     if (kind === 'shape') {
       if (shared.size >= 100) shared.delete(shared.keys().next().value)
@@ -127,10 +93,12 @@ export function geometry(el, read, origin) {
     transformed.set(el, { geomKey, segments, L })
   }
   if (!L || !size) return
+  const paths = strokes(segments)
   return {
     geomKey,
-    paths: strokes(segments),
-    closed: strokes(segments).every((p) => p.loop),
+    box: local.box && [b.left - origin.left + b.width / 2, b.top - origin.top + b.height / 2, ...local.box],
+    paths,
+    closed: paths.every((p) => p.loop),
     el,
     segments,
     L,
@@ -141,4 +109,51 @@ export function geometry(el, read, origin) {
       width && width !== 'auto' ? '--ls-width' : fallback ? (kind === 'path' ? 'stroke-width' : 'border-width') : '1px',
     d: local.d,
   }
+}
+
+const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+let text
+const cache = new WeakMap(),
+  shared = new Map()
+const num = (x) => parseFloat(x) || 0
+const transformed = new WeakMap()
+function normalizedRadii(w, h, corners, inset) {
+  const rad = corners.map((v) => {
+    let [x, y = x] = v.split(' ')
+    return [num(x) * (x.endsWith('%') ? w / 100 : 1), num(y) * (y.endsWith('%') ? h / 100 : 1)]
+  })
+  const [a, b, c, d] = rad,
+    k = Math.min(1, w / (a[0] + b[0]), w / (c[0] + d[0]), h / (a[1] + d[1]), h / (b[1] + c[1]))
+  for (const p of rad) {
+    for (let i = 0; i < 2; i++) p[i] = Math.max(0, p[i] * k - inset)
+    if (!p[0] || !p[1]) p.fill(0)
+  }
+  return rad
+}
+
+function rounded(w, h, [a, b, c, d], inset) {
+  const l = inset,
+    r = w - l,
+    t = l,
+    B = h - l
+  const arc = (p, x, y) => (p[0] ? 'A' + p.join(' ') + ' 0 0 1 ' + x + ' ' + y : 'L' + x + ' ' + y)
+  return (
+    'M' +
+    (l + a[0]) +
+    ' ' +
+    t +
+    'H' +
+    (r - b[0]) +
+    arc(b, r, t + b[1]) +
+    'V' +
+    (B - c[1]) +
+    arc(c, r - c[0], B) +
+    'H' +
+    (l + d[0]) +
+    arc(d, l, B - d[1]) +
+    'V' +
+    (t + a[1]) +
+    arc(a, l + a[0], t) +
+    'Z'
+  )
 }
