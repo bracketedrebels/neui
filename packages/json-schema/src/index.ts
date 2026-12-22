@@ -1,0 +1,155 @@
+import merge from 'json-schema-merge-allof'
+import type { Draft7Schema } from './schema.js'
+import type { Satisfies } from './infer.js'
+
+/** Draft-07 schema with keyword groups determined by the declared type. */
+export type { Draft7Schema }
+/** Infers the data described by a literal schema. */
+export type { Satisfies }
+
+/**
+ * Binds a schema to a synchronous check. An empty issue list indicates success.
+ * @typeParam Issues - The caller's collection of validation errors.
+ * @param schema - The schema to check incoming values against.
+ */
+export type Validator<Issues extends readonly unknown[] = readonly unknown[]> = (
+  schema: Draft7Schema
+) => (value: unknown) => Issues
+
+/** Schema operations sharing a validator and a cache of resolved models. */
+export type Traversal = {
+  /**
+   * Selects branches for a value and combines their constraints with the base schema.
+   * @param schema - The schema whose branches should be resolved.
+   * @returns A function accepting a value and returning the model and ordered branch decisions.
+   * @throws When no alternative matches a oneOf or anyOf group.
+   */
+  resolve: (schema: Draft7Schema) => (value: unknown) => {
+    model: Exclude<Draft7Schema, boolean>
+    branches: string[]
+  }
+  /**
+   * Returns the first accepted candidate, or undefined if the search is exhausted.
+   * @param schema - The schema used to generate and check candidates.
+   */
+  define: <const S extends Draft7Schema>(schema: S) => Satisfies<S> | undefined
+}
+
+/**
+ * Creates operations for branch selection and initial value generation.
+ * @param validate - Required synchronous validator used for all candidate and branch checks.
+ */
+export function traversal(validate: Validator): Traversal {
+  if (typeof validate !== 'function') throw new TypeError('Expected a schema validator')
+
+  const valid = (schema: Draft7Schema) => {
+    const check = validate(schema)
+    return (value: unknown) => check(value).length === 0
+  }
+  const cache = new WeakMap<SchemaObject, Map<string, Draft7Schema>>()
+  const resolve = (schema: Draft7Schema) => (value: unknown) => {
+    const branches: string[] = []
+    function select(node: Draft7Schema): Draft7Schema {
+      if (typeof node === 'boolean') return node
+      const { oneOf, anyOf, allOf, if: condition, then, else: otherwise, ...base } = node
+      if (!oneOf && !anyOf && !allOf && condition === undefined) return node
+      const parts = [base, ...(allOf ?? []).map(select)]
+      const choose = (kind: 'oneOf' | 'anyOf', choices: readonly Draft7Schema[] | undefined) => {
+        if (!choices) return
+        const index = choices.findIndex((choice) => valid(choice)(value))
+        if (index < 0) throw new Error('No matching ' + kind + ' branch')
+        branches.push(kind + ':' + index)
+        parts.push(select(choices[index]))
+      }
+      choose('oneOf', oneOf)
+      choose('anyOf', anyOf)
+      if (condition !== undefined) {
+        const pass = valid(condition)(value)
+        branches.push(pass ? 'then' : 'else')
+        parts.push(select((pass ? then : otherwise) ?? true))
+      }
+      const key = branches.join('/')
+      const entries = cache.get(node) ?? new Map<string, Draft7Schema>()
+      const cached = entries.get(key)
+      if (cached !== undefined) return cached
+
+      const model = combine(parts)
+      entries.set(key, model)
+      cache.set(node, entries)
+      return model
+    }
+    const model = select(schema)
+    return { model: typeof model === 'boolean' ? {} : model, branches }
+  }
+
+  function define<const S extends Draft7Schema>(schema: S): Satisfies<S> | undefined {
+    const accepts = valid(schema)
+    for (const candidate of candidates(define, schema)) {
+      if (accepts(candidate)) return candidate as Satisfies<S>
+    }
+    return undefined
+  }
+  return { define, resolve }
+}
+
+type SchemaObject = Exclude<Draft7Schema, boolean>
+
+const combine = (parts: readonly Draft7Schema[]) =>
+  merge({ allOf: parts.filter((part) => part !== true) }, { ignoreAdditionalProperties: true })
+
+const isTuple = (items: Draft7Schema | readonly Draft7Schema[] | undefined): items is readonly Draft7Schema[] =>
+  Array.isArray(items)
+
+function* candidates(define: Traversal['define'], schema: Draft7Schema): Generator<unknown> {
+  if (schema === false) return
+  if (schema === true) {
+    yield null
+    return
+  }
+  const { oneOf, anyOf, allOf, if: condition, then, else: otherwise, ...base } = schema
+  if (schema.default !== undefined) yield schema.default
+  if (schema.const !== undefined) yield schema.const
+  if (schema.enum) yield* schema.enum
+  if (allOf || oneOf || anyOf || condition !== undefined) {
+    for (const exclusive of oneOf ?? [true]) {
+      for (const alternative of anyOf ?? [true]) {
+        for (const conditional of condition === undefined ? [true] : [then ?? true, otherwise ?? true]) {
+          const parts = [base, ...(allOf ?? []), exclusive, alternative, conditional]
+          if (parts.includes(false)) continue
+          let merged: Draft7Schema
+          try {
+            merged = combine(parts)
+          } catch {
+            continue
+          }
+          yield* candidates(define, merged)
+        }
+      }
+    }
+    return
+  }
+  if (schema.properties || schema.type === 'object') {
+    const entries = Object.entries(schema.properties ?? {})
+      .map(([key, property]) => [key, define(property)] as const)
+      .filter(([, v]) => v !== undefined)
+    yield Object.fromEntries(entries)
+    yield Object.fromEntries(entries.filter(([k]) => schema.required?.includes(k)))
+  }
+  if (schema.type === 'array') {
+    const items = schema.items
+    yield Array.from({ length: schema.minItems ?? 0 }, (_, i) =>
+      define(isTuple(items) ? items[i] ?? schema.additionalItems ?? true : items ?? true)
+    )
+  }
+  if (schema.type === 'string') yield ' '.repeat(schema.minLength ?? 0)
+  if (schema.type === 'integer' || schema.type === 'number') {
+    const step = schema.multipleOf ?? 1
+    const low =
+      schema.minimum ?? (schema.exclusiveMinimum === undefined ? undefined : schema.exclusiveMinimum + step)
+    const high =
+      schema.maximum ?? (schema.exclusiveMaximum === undefined ? undefined : schema.exclusiveMaximum - step)
+    if (low !== undefined) yield Math.ceil(low / step) * step
+    if (high !== undefined) yield Math.floor(high / step) * step
+  }
+  yield* [null, true, false, 0, '', {}, []]
+}

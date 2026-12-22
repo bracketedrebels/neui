@@ -1,0 +1,41 @@
+{
+  "name": "@neui-tools/json-schema",
+  "version": "0.2.0",
+  "description": "Draft-07 schema types, data inference, branch selection and initial value generation.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bracketedrebels/neui.git",
+    "directory": "packages/json-schema"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node src/index.test.mjs",
+    "typecheck": "npm run build && tsc -p tsconfig.tests.json",
+    "test:pack": "node tests/packed.mjs"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  },
+  "main": "./dist/index.js",
+  "sideEffects": false,
+  "dependencies": {
+    "json-schema-merge-allof": "^0.8.1"
+  },
+  "type": "commonjs"
+}
