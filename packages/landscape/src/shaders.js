@@ -202,6 +202,16 @@ vec3 surface(vec2 p){return (texture(field,(p/3.+.5)/vec2(textureSize(field,0)))
 vec4 limits(int i){return texelFetch(meta,ivec2(i%8,count+i/8),0);}
 ${endProfile()}
 vec4 info(int j,int k){return texelFetch(meta,ivec2(k,j),0);}
+// Quadratic B-spline reconstruction of the half-resolution irradiance.
+// Split the centre weight between two bilinear reads per axis. The three
+// weights are (1-f)^2/2, 1/2+f-f^2 and f^2/2, with continuous first derivatives.
+vec3 directLight(vec2 uv){
+ vec2 size=vec2(textureSize(directMap,0));
+ vec2 cell=uv*size,f=fract(cell),center=floor(cell)+.5;
+ vec2 a=(center-(1.-f)*(1.-f))/size,b=(center+f*f)/size;
+ return .25*(texture(directMap,a).rgb+texture(directMap,b).rgb+
+             texture(directMap,vec2(a.x,b.y)).rgb+texture(directMap,vec2(b.x,a.y)).rgb);
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/texels;
  uv.y=1.-uv.y;
@@ -209,11 +219,11 @@ void main(){
  vec2 pixel=extent/texels;
  float aa=1.12*pixel.x;
  vec3 f=surface(p),glow=vec3(0.),filament=vec3(0.);
- float h=f.x,sheen=0.,weight=0.;
+ float h=f.x,sheen=0.;
  // Union of the groove footprints and lower envelope of their floors.
  float cut=1e20,depth=0.,aperture=0.,lipDepth=0.,lipEdge=0.,lipBevel=0.;
  vec2 inward=vec2(0.);
- vec2 slope=vec2(0.),topSlope=vec2(0.),rim=vec2(0.),tangent=vec2(0.);
+ vec2 slope=vec2(0.),topSlope=vec2(0.),rim=vec2(0.);
  float slopeWeight=0.,influence=0.,coverage=0.,topWeight=0.,topHeight=0.;
  for(int j=0;j<count;j++){
   vec4 region=info(j,0);
@@ -312,9 +322,10 @@ void main(){
    vec2 radial=sd*q.zw;
    lampCoord=vec2(dot(radial,axis),abs(dot(radial,vec2(axis.y,-axis.x))));
   }
-  // Project the pixel footprint onto the normal without derivatives across
-  // stroke boundaries. Round caps have a changing radial normal.
-  float footprint=dot(abs(q.zw),pixel);
+  // Integrate a normalized parabolic filter across both edges of the
+  // filament. Its 1.2 device-pixel radius softens diagonal steps without
+  // changing the integrated brightness of even a subpixel strip.
+  float radius=1.2*pixel.x;
   for(int i=0;i<2;i++){
    vec4 lamp=info(j,3+i*2),rgb=info(j,4+i*2);
    if(lamp.w<=0.)continue;
@@ -325,12 +336,8 @@ void main(){
    ds=ds*L+lampCoord.y;
    float delta=lampCoord.x-rgb.w,lw=lamp.z;
    float dist=length(vec2(delta,ds));
-   float span=ds>0.?aa:footprint;
-   float coverageLight=clamp((lw*.5-dist)/span+.5,0.,min(1.,lw/span));
-   if(lamp.y*L>5.){
-    float k=vis*(1.-smoothstep(1.,5.,abs(delta)-lw*.5))*(1.-smoothstep(0.,3.,ds));
-    if(k>weight){weight=k;tangent=vec2(-q.w,q.z);}
-   }
+   float coverageLight=smoothstep(-radius,radius,.5*lw-dist)
+                      -smoothstep(-radius,radius,-.5*lw-dist);
    float origin=clamp(s,lamp.x*L,min(L,(lamp.x+lamp.y)*L));
    // Tone-map the lit fraction before weighting it by pixel coverage.
    // Otherwise bright filaments saturate even barely touched pixels.
@@ -361,10 +368,7 @@ void main(){
  if(depth>0.)h=-depth;
  float l=(dot(grad,-sunDir)+.8)*inversesqrt(1.+dot(grad,grad))-.8+wall;
  if(!boxesOnly&&gain.x>0.){
-  vec3 direct=texture(directMap,uv).rgb;
-  vec2 offset=tangent*1.78/extent;
-  vec3 pair=texture(directMap,uv+offset).rgb+texture(directMap,uv-offset).rgb;
-  glow+=gain.x*(direct+weight*.315*(pair-2.*direct));
+  glow+=gain.x*directLight(uv);
  }
  if(!boxesOnly&&gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y*(1.-occlusion);
  // Premultiplied transparent overlay. Neutral parts leave the DOM untouched.
