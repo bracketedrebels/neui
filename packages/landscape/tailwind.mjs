@@ -17,5 +17,20 @@ export default plugin.withOptions((opts = {}) => ({ addUtilities, matchUtilities
         u['.ls-' + k + '-' + v] = { [prop]: v }
     else matchUtilities({ ['ls-' + k]: (v) => ({ [prop]: v }) })
   }
+  for (const lamp of ['lamp-1', 'lamp-2']) {
+    const at = lamp + '-at'
+    const len = lamp + '-len'
+    if (at in fixed || len in fixed || scales[at] || scales[len]) continue
+    matchUtilities(
+      {
+        ['ls-' + lamp + '-span']: (value) => {
+          const pair = /^(\d*\.?\d+%)\s+(\d*\.?\d+%)$/.exec(value)
+          if (!pair) return {}
+          return { ['--ls-' + at]: pair[1], ['--ls-' + len]: pair[2] }
+        },
+      },
+      { values: { full: '0% 100%' } },
+    )
+  }
   addUtilities(u)
 })

@@ -21,8 +21,7 @@ export function LandscapeExample({ example }: { example: Example }) {
       'width',
       'edge',
       'bevel',
-      ...(scene.subject === 'text' ? ['text-method'] : []),
-      ...(['text', 'line', 'split'].includes(scene.subject) ? ['end', 'shape', 'end-scope'] : []),
+      ...(['line', 'split'].includes(scene.subject) ? ['end', 'shape', 'end-scope'] : []),
     ],
     'Lamp 1': lampKeys(1),
     'Lamp 2': lampKeys(2),
@@ -38,7 +37,7 @@ export function LandscapeExample({ example }: { example: Example }) {
   function chooseGroup(next: string) {
     const root = host.current!
     const support = root.querySelector('.ls')!
-    const defaults: Record<string, string> = { width: 'auto', enabled: 'on', 'text-method': 'surface' }
+    const defaults: Record<string, string> = { width: 'auto', enabled: 'on' }
     for (const k of groups[next]) {
       if (k in defaults || k in scene.defaults || k in initial) continue
       const node = globalKeys.has(k) ? root : support
@@ -82,7 +81,6 @@ export function LandscapeExample({ example }: { example: Example }) {
       detail = zoom.current!,
       box = frame.current!,
       base = back.current!
-    let sceneHandle: ReturnType<typeof mountLandscape> | undefined
     let pending = 0
     const render = () => {
       pending = 0
@@ -126,31 +124,13 @@ export function LandscapeExample({ example }: { example: Example }) {
       if (!pending) pending = requestAnimationFrame(render)
     }
     draw.current = schedule
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          sceneHandle ??= mountLandscape(root, {
-            canvas: layer,
-            onFrame: ({ renderer }) => {
-              layer.dataset.renderer = renderer
-              schedule()
-            },
-          })
-        } else if (sceneHandle) {
-          sceneHandle.dispose()
-          sceneHandle = undefined
-        }
-      },
-      { rootMargin: '140px' },
-    )
-    observer.observe(root)
+    const dispose = observeScene(root, layer, schedule)
     const resize = new ResizeObserver(schedule)
     resize.observe(detail)
     return () => {
       cancelAnimationFrame(pending)
-      observer.disconnect()
       resize.disconnect()
-      sceneHandle?.dispose()
+      dispose()
     }
   }, [])
   useEffect(() => {
@@ -173,12 +153,6 @@ export function LandscapeExample({ example }: { example: Example }) {
   function subject(copy = false) {
     const style = inline(false),
       mark = copy ? '' : 'ls'
-    if (scene.subject === 'text')
-      return (
-        <span className={'ls-word ' + mark} style={style}>
-          whispers
-        </span>
-      )
     if (scene.subject === 'box') return <div className={'ls-box ' + mark} style={style} />
     if (scene.subject === 'pair')
       return (
@@ -264,6 +238,69 @@ export function LandscapeExample({ example }: { example: Example }) {
       </div>
     </section>
   )
+}
+
+/** Fixed two-lamp composition with the exact utilities used to render it. */
+export function LandscapeShowcase() {
+  const host = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => observeScene(host.current!, canvas.current!), [])
+  return (
+    <section className="ls-lesson" aria-label="Writing with light" data-example="ink">
+      <div className="ls-views ls-showcase">
+        <div className={`ls-stage ${lighting}`} ref={host}>
+          <span className={`ls-word ${lettering}`}>landscape</span>
+        </div>
+        <canvas ref={canvas} aria-hidden="true" />
+      </div>
+      <div className="ls-foot">
+        <details>
+          <summary>Tailwind classes</summary>
+          <pre><code>{`<div class="${lighting}">
+  <span class="${lettering}">landscape</span>
+</div>`}</code></pre>
+        </details>
+      </div>
+    </section>
+  )
+}
+
+const lighting = `ls-lift-[6px] ls-direct-[1.75] ls-bounce-[2.05]
+  ls-sun-[1.85] ls-sun-angle-[319deg] ls-spec-[0.9]
+  ls-amp-[15] ls-sag-[8] ls-blur-[0.6]`
+const lettering = `ls ls-source-text ls-text-method-skeleton
+    ls-elevation-[-1] ls-width-[4px] ls-bevel-[0px] ls-edge-[27%]
+    ls-end-[24px] ls-shape-[-1] ls-end-scope-stroke
+    ls-lamp-1-span-full ls-lamp-1-power-[1.8] ls-lamp-1-color-[#ffffff]
+    ls-lamp-1-r-[118px] ls-lamp-1-offset-[-2px] ls-lamp-1-w-[1.5px]
+    ls-lamp-1-in-[0%] ls-lamp-1-out-[100%] ls-lamp-1-soft-[20%]
+    ls-lamp-2-span-full ls-lamp-2-power-[1.55] ls-lamp-2-color-[#000a01]
+    ls-lamp-2-offset-[-2px] ls-lamp-2-in-[100%] ls-lamp-2-out-[0%] ls-lamp-2-soft-[1%]`
+
+function observeScene(root: HTMLElement, layer: HTMLCanvasElement, schedule?: () => void) {
+  let sceneHandle: ReturnType<typeof mountLandscape> | undefined
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting) {
+        sceneHandle ??= mountLandscape(root, {
+          canvas: layer,
+          onFrame: ({ renderer }) => {
+            layer.dataset.renderer = renderer
+            schedule?.()
+          },
+        })
+      } else if (sceneHandle) {
+        sceneHandle.dispose()
+        sceneHandle = undefined
+      }
+    },
+    { rootMargin: '140px' },
+  )
+  observer.observe(root)
+  return () => {
+    observer.disconnect()
+    sceneHandle?.dispose()
+  }
 }
 
 const paths = {

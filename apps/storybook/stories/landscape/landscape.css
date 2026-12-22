@@ -226,3 +226,17 @@
   padding: 4px 8px;
   cursor: pointer;
 }
+.ls-views.ls-showcase {
+  position: relative;
+  grid-template-columns: 100%;
+}
+.ls-showcase .ls-stage {
+  height: clamp(165px, 36cqw, 350px);
+}
+.ls-showcase canvas {
+  pointer-events: none;
+}
+[data-example='ink'] .ls-foot pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
