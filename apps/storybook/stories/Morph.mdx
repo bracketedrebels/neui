@@ -13,6 +13,8 @@ Build a controlled React form from a Draft-07 schema. The schema describes valid
 
 ```sh
 npm install @neui-tools/morph react@18 react-dom@18
+# For the typed examples below
+npm install @neui-tools/json-schema fp-ts
 ```
 
 The package ships ESM and TypeScript declarations. No Vite plugin or stylesheet is required.
@@ -44,6 +46,8 @@ Declare the form outside the parent component so that renders preserve component
 
 Pass `value`, optional `errors` and `onChange` to the form. The parent chooses the initial value and owns both state variables. A successful change carries the new value in `Right`. A failed change carries path and message pairs in `Left`. Keep incomplete input in local component state when needed.
 
+Declare the schema once with `as const`. The type `Satisfies<typeof schema>` gives React state the same value type as the form. Controls propose changes with `right(value)`. The ticket picker uses `match` to show errors or commit the new count.
+
 <Source code={source} language="tsx" />
 
 ## Extend a renderer
@@ -61,9 +65,11 @@ Change the full name, switch **Bill to** to **Company** and enter a company name
 Install the optional modules alongside the form builder.
 
 ```sh
-npm install @neui-tools/morph-branching @neui-tools/json-schema
+npm install @neui-tools/morph-branching
 ```
 
 The selector proposes a complete object with a new `kind` and an empty name. The `const` constraint on `kind` selects exactly one `oneOf` alternative. Put `branching(resolve)` first so later modules receive the active schema. Add `drafts()` before the controls to restore the last valid recipient on return. Remove just that module to start with a blank name on every switch. Unmounting the form clears its drafts.
+
+The parent only needs valid recipients. With `match(constVoid, setValue)`, errors leave the current recipient untouched.
 
 <Source code={branchSource} language="tsx" />
