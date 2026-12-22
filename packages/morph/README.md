@@ -52,3 +52,7 @@ Create the component outside the parent render so its identity stays stable. Sup
 - `<Next {...props} />` continues with the remaining steps. It keeps the supplied change handler. `<Restart {...props} />` starts at the first step and checks changes against the supplied schema. For a child, provide its schema, absolute path, value and a handler that reconstructs its parent.
 - `validate(schema)(value)` returns issues. Ajv is the default. The named settings `validate`, `logger` and `fabricate` customize validation, logging and renderer creation.
 - The application chooses when to generate initial values, resolve schema alternatives or store snapshots. The core never selects a layout.
+
+## Optional modules
+
+For an invoice addressed to a person or a company, use two `oneOf` alternatives with distinct `const` values for `kind`. Both can share a `name` field. Install `@neui-tools/morph-branching` and `@neui-tools/json-schema`, then put `branching(traversal(validate).resolve)` and `drafts()` before the controls in `configure`. Switch by proposing a complete valid recipient through `onChange`. Omit `drafts()` to use the proposed name on every switch.

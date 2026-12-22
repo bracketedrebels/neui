@@ -27,3 +27,7 @@ Render the form with a valid value and accept successful changes in the parent. 
 The first module selects the active schema before field renderers run. The second keeps independent snapshots by absolute node path and ancestor choices. Place both before the root renderer. Omit `drafts()` to use each proposed value directly. Each mounted form has its own history. Unmounting it discards that history.
 
 Supply a complete valid value to switch branches. Invalid changes pass through validation without replacing the snapshot. Rendering a child through `Restart` inside the same React tree preserves the ancestor choices.
+
+## Switching by discriminator
+
+For an invoice, give each object in `oneOf` a required `kind` with a distinct `const` and a required string `name`. Start with `{ kind: 'person', name: 'Ada' }`. Propose `{ kind: 'company', name: '' }` and enter a company name. Proposing `{ kind: 'person', name: '' }` now restores Ada. Switching back restores the company name. Keep the form mounted and send the complete object through the wrapped `onChange` so both modules see the transition.
