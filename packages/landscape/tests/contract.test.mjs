@@ -2,9 +2,18 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { extract } from '../vite.mjs'
 import { zones, solve } from '../src/kernel.js'
-import { readFileSync } from 'node:fs'
-const css = readFileSync('apps/surface-lab/style.css', 'utf8')
+import { sources, heights } from '../src/material.js'
+import { policy } from '../src/policy.mjs'
+import { rasterTaper, taper } from '../src/profile.js'
+import { strokes, breaks } from '../src/rays.js'
+
 test('one Tailwind block with or without prefix', () => {
+  const css = `
+    @import "tailwindcss" prefix(tw) source(none);
+    @plugin "@neui-tools/landscape/tailwind" {
+      elevation: -4, 0, 3, 8;
+    }
+  `
   const cfg = extract(css)
   assert.equal(cfg.marker, 'tw:ls')
   assert.equal(extract(css.replace(' prefix(tw)', '')).marker, 'ls')
@@ -44,8 +53,6 @@ test('compare split heights against full reference', () => {
   }
   assert.ok(copy.every((x, i) => Math.abs(full.H[i] - x) < 0.001))
 })
-import { sources, heights } from '../src/material.js'
-import { policy } from '../src/policy.mjs'
 test('bevel, edge and lamp offsets are independent build settings', () => {
   const { fixed } = policy({ bevel: '1.5px', edge: '85%', 'lamp-2-offset': '-2px', 'lamp-2-color': '#65e7da' })
   assert.equal(fixed.bevel, '1.5px')
@@ -61,7 +68,6 @@ test('point at 100% stays at the end of open paths and wraps on a loop', () => {
   assert.equal(pair.length, 32)
   assert.equal(pair[17], -2)
 })
-import { taper } from '../src/profile.js'
 test('symmetric taper, overlapping ends, closure and build policy', () => {
   const g = { L: 100, end: 40, shape: 0 }
   for (const shape of [-3, -1, 0, 1, 3]) {
@@ -100,8 +106,6 @@ test('solver follows local arc length along the support', () => {
   assert.ok(Math.abs(H[20 * 60 + 20] - 1.5) < 0.05)
   assert.equal(H[20 * 60 + 20], H[20 * 60 + 40])
 })
-import { strokes, breaks } from '../src/rays.js'
-import { rasterTaper } from '../src/profile.js'
 test('stroke vs path profiles, coincident arc coordinates at a move', () => {
   const segments = [
     [0, 0, 20, 0, 20, 0],
