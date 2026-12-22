@@ -21,7 +21,7 @@
     "storybook": "npm run build && npm run dev -w @neui-internal/storybook",
     "build:storybook": "npm run build && npm run build:storybook -w @neui-internal/storybook",
     "changeset": "changeset",
-    "pretypecheck": "npm run build -w @neui-tools/json-schema -w @neui-tools/morph"
+    "pretypecheck": "npm run build -w @neui-tools/json-schema -w @neui-tools/morph -w @neui-tools/morph-branching"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
