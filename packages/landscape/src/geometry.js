@@ -1,3 +1,4 @@
+import { sampleCubic } from './cubic.js'
 import { strokes } from './rays.js'
 export async function prepareText() {
   text ??= await import('./text.js')
@@ -57,6 +58,7 @@ export function geometry(el, read, origin) {
       if (!Number.isFinite(L)) continue
       pen = probe.getPointAtLength(L)
       if (!L || L > 18000) continue
+      if (kind === 'path' && sampleCubic(path, n, parts)) continue
       let prev = probe.getPointAtLength(0)
       for (let i = 1; i <= n; i++) {
         const pt = probe.getPointAtLength((i * L) / n)

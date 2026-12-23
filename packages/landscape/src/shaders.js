@@ -196,6 +196,7 @@ uniform highp sampler2D field, curve, meta, directMap, bounceMap;
 uniform vec2 extent,texels,sunDir;
 uniform vec3 gain,sunColor;
 uniform float noiseLevel;
+uniform ivec3 gridInfo;
 uniform int count;
 out vec4 color;
 vec3 surface(vec2 p){return (texture(field,(p/3.+.5)/vec2(textureSize(field,0))).rgb-.5)*vec3(32.,5.,5.);}
@@ -225,7 +226,23 @@ void main(){
  vec2 inward=vec2(0.);
  vec2 slope=vec2(0.),topSlope=vec2(0.),rim=vec2(0.);
  float slopeWeight=0.,influence=0.,coverage=0.,topWeight=0.,topHeight=0.;
- for(int j=0;j<count;j++){
+ // One metadata row contains four cells. Negative first entry means overflow.
+ ivec4 first=ivec4(0),second=ivec4(0);
+ bool indexed=!boxesOnly&&gridInfo.x>0;
+ if(indexed){
+  ivec2 cell=ivec2(uv*texels)/gridInfo.z;
+  int index=cell.y*gridInfo.x+cell.x;
+  int row=gridInfo.y+index/4, col=2*(index%4);
+  first=ivec4(info(row,col));
+  second=ivec4(info(row,col+1));
+  indexed=first.x>=0;
+ }
+ for(int slot=0;slot<(indexed?8:count);slot++){
+  int j=slot;
+  if(indexed){
+   j=(slot<4?first[slot]:second[slot-4])-1;
+   if(j<0)break;
+  }
   vec4 region=info(j,0);
   vec4 tile=info(j,1),support=info(j,2);
   bool box=boxesOnly||tile.w<0.;

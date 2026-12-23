@@ -11,6 +11,7 @@ import {
   filterFS,
 } from './shaders.js'
 import { emission, intervals, layout, padding } from './material.js'
+import { screenGrid } from './grid.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
 export function renderer(target) {
@@ -111,7 +112,7 @@ export function renderer(target) {
   gl.vertexAttribDivisor(0, 1)
   gl.bindVertexArray(null)
   const depth = gl.createRenderbuffer()
-  let lastField, atlas, atlasKey, lightKey, bounceKey, filterKey, segmentKey
+  let lastField, atlas, grid, atlasKey, lightKey, bounceKey, filterKey, segmentKey
   function draw(ctx, fields, items, scene, W, H) {
     const { sun, angle, sunColor, amp, spec, lift, filter } = scene
     const w = ctx.canvas.width,
@@ -185,6 +186,7 @@ export function renderer(target) {
     const key = JSON.stringify([W, H, w, h, sampled.map((g) => [g.geomKey, margin(g)])])
     if (key !== atlasKey) {
       atlas = layout(sampled, W, w, h, limit, margin)
+      grid = screenGrid(atlas.tiles, w, h, limit)
       const curve = upload(1, atlas.aw, atlas.ah)
       if (sampled.length) {
         const geometry = JSON.stringify(sampled.map((g) => g.geomKey))
@@ -253,10 +255,13 @@ export function renderer(target) {
     })
     const rows = Math.max(1, items.length + Math.ceil(ranges.length / 32))
     if (rows > limit) throw Error('Слишком много штрихов для атласа')
-    const packed = new Float32Array(rows * 32)
+    // Atlas order matches scene order only when every support has a tile.
+    const indexed = grid && sampled.length === items.length && rows + grid.rows <= limit
+    const packed = new Float32Array((rows + (indexed ? grid.rows : 0)) * 32)
+    if (indexed) packed.set(grid.data, rows * 32)
     packed.set(meta)
     packed.set(ranges, meta.length)
-    upload(2, 8, rows, packed)
+    upload(2, 8, packed.length / 32, packed)
     const lit = items.some((g) => g.lamps.some((l) => l.power > 0))
     const lk = JSON.stringify([
       spec,
@@ -330,6 +335,7 @@ export function renderer(target) {
     }
     const loc = pass(sampled.length ? main : boxes)
     gl.uniform1i(loc.count, items.length)
+    if (sampled.length) gl.uniform3i(loc.gridInfo, indexed ? grid.columns : 0, rows, indexed ? grid.size : 1)
     gl.uniform1i(loc.curve, 1)
     gl.uniform1i(loc.meta, 2)
     gl.uniform1i(loc.directMap, 3)
