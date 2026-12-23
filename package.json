@@ -10,6 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "trust:release": "node scripts/release/trust.mjs",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "pretest": "npm run build",

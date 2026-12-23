@@ -35,7 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: npm ci
-      - run: node --test scripts/release/release.test.mjs
+      - run: node --test scripts/release/*.test.mjs
       - run: npm run typecheck
       - run: npm run coverage
       - uses: actions/upload-artifact@v4
