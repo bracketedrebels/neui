@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../neui-icons.generated.css";
 @import "@neui-tools/leaving/tailwind.css";
 @import "@neui-tools/landscape/tailwind.css";
 @source "./landscape";

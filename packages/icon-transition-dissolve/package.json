@@ -1,0 +1,38 @@
+{
+  "name": "@neui-tools/icon-transition-dissolve",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Deterministic tile dissolve for vector icon transitions.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bracketedrebels/neui.git",
+    "directory": "packages/icon-transition-dissolve"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "neui": {
+    "install": {
+      "version": 1,
+      "dependency": "dependencies"
+    },
+    "manualFirstPublish": true
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext tests/types.ts"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

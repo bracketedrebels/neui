@@ -6,7 +6,7 @@ import semver from 'semver'
 import ts from 'typescript'
 import { app, read } from './config.js'
 
-export const available = ['i18n', 'leaving', 'landscape', 'focus-tracker']
+export const available = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve']
 
 function npm(args, capture = false) {
   const options = { encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit' }
@@ -40,7 +40,9 @@ function strategy(manifest, name) {
     if (!entry(spec.vite.from) || !identifier(spec.vite.local) || !(spec.vite.export === 'default' || identifier(spec.vite.export))) fail()
   }
   if ('tailwind' in spec) {
-    fields(spec.tailwind, ['import'])
+    fields(spec.tailwind, ['import', 'generated'])
+    if ('generated' in spec.tailwind && (typeof spec.tailwind.generated !== 'string' ||
+      !/^[a-z][a-z0-9-]*\.generated\.css$/.test(spec.tailwind.generated))) fail()
     if (!entry(spec.tailwind.import)) fail()
   }
   if ('typescript' in spec) {

@@ -49,7 +49,7 @@ if (!superseded(previous.commit)) {
       ], { cwd, encoding: 'utf8' }))
       const fixture = join(cwd, 'tests/packed.mjs')
       if (existsSync(fixture)) execFileSync(process.execPath, [fixture, resolve(output, asset.filename)], { stdio: 'inherit' })
-      assets.push({ name, version: pkg.version, filename: asset.filename, integrity: asset.integrity })
+      assets.push({ ...(!old && pkg.manualFirstPublish ? { manual: true } : {}), name, version: pkg.version, filename: asset.filename, integrity: asset.integrity })
     } finally {
       writeFileSync(manifestPath, original)
     }

@@ -5,11 +5,13 @@ From a Vite application with a local package.json, using Node.js 24+ and npm:
 ```sh
 npx @neui-tools/cli add i18n
 npx @neui-tools/cli add leaving landscape focus-tracker
+npx @neui-tools/cli add icons
+npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
 ```
 
 Names can be combined in any order. npm installs i18n as a development dependency and the other utilities as application dependencies. In an npm workspace, run the command in the application directory so npm updates its manifest and the root lockfile.
 
-The installer registers the selected Vite plugins. For i18n it enables the TypeScript editor plugin and global marker. For Leaving and Landscape it adds imports to the Tailwind v4 stylesheet. Shared and ambiguous configurations receive manual instructions. Run the command again to complete an interrupted installation.
+The installer registers the selected Vite plugins. For i18n it enables the TypeScript editor plugin and global marker. For Icons it seeds the local utility sheet, which Vite refreshes from your registry. The optional transition packages only add dependencies. For Leaving and Landscape it adds imports to the Tailwind v4 stylesheet. Shared and ambiguous configurations receive manual instructions. Run the command again to complete an interrupted installation.
 
 Use `add leaving@1.2.3` to select an exact published version (substitute the desired version). A bare name uses the application's installed version, or resolves npm's latest tag for a new dependency. New registry installs are saved exactly. Each utility publishes its own `neui.install` object in package.json. Both automatic edits and manual instructions come from the selected version. Versions predating the contract require their own manual installation instructions.
 
@@ -21,6 +23,7 @@ Version 1 requires `version: 1` and `dependency` (`dependencies` or `devDependen
 | --- | --- |
 | `vite` | Import `export` from `from` using the preferred identifier `local` and call it in the plugins array. Use `"default"` for a default export. |
 | `tailwind.import` | Import this package stylesheet after Tailwind. |
+| `tailwind.generated` | Optional application-root filename ending in .generated.css. Seed from the declared stylesheet if missing and import the relative file. |
 | `typescript.plugin` | Add this package entry to compilerOptions.plugins. |
 | `typescript.reference` | Include this package's ambient type entry. |
 | `typescript.settings` | Read the package's JSON `file`. Use `projectKey` and `sourceKey` for the application tsconfig and source directory. Record the selected tsconfig for split projects. |

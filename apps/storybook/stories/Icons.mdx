@@ -1,0 +1,148 @@
+import { Meta, Story } from '@storybook/addon-docs/blocks'
+import * as Stories from './Icons.stories'
+
+<Meta of={Stories} />
+
+<h1 className="guide-title">Icons</h1>
+
+Keep the meaning of a state change in the component. Choose how it moves in the design system.
+
+## Installation
+
+<div className="guide-pair">
+
+Run the first command in the application folder. The CLI installs the package, registers the Vite plugin and imports a generated file into the Tailwind v4 stylesheet. The second command adds two optional, independently versioned transitions.
+
+```sh
+npx @neui-tools/cli add icons
+npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
+```
+
+</div>
+
+Start Vite to refresh the generated definitions. The starter includes menu, close and a default crossfade. If the CLI finds several entry points it prints manual edits.
+
+## Try a preset
+
+Change the inherited preset, then press Toggle icons twice. Navigation draws the menu lines in reverse for Close → Menu. Play → Pause falls back to dissolve. Local shift keeps its own motion and Instant switches without animation. The first example draws a pseudo-element.
+
+<Story of={Stories.Presets} />
+
+## Geometry and state
+
+<div className="guide-pair">
+
+Use a square element and currentColor. The progress utilities select the static endpoint even if both rendering modules are unavailable. Omit icon-transition to switch instantly. Use a button with an accessible label and hide the decorative mask from assistive technology.
+
+```tsx
+<button aria-label="Menu" aria-expanded={open} onClick={toggle}>
+  <span aria-hidden className={
+    'block size-6 icon-menu icon-to-close icon-transition duration-300 ease-in-out ' +
+    (open ? 'icon-progress-100' : 'icon-progress-0')
+  } />
+</button>
+```
+
+</div>
+
+Use a path string for filled 24-unit geometry or specify path, size, strokeWidth (round caps and joins) and fillRule. The origin is (0,0). Extract the path data from SVG first. The registry accepts path data only. Use lowercase kebab-case keys. The prefixes to-, preset-, transition- and progress- are reserved.
+
+## Modular policies
+
+<div className="guide-pair">
+
+Export a policy from your design system. A portable draw function uses its arguments and standard JavaScript globals. It runs synchronously on a 24 × 24 mask. The two callbacks paint the registered shapes in the current transform. Keep helper functions inside draw because captured bindings, DOM APIs and imports are unavailable inside the worklet.
+
+```ts
+import { definePreset, defineTransition } from '@neui-tools/icons'
+import { dissolve } from '@neui-tools/icon-transition-dissolve'
+
+const morph = defineTransition(({ ctx, progress: p }) => {
+  ctx.lineWidth = 2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  for (const sign of [-1, 1]) {
+    ctx.moveTo(4+p, 12+sign*(6+p))
+    ctx.lineTo(20-p, 12+sign*(6-13*p))
+  }
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(4+8*p, 12)
+  ctx.lineTo(20-8*p, 12)
+  ctx.globalAlpha = 1-p
+  ctx.stroke()
+})
+
+export const navigation = definePreset({
+  fallback: dissolve,
+  pairs: [{ from: 'menu', to: 'close', draw: morph }]
+})
+```
+
+</div>
+
+<div className="guide-pair">
+
+Replace the existing plugin call in vite.config.ts. Import as many preset modules as the application uses. Imported pair names are checked against the icon keys. A custom presets registry requires default. Every preset supplies its own fallback.
+
+```ts
+import { defineIcons, crossfade } from '@neui-tools/icons'
+import { neuiIcons } from '@neui-tools/icons/vite'
+import { shift } from '@neui-tools/icon-transition-shift'
+import { navigation } from './navigation'
+
+const icons = defineIcons({
+  menu: { path: 'M4 6H20M4 12H20M4 18H20', strokeWidth: 2 },
+  close: { path: 'M5 5L19 19M19 5L5 19', strokeWidth: 2 },
+  play: 'M6 4L20 12L6 20Z',
+  pause: 'M5 4H10V20H5ZM14 4H19V20H14Z',
+})
+
+export default {
+  plugins: [neuiIcons({
+    icons,
+    presets: { default: { fallback: crossfade }, navigation, quiet: { fallback: shift } }
+  })]
+}
+```
+
+</div>
+
+Preserve the other Vite plugins in your application, including Tailwind. A direct pair wins, then the opposite pair with the original geometry and inverted progress, then the preset fallback. Add a second pair for an asymmetric return or set reversible to false on the first to let the fallback handle it. Duplicate directions fail the build.
+
+## Inheritance
+
+<div className="guide-pair">
+
+A parent sets the policy without starting transitions. Descendants opt in independently. A local preset takes priority. The final example uses a pseudo-element and a parent hover variant.
+
+```html
+<nav class="group icon-preset-navigation">
+  <span class="inline-block size-6 icon-menu icon-to-close icon-transition group-hover:icon-progress-100"></span>
+  <span class="inline-block size-6 icon-play icon-to-pause icon-transition-quiet group-hover:icon-progress-100"></span>
+  <span class="before:inline-block before:size-6 before:icon-menu before:icon-to-close before:icon-transition group-hover:before:icon-progress-100"></span>
+</nav>
+```
+
+</div>
+
+| Utility | Purpose |
+| --- | --- |
+| icon-menu / icon-to-close | Select the two shapes. |
+| icon-progress-0 / icon-progress-100 | Set the endpoint, including the static SVG. |
+| icon-transition | Animate using the inherited policy, initially default. |
+| icon-transition-quiet | Animate using the local quiet preset. |
+| icon-preset-navigation | Set the inherited policy. |
+| icon-transition-none | Switch instantly. |
+
+## Editor completion and scale
+
+Vite writes concrete Tailwind utilities into neui-icons.generated.css at the application root on startup and build. Import that physical file after Tailwind. Point Tailwind CSS IntelliSense at the application's CSS entry if your workspace has several. Keep the generated file visible to the editor. Set cssFile and adjust the import together for a custom path.
+
+Each shape creates two utilities. Each policy creates two more. Only exceptional pairs need entries. The generated registry grows with the declared shapes and exceptions. Avoid registering large unused icon sets. Each independently animated element needs its own mask, so benchmark simultaneous motion on target devices.
+
+## Runtime and fallback
+
+A small module loads the native painter when supported. If registration fails or the browser lacks Paint Worklet, a lazy Canvas module writes PNG masks during transitions. Static CSS uses SVG endpoints before loading, when both modules fail and without script execution. Reduced motion skips the transition. Use the progress utilities for portable state changes. Direct frame scrubbing through JS, scroll timelines and inherited progress are outside the PNG adapter's contract.
+
+Host the generated neui-icons directory alongside the application. Allow same-origin modules and data images under your content policy. Revalidate these stable filenames on deploy. The fallback runs on the main thread and encodes each active mask at the device pixel ratio.

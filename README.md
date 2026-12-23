@@ -6,6 +6,9 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 | --- | --- |
 | [@neui-tools/morph](./packages/morph) | Управляемые React-формы по JSON Schema. [Пример в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-morph--docs) |
 | [@neui-tools/morph-branching](./packages/morph-branching) | Опциональные модули для выбора веток схемы и восстановления черновиков. |
+| [@neui-tools/icons](./packages/icons) | SVG-маски, пресеты переходов и автодополнение Tailwind. [Примеры Icons](https://bracketedrebels.github.io/neui/?path=/docs/utilities-icons--docs) |
+| [@neui-tools/icon-transition-dissolve](./packages/icon-transition-dissolve) | Мозаичное растворение маски. |
+| [@neui-tools/icon-transition-shift](./packages/icon-transition-shift) | Горизонтальная смена иконок. |
 | [@neui-tools/focus-tracker](./packages/focus-tracker) | Координаты сфокусированного потомка и его контейнеров в CSS. |
 | [@neui-tools/i18n](./packages/i18n) | Маркировка строк в TypeScript, удаление тегов в Vite и извлечение каталогов для i18next. [I18N в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-i18n--docs) |
 | [@neui-tools/leaving](./packages/leaving) | CSS-переходы при удалении React-элементов, включая раскрывающиеся блоки и списки со стабильными ключами. |
@@ -18,7 +21,7 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 В каталоге Vite-приложения с `package.json` запустите [NeUI CLI](https://bracketedrebels.github.io/neui/?path=/docs/utilities-cli--docs) с Node.js 24+ и npm. Оставьте в команде только нужные утилиты.
 
 ```sh
-npx @neui-tools/cli add i18n leaving landscape focus-tracker
+npx @neui-tools/cli add i18n leaving landscape focus-tracker icons
 ```
 
 В npm workspaces запускайте команду из каталога приложения. CLI обновит его зависимости и настройки, а для неоднозначных конфигураций выведет инструкции.
@@ -60,6 +63,8 @@ CI выполняет эти проверки для pull request и показ�
 При изменении пакета добавьте в PR описание через `npm run changeset`. Для каждого изменившегося пакета CI применяет наибольший указанный уровень SemVer, по умолчанию `patch`. Новый пакет начинает с версии из своего `package.json`. Изменения, которые уже вошли в релиз, повторно не учитываются. Актуальные выпущенные версии хранятся в `release.json` на GitHub и в npm. CI подставляет версию в архив при упаковке, поэтому для релиза достаточно одного слияния.
 
 GitHub Release создаётся при изменении хотя бы одного пакета. После общих проверок GitHub Release и деплой Storybook на Pages запускаются параллельно. Сбой Pages можно повторить отдельно от публикации пакета. В релиз с тегом `neui-release-<SHA>` входят манифест и npm-архивы изменившихся пакетов. Отдельный workflow **Deploy release to npm** запускается на этом теге, скачивает приложенные архивы, сверяет SHA-512 и отправляет их в npm через OIDC.
+
+Если новый пакет объявляет `neui.manualFirstPublish`, первый архив отмечается в release.json как `manual`. Владелец скачивает соответствующий .tgz из GitHub Release, сверяет SHA-512 с integrity, выполняет `npm publish ./имя-архива.tgz --access public` и настраивает trusted publisher. Последующие версии публикуются автоматически.
 
 Для GitHub Pages источником публикации должен быть **GitHub Actions**. В npm trusted publisher каждого пакета указывает на `bracketedrebels/neui`, файл `release.yml`, без environment. При сбое можно повторить задачу в Actions. Для повторной отправки уже созданного релиза используйте `gh workflow run release.yml --ref <тег-релиза>`. Совпадающая версия с тем же SHA-512 пропускается. Если более новая версия уже опубликована, восстановленная старая получает тег `backfill`, а `latest` продолжает указывать на новую.
 

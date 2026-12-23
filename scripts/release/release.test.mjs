@@ -86,3 +86,31 @@ test('independent deliverables, version selection and exact release tarball', t 
   assert.deepEqual(plan('base.json', 'newer.json'), ['release=true', 'storybook=false'])
   assert.deepEqual(plan('newer.json', 'base.json'), ['release=false', 'storybook=true'])
 })
+
+test('manual flag is limited to the first release of an opted-in package', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'neui-manual-'))
+  try {
+    const git = (...args) => execFileSync('git', args, {cwd,encoding:'utf8'}).trim()
+    git('init','-q')
+    const save = (path, data) => writeFileSync(join(cwd,path),JSON.stringify(data))
+    const commit = () => {
+      git('add','packages')
+      git('-c','user.name=CI','-c','user.email=ci@example.org','commit','-qm','fixture')
+      return git('rev-parse','HEAD')
+    }
+    mkdirSync(join(cwd,'packages/ui'),{recursive:true})
+    mkdirSync(join(cwd,'apps/storybook/storybook-static'),{recursive:true})
+    save('packages/ui/package.json',{name:'ui',version:'0.1.0',neui:{manualFirstPublish:true}})
+    save('previous.json',{commit:commit(),packages:{}})
+    const run = name => execFileSync(process.execPath,[script(name),...(name==='snapshot'?['current.json']:['previous.json','previous.json','current.json','out'])],{cwd,env:{...process.env,GITHUB_OUTPUT:join(cwd,'outputs'),GITHUB_STEP_SUMMARY:join(cwd,'summary')}})
+    for(const manual of [true,false]){
+      save('packages/ui/data.json',{manual})
+      commit()
+      run('snapshot')
+      run('plan')
+      const release=JSON.parse(readFileSync(join(cwd,'out/release.json')))
+      assert.equal(!!release.assets[0].manual,manual)
+      save('previous.json',release)
+    }
+  } finally {rmSync(cwd,{recursive:true,force:true})}
+})
