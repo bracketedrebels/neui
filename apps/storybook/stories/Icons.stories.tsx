@@ -16,6 +16,8 @@ function Gallery() {
     ['Play → Pause', 'icon-play icon-to-pause icon-transition'],
     ['Local shift', 'icon-play icon-to-pause icon-transition-quiet'],
     ['Instant', 'icon-menu icon-to-close icon-transition-none'],
+    ['Heroicons → Lucide', 'icon-heroicons-play-solid icon-to-lucide-pause icon-transition'],
+    ['Custom SVG → Lucide', 'icon-mark icon-to-lucide-camera icon-transition'],
   ]
   return (
     <section className="grid gap-5 p-4 text-slate-800" aria-label="Icon presets">

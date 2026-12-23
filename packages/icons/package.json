@@ -18,7 +18,11 @@
       "types": "./vite.d.ts",
       "import": "./vite.js"
     },
-    "./starter.css": "./starter.css"
+    "./starter.css": "./starter.css",
+    "./svg": {
+      "types": "./svg.d.ts",
+      "import": "./svg.js"
+    }
   },
   "files": [
     "*.js",
@@ -60,6 +64,8 @@
   },
   "dependencies": {
     "svgpath": "2.7.3",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "saxes": "6.0.0",
+    "postcss": "8.5.33"
   }
 }

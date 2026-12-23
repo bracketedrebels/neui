@@ -7,6 +7,7 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 | [@neui-tools/morph](./packages/morph) | Управляемые React-формы по JSON Schema. [Пример в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-morph--docs) |
 | [@neui-tools/morph-branching](./packages/morph-branching) | Опциональные модули для выбора веток схемы и восстановления черновиков. |
 | [@neui-tools/icons](./packages/icons) | SVG-маски, пресеты переходов и автодополнение Tailwind. [Примеры Icons](https://bracketedrebels.github.io/neui/?path=/docs/utilities-icons--docs) |
+| [@neui-tools/icons-iconify](./packages/icons-iconify) | Локальные коллекции Iconify для переходов между иконками. |
 | [@neui-tools/icon-transition-dissolve](./packages/icon-transition-dissolve) | Мозаичное растворение маски. |
 | [@neui-tools/icon-transition-shift](./packages/icon-transition-shift) | Горизонтальная смена иконок. |
 | [@neui-tools/focus-tracker](./packages/focus-tracker) | Координаты сфокусированного потомка и его контейнеров в CSS. |

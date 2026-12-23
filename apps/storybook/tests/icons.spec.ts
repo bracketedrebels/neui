@@ -69,3 +69,15 @@ test('Icons · pending import keeps the selected SVG and reduced motion stays im
   await toggle.click()
   await expect(icon).toHaveCSS('mask-image', before)
 })
+
+test('Icons · CSS selects the same collection entries for both renderers', async ({ request }) => {
+  for (const file of ['paint.js', 'fallback.js']) {
+    const response = await request.get('./neui-icons/' + file)
+    expect(response.ok()).toBe(true)
+    const source = await response.text()
+    expect(source).toContain('heroicons-play-solid')
+    expect(source).toContain('lucide-pause')
+    expect(source).not.toContain('lucide-bike')
+    expect(source).not.toContain('heroicons-home-solid')
+  }
+})

@@ -1,5 +1,9 @@
-/** SVG path data on a square viewBox starting at the origin. Strings use a filled 24-unit viewBox. */
-export type Icon = string | { path: string; size?: number; strokeWidth?: number; fillRule?: CanvasFillRule }
+/** Inline SVG, a file relative to Vite root or path data on a square viewBox. Strings use a filled 24-unit viewBox. */
+export type Icon =
+  | string
+  | { svg: string }
+  | { file: string }
+  | { path: string; size?: number; strokeWidth?: number; fillRule?: CanvasFillRule }
 /** Named geometry available in templates. */
 export type Icons = Record<string, Icon>
 /** Portable operations shared by a Paint Worklet and a 2D context. */

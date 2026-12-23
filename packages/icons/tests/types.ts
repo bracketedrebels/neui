@@ -1,3 +1,4 @@
+import { svg } from '../svg.js'
 import { defineIcons, definePreset, defineTransition, crossfade } from '../index.js'
 import { neuiIcons } from '../vite.js'
 
@@ -17,3 +18,4 @@ neuiIcons({ icons, presets: { navigation: preset } })
 definePreset({ pairs: [] })
 // @ts-expect-error The worklet cannot access the DOM.
 defineTransition(({ ctx }) => ctx.canvas)
+neuiIcons({ icons: { logo: svg('./logo.svg'), symbol: svg('<svg/>') } })

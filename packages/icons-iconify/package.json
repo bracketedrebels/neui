@@ -1,0 +1,42 @@
+{
+  "name": "@neui-tools/icons-iconify",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Build-time adapter for local Iconify collections and SVG mask presets.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bracketedrebels/neui.git",
+    "directory": "packages/icons-iconify"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "neui": {
+    "install": {
+      "version": 1,
+      "dependency": "dependencies"
+    },
+    "manualFirstPublish": true
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext tests/types.ts"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@iconify/utils": "3.1.8",
+    "@iconify/types": "2.0.0"
+  }
+}
