@@ -10,7 +10,7 @@ import {
   bounceFS,
   filterFS,
 } from './shaders.js'
-import { emission, intervals, layout, padding } from './material.js'
+import { activeLights, emission, intervals, layout, padding } from './material.js'
 import { screenGrid } from './grid.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
@@ -189,9 +189,10 @@ export function renderer(target) {
       grid = screenGrid(atlas.tiles, w, h, limit)
       const curve = upload(1, atlas.aw, atlas.ah)
       if (sampled.length) {
-        const geometry = JSON.stringify(sampled.map((g) => g.geomKey))
+        const originals = sampled.map((g) => g.source ?? g)
+        const geometry = JSON.stringify(originals.map((g) => g.geomKey))
         let count = 0
-        sampled.forEach((g, i) => {
+        originals.forEach((g, i) => {
           atlas.tiles[i].first = count
           count += g.segments.length
         })
@@ -202,7 +203,7 @@ export function renderer(target) {
           if (height > limit) throw Error('Too many path segments')
           const data = new Float32Array(width * height * 4)
           let offset = 0
-          for (const g of sampled)
+          for (const g of originals)
             g.paths.forEach(({ first, last }, path) => {
               for (let i = first; i <= last; i++) {
                 const [x, y, u, v, d, k] = g.segments[i]
@@ -222,10 +223,20 @@ export function renderer(target) {
         gl.enable(gl.SCISSOR_TEST)
         atlas.tiles.forEach((a, i) => {
           gl.scissor(a.u, a.v, a.tw, a.th)
-          gl.uniform1i(loc.first, a.first)
           gl.uniform1f(loc.pad, a.pad)
           gl.uniform2f(loc.translation, a.u - a.x, a.v - a.y)
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sampled[i].segments.length)
+          const g = sampled[i]
+          if (g.source) {
+            g.paths.forEach((p, index) => {
+              gl.uniform1i(loc.first, a.first + p.from)
+              gl.uniform3f(loc.clipRun, p.start, p.end, index)
+              gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, p.last - p.first + 1)
+            })
+          } else {
+            gl.uniform1i(loc.first, a.first)
+            gl.uniform3f(loc.clipRun, 0, 0, -1)
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.segments.length)
+          }
         })
         gl.disable(gl.SCISSOR_TEST)
         gl.disable(gl.DEPTH_TEST)
@@ -243,14 +254,23 @@ export function renderer(target) {
         return
       }
       const a = atlas.tiles[tileIndex++]
-      meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, +g.closed, g.width, g.z, g.edge, g.bevel)
+      meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, g.source?.closed ? 2 : +g.closed, g.width, g.z, g.edge, g.bevel)
       for (const l of g.lamps) meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
       meta.push(g.end, g.shape, ranges.length / 8, g.whole ? -g.paths.length : g.paths.length)
       // Offset filaments terminate along the wall normal, even on a round support cap.
       for (const p of g.paths) {
         const a = g.segments[p.first],
           b = g.segments[p.last]
-        ranges.push(p.start, p.end, +p.left, +p.right, -a[3] / a[4], a[2] / a[4], -b[3] / b[4], b[2] / b[4])
+        ranges.push(
+          p.start,
+          p.end,
+          p.before ? -p.before : +p.left,
+          p.after ? -p.after : +p.right,
+          -a[3] / a[4],
+          a[2] / a[4],
+          -b[3] / b[4],
+          b[2] / b[4],
+        )
       }
     })
     const rows = Math.max(1, items.length + Math.ceil(ranges.length / 32))
@@ -288,6 +308,19 @@ export function renderer(target) {
           gl.uniform4f(loc.lamp, lamp.r, lamp.in, lamp.out, lamp.offset)
           gl.uniform4f(loc.lightColor, ...lamp.color, lamp.power)
           gl.uniform1f(loc.softness, lamp.soft)
+          if (g.source) {
+            gl.bindVertexArray(null)
+            activeLights(g, lamp, (p, index, grid) => {
+              const begin = first + p.from
+              gl.uniform1i(loc.visibleRun, index)
+              gl.uniform2i(loc.run, begin, begin + p.last - p.first + 1)
+              gl.uniform4f(loc.grid, grid.start, grid.span, grid.pitch, grid.total)
+              gl.uniform1i(loc.cell, grid.first)
+              gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, grid.count)
+            })
+            continue
+          }
+          gl.uniform1i(loc.visibleRun, -1)
           if (g.paths.length === 1) {
             // A continuous stroke needs just one clipped sampling grid per lamp.
             const grid = emission(g, lamp)

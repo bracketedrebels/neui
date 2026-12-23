@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import postcss from 'postcss'
-import { policy } from './src/policy.mjs'
+import { defaults, policy } from './src/policy.mjs'
 export function extract(css) {
   let opts,
     prefix = ''
@@ -21,7 +21,26 @@ export function extract(css) {
   const result = policy(opts)
   return { ...result, marker: prefix ? prefix + ':ls' : 'ls' }
 }
-export function neuiLandscape({ canvasId = 'neui-landscape', entry, auto = true } = {}) {
+export function gap(name = 'gap') {
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) throw Error('Invalid gap name ' + name)
+  return { marker: 'ls-' + name, at: '--ls-' + name + '-at', len: '--ls-' + name + '-len' }
+}
+
+export function neuiLandscape({ modifiers = [], canvasId = 'neui-landscape', entry, auto = true } = {}) {
+  const used = new Set()
+  for (const { marker, at, len } of modifiers) {
+    if (
+      typeof marker !== 'string' ||
+      !/^[a-z][a-z0-9-]*$/.test(marker) ||
+      ![at, len].every((key) => /^--ls-[a-z][a-z0-9-]*$/.test(key))
+    )
+      throw Error('Invalid interval modifier')
+    for (const key of [marker, at, len]) {
+      if (used.has(key) || key === 'ls' || (key !== marker && Object.hasOwn(defaults, key.slice(5))))
+        throw Error('Conflicting interval modifier ' + key)
+      used.add(key)
+    }
+  }
   let path
   return {
     name: 'landscape-contract',
@@ -55,7 +74,17 @@ export function neuiLandscape({ canvasId = 'neui-landscape', entry, auto = true 
       const p = extract(path ? readFileSync(path, 'utf8') : '')
       const a = (parseFloat(p.fixed['sun-angle']) * Math.PI) / 180
       return (
-        'export const config=' +
+        'export const modifiers=' +
+        JSON.stringify(
+          modifiers.length
+            ? modifiers.map(({ marker, at, len }) => ({
+                marker: p.marker.slice(0, -2) + marker,
+                at: at.slice(5),
+                len: len.slice(5),
+              }))
+            : null,
+        ) +
+        ';export const config=' +
         JSON.stringify({ ...p, canvasId }) +
         ';export const wholePath=' +
         ('end-scope' in p.fixed

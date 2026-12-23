@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
 import './landscape.css'
 
@@ -14,7 +15,28 @@ export function GapDemo() {
   const [running, run] = useState(false)
   const [report, reportRun] = useState('')
   const path = count === 1 ? single : count === 2 ? pair : small
-  const d = path(start, length)
+  const [mode, setMode] = useState('Interval')
+  const [at, setAt] = useState(0)
+  const [span, setSpan] = useState(100)
+  const interval = mode !== 'Rewrite SVG'
+  const d = interval ? path(0, 0) : path(start, length)
+  const marker = !interval
+    ? 'ls'
+    : mode === 'Three gaps'
+      ? 'ls ls-gap ls-gap-2 ls-gap-2-at-[40%] ls-gap-2-len-[10%] ls-gap-3 ls-gap-3-at-[70%] ls-gap-3-len-[10%]'
+      : 'ls ls-gap'
+  const style = {
+    '--ls-lamp-1-at': at + '%',
+    '--ls-lamp-1-len': span + '%',
+    ...(interval && { '--ls-gap-at': start + '%', '--ls-gap-len': length + '%' }),
+  } as CSSProperties
+  const snippet = interval
+    ? marker +
+      '\n' +
+      Object.entries(style)
+        .map(([k, v]) => k + ': ' + v + ';')
+        .join('\n')
+    : d
 
   useEffect(() => {
     const root = host.current!
@@ -81,9 +103,13 @@ export function GapDemo() {
         const joined = position * period < 100
         const size = joined ? 0 : (length * (1 - Math.cos(phase))) / 2
         const at = (100 - size) * (0.5 + 0.45 * Math.sin(phase))
-        node.setAttribute('d', path(at, size))
+        if (interval) {
+          node.style.setProperty('--ls-gap-at', at + '%')
+          node.style.setProperty('--ls-gap-len', size + '%')
+        } else node.setAttribute('d', path(at, size))
       })
-      if (code.closest('details')?.open) code.textContent = paths[0].getAttribute('d')
+      if (code.closest('details')?.open)
+        code.textContent = interval ? marker + '\n' + paths[0].style.cssText : paths[0].getAttribute('d')
       id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
@@ -91,10 +117,15 @@ export function GapDemo() {
     return () => {
       document.removeEventListener('visibilitychange', interrupt)
       cancelAnimationFrame(id)
-      paths.forEach((node) => node.setAttribute('d', d))
-      code.textContent = d
+      paths.forEach((node) => {
+        if (interval) {
+          node.style.setProperty('--ls-gap-at', start + '%')
+          node.style.setProperty('--ls-gap-len', length + '%')
+        } else node.setAttribute('d', d)
+      })
+      code.textContent = snippet
     }
-  }, [running, count, length, path, d])
+  }, [running, count, length, path, d, interval, start, snippet, marker])
 
   return (
     <section className="ls-lesson" data-example="gap-motion" aria-label="Moving gap">
@@ -104,7 +135,8 @@ export function GapDemo() {
             {Array.from({ length: count }, (_, i) => (
               <path
                 key={i}
-                className="ls"
+                className={marker}
+                style={style}
                 d={d}
                 transform={
                   count === 1
@@ -120,7 +152,32 @@ export function GapDemo() {
         <canvas ref={canvas} aria-hidden="true" />
       </div>
       <div className="ls-note">
-        Move the cut along the original curve. Set its length to zero to reconnect the stroke.
+        Move the first cut or slide the lamp through it. In interval mode the lamp keeps its original position.
+      </div>
+      <div className="ls-switch">
+        <label>
+          Geometry{' '}
+          <select
+            aria-label="Geometry"
+            value={mode}
+            disabled={running}
+            onChange={(e) => {
+              const next = e.target.value
+              setMode(next)
+              reportRun('')
+              if (next === 'Three gaps') {
+                setStart(10)
+                setLength(10)
+                setAt(35)
+                setSpan(20)
+              }
+            }}
+          >
+            <option>Interval</option>
+            <option>Three gaps</option>
+            <option>Rewrite SVG</option>
+          </select>
+        </label>
       </div>
       <div className="ls-fields">
         <label>
@@ -149,6 +206,36 @@ export function GapDemo() {
             disabled={running}
             onChange={(e) => {
               setLength(+e.target.value)
+              reportRun('')
+            }}
+          />
+        </label>
+        <label>
+          <span>
+            Lamp start <output>{at}%</output>
+          </span>
+          <input
+            type="range"
+            aria-label="Lamp start"
+            disabled={running}
+            value={at}
+            onChange={(e) => {
+              setAt(+e.target.value)
+              reportRun('')
+            }}
+          />
+        </label>
+        <label>
+          <span>
+            Lamp length <output>{span}%</output>
+          </span>
+          <input
+            type="range"
+            aria-label="Lamp length"
+            disabled={running}
+            value={span}
+            onChange={(e) => {
+              setSpan(+e.target.value)
               reportRun('')
             }}
           />
@@ -185,15 +272,18 @@ export function GapDemo() {
       <output className="ls-rate">{running && !report ? 'Warming up…' : report}</output>
       <div className="ls-foot">
         <details>
-          <summary>Live SVG · first curve</summary>
+          <summary>{interval ? 'Live CSS' : 'Live SVG'} · first curve</summary>
           <pre>
-            <code ref={source}>{d}</code>
+            <code ref={source}>{snippet}</code>
           </pre>
         </details>
         <button
           disabled={running}
           onClick={() => {
             setCount(1)
+            setMode('Interval')
+            setAt(0)
+            setSpan(100)
             setStart(38)
             setLength(24)
             reportRun('')

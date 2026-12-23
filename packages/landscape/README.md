@@ -51,6 +51,37 @@ Use square brackets for a literal value such as `ls-lamp-2-at-[25%]` and parenth
 
 For either lamp, `ls-lamp-2-span-[25%_50%]` starts at 25% and illuminates the next 50% of the path. The underscore separates start and length. Use `ls-lamp-2-span-full` for 0% and 100%. Replace `2` with `1` for the first lamp. Both span forms are disabled if either start or length has a fixed value or a restricted scale.
 
+## Excluding intervals
+
+Register interval modifiers in your existing Vite plugin. Each name enables one independent cut per support.
+
+```ts
+import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
+
+neuiLandscape({
+  entry: 'src/style.css',
+  modifiers: [gap(), gap('gap-2'), gap('gap-3')],
+})
+```
+
+For Tailwind utilities, add the matching names after the Landscape plugin in the entry stylesheet. A single default cut needs only `gap()` and `@plugin "@neui-tools/landscape/gap";`. The usual Tailwind prefix applies to all classes.
+
+```css
+@plugin "@neui-tools/landscape/gap" {
+  names: gap, gap-2, gap-3;
+}
+```
+
+```html
+<div class="ls ls-gap ls-gap-at-[10%] ls-gap-len-[10%]
+               ls-gap-2 ls-gap-2-at-[40%] ls-gap-2-len-[10%]
+               ls-gap-3 ls-gap-3-at-[70%] ls-gap-3-len-[10%]"></div>
+```
+
+With plain CSS, keep the marker classes and set `--ls-gap-at` and `--ls-gap-len` on the support. Both default to `0%`, accept percentages from 0 to 100 and support native transitions such as `transition: --ls-gap-len 200ms ease`. A zero length leaves the support intact.
+
+All cuts use the original arc length. Overlapping cuts merge. Open paths clip at the end and closed loops wrap. With three separate 10% cuts, 70% of the support remains. A point lamp still takes the full transition time and goes dark inside each cut. A longer lamp can light both sides at once. Use `--ls-end-scope: stroke` to taper each exposed tip.
+
 ## Build policy
 
 Use Vite 7.2+ or 8. The plugin also works without Tailwind when using plain CSS properties. For a prefixed or restricted build, replace the CLI stylesheet import with the block below and point Vite at the file containing that block.

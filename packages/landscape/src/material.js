@@ -149,14 +149,45 @@ export function emission(g, lamp) {
     L = g.L
   const n = Math.min(1800, Math.ceil(L / Math.max(1.8, Math.min(g.z < 0 && g.end ? 3 : 5, r * 0.14)))),
     pitch = L / n
-  const start = g.closed && len === 1 ? 0 : at * L,
-    span = Math.max(0, g.closed ? len * L : Math.min(len * L, L - start))
+  const closed = g.source?.closed ?? g.closed
+  const start = closed && (len === 1 || at === 1) ? 0 : at * L,
+    span = Math.max(0, closed ? len * L : Math.min(len * L, L - start))
   const first = Math.floor(start / pitch),
     count = span ? Math.ceil((start + span) / pitch) - first : 1
   const total = 0.44 * (span / Math.max(4, r * 0.36) + 1)
   return { start, span, first, count, pitch, total }
 }
+// Keep the emission grid and energy density anchored to the original path.
+// A finite lamp can illuminate several runs at once. A point in a gap emits nothing.
+export function activeLights(g, lamp, visit) {
+  const { start, span, pitch, total } = emission(g, lamp)
+  for (let i = 0; i < g.paths.length; i++) {
+    const p = g.paths[i]
+    for (let shift = 0; shift <= (start + span > g.L ? g.L : 0); shift += g.L) {
+      const a = Math.max(p.start, start - shift)
+      const b = Math.min(p.end, start + span - shift)
+      if (span ? b <= a : b < a) continue
+      const first = Math.floor(a / pitch)
+      const count = span ? Math.ceil(b / pitch) - first : 1
+      visit(p, i, { start: a, span: b - a, pitch, first, count, total: span ? (total * (b - a)) / span : total })
+      if (!span) return
+    }
+  }
+}
 export function intervals(g, lamp, emit) {
+  if (g.source) {
+    activeLights(g, lamp, (p, index, { start, span, first, count, pitch, total }) => {
+      let j = p.first
+      for (let i = 0; i < count; i++) {
+        const a = Math.max(start, (first + i) * pitch)
+        const b = Math.min(start + span, (first + i + 1) * pitch)
+        const s = (a + b) * 0.5
+        while (j < p.last && s >= g.segments[j + 1][5]) j++
+        emit(j, s, span ? (total * (b - a)) / span : total, p)
+      }
+    })
+    return
+  }
   const { start, span, first, count, pitch, total } = emission(g, lamp)
   const L = g.L
   // Never let the midpoint of a moving interval jump between disconnected strokes.

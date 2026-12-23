@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import remarkGfm from 'remark-gfm'
 import { neuiLeaving } from '@neui-tools/leaving/vite'
 
-import { neuiLandscape } from '@neui-tools/landscape/vite'
+import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
 
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
@@ -31,6 +31,7 @@ const config: StorybookConfig = {
     },
     plugins: [...(config.plugins ?? []), neuiI18n(), neuiFocusTracker(), previewIcons(), tailwindcss(), neuiLeaving(), neuiLandscape({
       auto: false,
+      modifiers: [gap(), gap('gap-2'), gap('gap-3')],
     })],
   }),
 }

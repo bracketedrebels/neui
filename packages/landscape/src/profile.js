@@ -18,7 +18,9 @@ export function rasterTaper(g, q) {
 export function taper(g, s, path) {
   if (g.closed || !(g.end > 0)) return 1
   const p = g.whole ? null : (path ?? (g.paths && g.paths[strokeIndex(g.paths, s)]))
-  const d = p ? Math.min(p.left ? s - p.start : Infinity, p.right ? p.end - s : Infinity) : Math.min(s, g.L - s)
+  const d = p
+    ? Math.min(s - p.start + (p.left ? 0 : (p.before ?? Infinity)), p.end - s + (p.right ? 0 : (p.after ?? Infinity)))
+    : Math.min(s, g.L - s)
   const u = Math.max(0, Math.min(1, d / g.end))
   if (!g.shape || u === 0 || u === 1) return u
   const n = 2 ** Math.abs(g.shape)
