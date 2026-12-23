@@ -1,3 +1,4 @@
+import { GapDemo } from './landscape/GapDemo'
 import { Meta } from '@storybook/addon-docs/blocks'
 import * as Stories from './Landscape.stories'
 import { LandscapeExample, LandscapeShowcase } from './landscape/LandscapeExample'
@@ -59,6 +60,14 @@ End measures distance along the curve from its tips. Zero disables tapering. At 
 An SVG move can leave a gap. The default `path` mode uses the first and last ends of the full path. In `stroke` mode each free end tapers. Joined tips, T junctions and closed strokes keep their height.
 
 <LandscapeExample example="gaps" />
+
+## Moving a gap
+
+The sliders edit the SVG `d` attribute in JavaScript. Both percentages refer to the original arc length. The gap stops at the end of the path. An interior cut produces two cubic strokes with independent tips. Open **Live SVG** to inspect the first path.
+
+<GapDemo />
+
+**Run** sweeps the gap along each curve, opening it up to the selected length and closing it again. The starting positions are staggered. After a one-second warmup, the next six seconds measure page animation callbacks and completed Landscape updates with fresh geometry. Compare 32 and 64 paths on the same device. At 60 Hz, look for both rates near 60 FPS. The scene restores your manual cut after the run.
 
 ## Positioning a filament
 
