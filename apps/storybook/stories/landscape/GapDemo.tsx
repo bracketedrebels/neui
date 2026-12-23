@@ -13,7 +13,7 @@ export function GapDemo() {
   const [length, setLength] = useState(24)
   const [running, run] = useState(false)
   const [report, reportRun] = useState('')
-  const path = count === 1 ? single : small
+  const path = count === 1 ? single : count === 2 ? pair : small
   const d = path(start, length)
 
   useEffect(() => {
@@ -109,7 +109,9 @@ export function GapDemo() {
                 transform={
                   count === 1
                     ? undefined
-                    : `translate(${(i % 8) * 50} ${((Math.floor(i / 8) + 0.5) * 1440) / count - 11.25})`
+                    : count === 2
+                      ? `translate(100 ${90 * i})`
+                      : `translate(${(i % 8) * 50} ${((Math.floor(i / 8) + 0.5) * 1440) / count - 11.25})`
                 }
               />
             ))}
@@ -165,6 +167,7 @@ export function GapDemo() {
             }}
           >
             <option>1</option>
+            <option>2</option>
             <option>32</option>
             <option>64</option>
           </select>
@@ -255,4 +258,5 @@ function cut(scale: number) {
 }
 
 const single = cut(1)
+const pair = cut(0.5)
 const small = cut(1 / 8)
