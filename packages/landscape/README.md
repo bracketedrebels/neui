@@ -47,6 +47,8 @@ const scene = mountLandscape(document.querySelector('.scene'), {
 
 For scrolling forms, use equal circular corner radii and keep the label cut on the straight part of the top edge. This lets recessed frames render in narrow strips along their outlines. The automatic canvas retains identical frames, including a stationary outline around scrolling content. Supplied canvases repaint on invalidation.
 
+The scene root dispatches `landscape:beforemeasure` just before reading layout. A binding can update stale insets here if a script scrolled the page in an earlier animation callback. Write only changed values to avoid scheduling redundant frames.
+
 ## Tailwind lamp utilities
 
 Use square brackets for a literal value such as `ls-lamp-2-at-[25%]` and parentheses for a CSS variable such as `ls-lamp-2-at-(--start)`. The same syntax works for other unrestricted numeric and colour utilities.

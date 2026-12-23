@@ -231,7 +231,14 @@ test('scrolling between two pinned edges retains the lit frame without sampling 
     try {
       const before = node.querySelector('[data-choice-index]')!.getAttribute('data-choice-index')
       for (const y of [1196, 1340, 2252, 4268, 4652]) {
-        window.scrollTo(0, y)
+        // A JS scroller can move the page in an earlier animation callback.
+        // Queue a scene update for that same frame, before the next scroll event.
+        const moved = new Promise<void>(resolve => requestAnimationFrame(() => {
+          window.scrollTo(0, y)
+          resolve()
+        }))
+        node.setAttribute('data-scroll-step', String(y))
+        await moved
         await frame()
         await frame()
       }
@@ -241,6 +248,7 @@ test('scrolling between two pinned edges retains the lit frame without sampling 
       gl.drawArrays = draw
       gl.drawArraysInstanced = instanced
       SVGGeometryElement.prototype.getPointAtLength = sample
+      node.removeAttribute('data-scroll-step')
     }
   })
   expect(stats).toEqual({ points: 0, draws: 0, changed: true })

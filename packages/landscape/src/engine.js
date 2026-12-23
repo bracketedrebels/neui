@@ -237,6 +237,9 @@ export function mount(root, report, exec = executor(), supplied) {
     busy = true
     pending = false
     try {
+      // Let layout bindings synchronise their CSS inputs with this snapshot.
+      root.dispatchEvent(new Event('landscape:beforemeasure'))
+      if (dead) return
       const start = performance.now(),
         canvas = target,
         rect = canvas.getBoundingClientRect(),

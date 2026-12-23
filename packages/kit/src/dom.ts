@@ -37,6 +37,7 @@ function install(doc: Document) {
   const records = new Map<HTMLElement, ReturnType<typeof observeRidge>>()
   const visible = new Set<HTMLElement>()
   let frame = 0
+  let pageY = win.scrollY
   let scrolling: Element | null = null
   let release = 0
 
@@ -48,6 +49,7 @@ function install(doc: Document) {
   function scroll() {
     // Scroll events run before animation callbacks. A scene may already have
     // requested its frame, even when it mounted after the field bindings.
+    pageY = win.scrollY
     if (frame) win.cancelAnimationFrame(frame)
     const active = doc.activeElement?.closest(selector) ?? null
     if (active !== scrolling) {
@@ -60,6 +62,12 @@ function install(doc: Document) {
       release = win.setTimeout(stopScroll, 100)
     }
     flush()
+  }
+
+  function beforeMeasure() {
+    // A scrollTo in an earlier animation callback updates the DOM immediately,
+    // but its scroll event won't run until the next rendering opportunity.
+    if (win.scrollY !== pageY) scroll()
   }
 
   function flush() {
@@ -120,6 +128,7 @@ function install(doc: Document) {
   })
   changes.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-theme'] })
   win.addEventListener('scroll', scroll, { capture: true, passive: true })
+  doc.addEventListener('landscape:beforemeasure', beforeMeasure, true)
   doc.addEventListener('focusin', stopScroll)
   win.addEventListener('resize', schedule)
   flush()
@@ -127,6 +136,7 @@ function install(doc: Document) {
     changes.disconnect()
     intersection.disconnect()
     win.removeEventListener('scroll', scroll, true)
+    doc.removeEventListener('landscape:beforemeasure', beforeMeasure, true)
     doc.removeEventListener('focusin', stopScroll)
     stopScroll()
     win.removeEventListener('resize', schedule)
