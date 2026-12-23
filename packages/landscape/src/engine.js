@@ -110,6 +110,12 @@ export function reader(el) {
   const style = getComputedStyle(el)
   return (k) => {
     if (k in fixed) return fixed[k]
+    // Serialized pixel values lose precision on a long scroller. A fixed
+    // header must land at the same coordinate on either side of 1000px.
+    if ((k === 'inset-top' || k === 'inset-bottom') && !scales[k]) {
+      const length = el.computedStyleMap?.().get('--ls-' + k)
+      if (length?.unit === 'px') return length.value
+    }
     const v = style.getPropertyValue('--ls-' + k).trim()
     if (scales[k])
       return scales[k].find((n) => token(n) === v) ?? (scales[k].includes(defaults[k]) ? defaults[k] : scales[k][0])
@@ -118,7 +124,8 @@ export function reader(el) {
 }
 export function mount(root, report, exec = executor(), supplied) {
   let gpu = null,
-    previousKey
+    previousKey,
+    presented
   let motion = false,
     target,
     auto,
@@ -136,6 +143,7 @@ export function mount(root, report, exec = executor(), supplied) {
     event.preventDefault()
   }
   function restore() {
+    presented = undefined
     // All GPU resources were invalidated, but the solved fields are still valid.
     gpu = renderer(target)
     ctx = gpu?.context || target.getContext('2d')
@@ -177,6 +185,7 @@ export function mount(root, report, exec = executor(), supplied) {
       auto = null
     }
     target = el
+    presented = undefined
     try {
       gpu = renderer(el)
     } catch (e) {
@@ -281,7 +290,8 @@ export function mount(root, report, exec = executor(), supplied) {
         fallback = false
       if (!reused) {
         const boxes = zones(input, sag, W, H, full)
-        fields = await Promise.all(boxes.map((b) => exec.run(b)))
+        // Pure grooves have a flat field, independent of their scroll position.
+        fields = boxes.length ? await Promise.all(boxes.map((b) => exec.run(b))) : emptyFields
         fallback = !full && sag > 0 && fields.some((f) => f.leak || f.err >= 0.0004)
         if (fallback) fields = await Promise.all(zones(input, sag, W, H, true).map((b) => exec.run(b)))
       }
@@ -290,6 +300,7 @@ export function mount(root, report, exec = executor(), supplied) {
         w = Math.round(W * devicePixelRatio),
         h = Math.round(H * devicePixelRatio)
       if (canvas.width !== w || canvas.height !== h) {
+        presented = undefined
         canvas.width = w
         canvas.height = h
       }
@@ -304,10 +315,18 @@ export function mount(root, report, exec = executor(), supplied) {
         bounce: +scene('bounce'),
         filter: +scene('blur'),
       }
-      if (gpu?.context) gpu(ctx, fields, items, settings, W, H)
-      else {
-        ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
-        paint(ctx, fields, items, settings, debug, gpu, W, H)
+      // Two sticky ends can hold a contour perfectly still while its content
+      // scrolls. Only our private, retained canvas is safe to leave untouched.
+      const presentation = canvas === auto && JSON.stringify([
+        w, h, settings, debug, items.map((g) => [g.bevel, g.edge, g.lamps]),
+      ])
+      if (!reused || !presentation || presentation !== presented) {
+        if (gpu?.context) gpu(ctx, fields, items, settings, W, H)
+        else {
+          ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
+          paint(ctx, fields, items, settings, debug, gpu, W, H)
+        }
+        presented = presentation
       }
       previousKey = key
       last = fields
@@ -370,3 +389,5 @@ export function mount(root, report, exec = executor(), supplied) {
     },
   }
 }
+
+const emptyFields = []

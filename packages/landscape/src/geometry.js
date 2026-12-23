@@ -35,7 +35,7 @@ export function geometry(el, read, origin) {
   if (kind === 'shape' && shared.has(key)) local = shared.get(key)
   if (local?.key !== key) {
     const dots = new Set()
-    let d, box
+    let d, box, parts
     if (kind === 'path') d = c.d?.match(/^path\("(.*)"\)$/)?.[1] || el.getAttribute('d') || ''
     else if (kind === 'text') {
       if (el.children.length || !el.textContent.trim()) return
@@ -45,29 +45,12 @@ export function geometry(el, read, origin) {
       const radii = normalizedRadii(b.width, b.height, corners, inset)
       d = rounded(b.width, b.height, radii, inset)
       const radius = radii[0][0]
-      if (radii.every(([x, y]) => x === radius && y === radius))
+      if (radii.every(([x, y]) => x === radius && y === radius)) {
         box = [b.width / 2 - inset, b.height / 2 - inset, radius]
-    }
-    const parts = []
-    // Prefix relative moves with the previous pen position. The synthetic M adds no length.
-    let pen = { x: 0, y: 0 }
-    for (const raw of d.split(/(?=[Mm])/)) {
-      const path = raw.trim()
-      if (!path) continue
-      probe.setAttribute('d', path[0] === 'm' ? 'M' + pen.x + ' ' + pen.y + ' ' + path : path)
-      const L = probe.getTotalLength(),
-        n = Math.ceil(L / 1.35)
-      if (!Number.isFinite(L)) continue
-      pen = probe.getPointAtLength(L)
-      if (!L || L > 18000) continue
-      if (kind === 'path' && sampleCubic(path, n, parts)) continue
-      let prev = probe.getPointAtLength(0)
-      for (let i = 1; i <= n; i++) {
-        const pt = probe.getPointAtLength((i * L) / n)
-        parts.push([prev.x, prev.y, pt.x, pt.y, dots.has(path)])
-        prev = pt
+        parts = sampleBox(box, inset)
       }
     }
+    parts ??= samplePath(d, dots, kind)
     local = { key, d, parts, box }
     cache.set(el, local)
     if (kind === 'shape') {
@@ -78,7 +61,8 @@ export function geometry(el, read, origin) {
   let L = 0
   const m = kind === 'path' && el.getScreenCTM ? el.getScreenCTM() : new DOMMatrix().translate(b.left, b.top)
   if (!m) return
-  const geomKey = JSON.stringify([local.d, m.a, m.b, m.c, m.d, m.e - origin.left, m.f - origin.top])
+  // An SVG path and a DOM box can share path data but use different segments.
+  const geomKey = JSON.stringify([kind, local.d, m.a, m.b, m.c, m.d, m.e - origin.left, m.f - origin.top])
   const prior = transformed.get(el)
   const segments = prior?.geomKey === geomKey ? prior.segments : []
   if (segments.length) L = prior.L
@@ -120,11 +104,15 @@ export function insetBox(rect, read) {
   const top = Math.max(0, num(read('inset-top')))
   const bottom = Math.max(0, num(read('inset-bottom')))
   if (!top && !bottom) return rect
-  const height = rect.height - top - bottom
+  // Keep the cache key stable on engines exposing only rounded CSS strings.
+  const y = snap(rect.top + top)
+  const height = snap(rect.top + rect.height - bottom) - y
   if (height <= 0) return null
-  return { left: rect.left, top: rect.top + top, width: rect.width, height }
+  return { left: rect.left, top: y, width: rect.width, height }
 }
 
+const snap = (value) => Math.round(value * 64) / 64
+const maxLength = 18000, pitch = 1.35
 const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path')
 let text
 const cache = new WeakMap(),
@@ -170,4 +158,64 @@ function rounded(w, h, [a, b, c, d], inset) {
     arc(a, l + a[0], t) +
     'Z'
   )
+}
+
+// A clockwise box starts at the left tangent of its top edge, just like rounded().
+// Straight sides need one segment each, regardless of the visible height.
+function sampleBox([halfWidth, halfHeight, radius], inset) {
+  const horizontal = 2 * (halfWidth - radius)
+  const vertical = 2 * (halfHeight - radius)
+  const quarter = Math.PI * radius / 2
+  if (2 * (horizontal + vertical) + 4 * quarter > maxLength) return []
+
+  // Preserve the usual sampling pitch and bound the perimeter error from the
+  // chords. With n steps per quarter, the deficit is at most π³r / (48n²).
+  const steps = Math.ceil(Math.max(quarter / pitch, Math.sqrt(Math.PI ** 3 * radius / (48 * 0.01))))
+  const parts = []
+  const left = inset + radius, top = inset + radius
+  const right = left + horizontal, bottom = top + vertical
+  let x = left, y = inset
+  function line(u, v) {
+    if (u !== x || v !== y) parts.push([x, y, u, v, false])
+    x = u
+    y = v
+  }
+  function corner(cx, cy, dx, dy) {
+    line(cx + dx, cy + dy)
+    for (let i = 1; i < steps; i++) {
+      const angle = (i * Math.PI) / (2 * steps)
+      const c = Math.cos(angle), s = Math.sin(angle)
+      line(cx + dx * c - dy * s, cy + dx * s + dy * c)
+    }
+    line(cx - dy, cy + dx)
+  }
+  corner(right, top, 0, -radius)
+  corner(right, bottom, radius, 0)
+  corner(left, bottom, 0, radius)
+  corner(left, top, -radius, 0)
+  return parts
+}
+
+function samplePath(d, dots, kind) {
+  const parts = []
+  // Prefix relative moves with the previous pen position. The synthetic M adds no length.
+  let pen = { x: 0, y: 0 }
+  for (const raw of d.split(/(?=[Mm])/)) {
+    const path = raw.trim()
+    if (!path) continue
+    probe.setAttribute('d', path[0] === 'm' ? 'M' + pen.x + ' ' + pen.y + ' ' + path : path)
+    const L = probe.getTotalLength(),
+      n = Math.ceil(L / pitch)
+    if (!Number.isFinite(L)) continue
+    pen = probe.getPointAtLength(L)
+    if (!L || L > maxLength) continue
+    if (kind === 'path' && sampleCubic(path, n, parts)) continue
+    let prev = probe.getPointAtLength(0)
+    for (let i = 1; i <= n; i++) {
+      const pt = probe.getPointAtLength((i * L) / n)
+      parts.push([prev.x, prev.y, pt.x, pt.y, dots.has(path)])
+      prev = pt
+    }
+  }
+  return parts
 }

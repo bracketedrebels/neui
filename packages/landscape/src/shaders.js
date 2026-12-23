@@ -1,5 +1,42 @@
 export const vs = `#version 300 es
 void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.);}`
+/** Draw the straight edges and corner squares instead of shading the entire viewport. */
+export const boxVS = `#version 300 es
+precision highp float;
+uniform highp sampler2D meta;
+uniform vec2 extent,texels;
+uniform bool bands;
+uniform highp int count;
+void main(){
+ vec2 uv=vec2(gl_VertexID&1,gl_VertexID>>1);
+ if(!bands){gl_Position=vec4(uv*4.-1.,0.,1.);return;}
+ int extra=gl_InstanceID-8*count;
+ if(extra>=0){
+  vec4 halo=texelFetch(meta,ivec2(extra%8,count+extra/8),0);
+  vec2 p=mix(halo.xy,halo.zw,uv);
+  gl_Position=vec4((p/extent*2.-1.)*vec2(1.,-1.),0.,1.);
+  return;
+ }
+ int index=gl_InstanceID/8,part=gl_InstanceID%8;
+ vec4 rect=texelFetch(meta,ivec2(0,index),0);
+ float radius=texelFetch(meta,ivec2(1,index),0).x;
+ vec4 support=texelFetch(meta,ivec2(2,index),0);
+ float pad=support.x*.5+max(1.12*extent.x/texels.x,support.w)+.5;
+ vec2 center=rect.xy,halfSize=rect.zw;
+ if(part<2){
+  center.y+=(part==0?-1.:1.)*halfSize.y;
+  halfSize=vec2(halfSize.x-radius,pad);
+ }else if(part<4){
+  center.x+=(part==2?-1.:1.)*halfSize.x;
+  halfSize=vec2(pad,halfSize.y-radius);
+ }else{
+  vec2 signs=vec2(part&1,(part>>1)&1)*2.-1.;
+  center+=signs*(halfSize-radius+(radius+pad)*.5);
+  halfSize=vec2((radius+pad)*.5);
+ }
+ vec2 p=center+(uv*2.-1.)*halfSize;
+ gl_Position=vec4((p/extent*2.-1.)*vec2(1.,-1.),0.,1.);
+}`
 export const distanceVS = `#version 300 es
 uniform vec2 texels,translation;
 uniform float pixel,pad;
@@ -85,7 +122,9 @@ ${segmentLookup()}
 ${endProfile()}
 void main(){
  vec4 tile=texelFetch(meta,ivec2(1,item),0);
- float L=tile.z;
+ vec4 cfg=texelFetch(meta,ivec2(7,item),0);
+ // Analytic boxes use tile.z for the far endpoint of the top cut.
+ float L=tile.w< -1.5?cfg.z:tile.z;
  int segment=int(interval.x);
  float s=interval.y,weight=interval.z;
  if(run.y>0){
@@ -106,7 +145,6 @@ void main(){
  vec4 line=coefficient(i),arc=coefficient(i+1);
  vec2 tangent=line.zw/arc.x,normal=vec2(-tangent.y,tangent.x);
  vec2 center=line.xy+tangent*(s-arc.y);
- vec4 cfg=texelFetch(meta,ivec2(7,item),0);
  vec4 support=texelFetch(meta,ivec2(2,item),0);
  int k=2*(int(cfg.z)+(visibleRun<0?int(arc.z):visibleRun));
  vec4 bounds=cfg.w<0.?vec4(0.,L,1.,1.):texelFetch(meta,ivec2(k%8,count+k/8),0);
@@ -161,6 +199,7 @@ void main(){
 export const bounceFS = `#version 300 es
 precision highp float;
 uniform highp sampler2D field,directMap;
+uniform bool flatField;
 out vec4 col;
 vec3 surface(vec2 p){return (texture(field,(p/3.+.5)/vec2(textureSize(field,0))).rgb-.5)*vec3(32.,5.,5.);}
 uniform vec2 extent,texels;
@@ -173,6 +212,8 @@ void main(){
  ray=mat2(-.737369,.67549,-.67549,-.737369)*ray;
  if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,extent)))continue;
  vec2 uv=q/extent,a=vec2(3.,3.)/extent;vec3 src=.25*(texture(directMap,uv+a).rgb+texture(directMap,uv-a).rgb+texture(directMap,uv+vec2(a.x,-a.y)).rgb+texture(directMap,uv+vec2(-a.x,a.y)).rgb);
+ // On a plane both cosines vanish and visibility is one.
+ if(flatField){sum+=src*(.11*.11)*(1.-radius/90.);continue;}
  vec3 b=surface(q),toQ=normalize(vec3(q-p,b.x-m.x));
  float receive=max(0.,.11+dot(n,toQ)),send=max(0.,.11+dot(normalize(vec3(-b.yz,1.)),-toQ));
  float vis=1.-smoothstep(.2,2.,surface((q+p)*.5).x-(b.x+m.x)*.5);
@@ -210,6 +251,18 @@ out vec4 color;
 vec3 surface(vec2 p){return (texture(field,(p/3.+.5)/vec2(textureSize(field,0))).rgb-.5)*vec3(32.,5.,5.);}
 vec4 limits(int i){return texelFetch(meta,ivec2(i%8,count+i/8),0);}
 ${endProfile()}
+// Clockwise distance from the left tangent of the top edge. Map the corner
+// angle onto the chord length used by the emitter grid, not a second perimeter.
+float arcAt(vec2 v,vec2 side,vec2 corner,vec2 flatSize,float L){
+ float x=flatSize.x,y=flatSize.y,quarter=L*.25-x-y;
+ if(min(corner.x,corner.y)>0.){
+  float t=atan(corner.x,corner.y)*.63661977237*quarter;
+  if(v.y<0.)return v.x>0.?2.*x+t:L-t;
+  return v.x>0.?L*.5-t:L*.5+2.*x+t;
+ }
+ if(side.x>side.y)return v.x>0.?2.*x+quarter+y+v.y:L-quarter-y-v.y;
+ return v.y<0.?v.x+x:L*.5+x-v.x;
+}
 vec4 info(int j,int k){return texelFetch(meta,ivec2(k,j),0);}
 // Quadratic B-spline reconstruction of the half-resolution irradiance.
 // Split the centre weight between two bilinear reads per axis. The three
@@ -269,6 +322,20 @@ void main(){
    if(abs(dist)>reach)continue;
    vec2 axis=len>0.?outer/len:(corner.x>corner.y?vec2(1.,0.):vec2(0.,1.));
    q=vec4(dist,0.,axis*sign(v));
+   // The top straight can have one removed interval. Its two round ends
+   // use the same radial normal as the distance pass on a clipped segment.
+   if(p.x>tile.y&&p.x<tile.z&&v.y<0.){
+    vec2 delta=vec2(p.x-(p.x<.5*(tile.y+tile.z)?tile.y:tile.z),v.y+region.w);
+    float d=length(delta);
+    if(d>reach)continue;
+    q=vec4(d,0.,delta/max(d,.00001));
+   }else if(tile.w< -1.5){
+    // Keep the wall normal unchanged even on the exact centreline.
+    tile.z=info(j,7).z;
+    tile.w=1.;
+    q.y=arcAt(v,side,corner,region.zw-tile.x,tile.z);
+    box=false;
+   }
   }else{
    vec2 local=floor(uv*texels)-region.xy;
    if(any(lessThan(local,vec2(0.)))||any(greaterThanEqual(local,region.zw)))continue;
@@ -338,7 +405,8 @@ void main(){
   if(box)continue;
   // On a cap sd is radial. Project back onto the terminal segment so
   // each filament has its own round end instead of tracing half the cap.
-  vec2 lampCoord=vec2(sd,0.);
+  // The box SDF points outwards. Lamp offsets use the inward path normal.
+  vec2 lampCoord=vec2(boxesOnly?-sd:sd,0.);
   bool startCap=strokeData.z>.5 && s<=strokeData.x+.0001;
   bool endCap=strokeData.w>.5 && s>=strokeData.y-.0001;
   if(startCap||endCap){
@@ -400,10 +468,10 @@ void main(){
  h=mix(h,topHeight/max(topWeight,1e-8),coverage);
  if(depth>0.)h=-depth;
  float l=(dot(grad,-sunDir)+.8)*inversesqrt(1.+dot(grad,grad))-.8+wall;
- if(!boxesOnly&&gain.x>0.){
+ if(gain.x>0.){
   glow+=gain.x*directLight(uv);
  }
- if(!boxesOnly&&gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y*(1.-occlusion);
+ if(gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y*(1.-occlusion);
  // Premultiplied transparent overlay. Neutral parts leave the DOM untouched.
  float shadow=clamp(-min(l,0.)*.65*gain.z,0.,.95);
  shadow+=(1.-shadow)*occlusion*gain.z/(1.+gain.z);

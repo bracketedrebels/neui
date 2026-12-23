@@ -1,5 +1,6 @@
 import { rasterTaper } from './profile.js'
 import { step } from './kernel.js'
+import { paintStrips, shade, wallLight } from './strips.js'
 import { sunVector } from 'virtual:landscape'
 import { sources, heights, distances } from './material.js'
 
@@ -39,6 +40,10 @@ function fallback(ctx, fields, items, scene, W, H) {
   for (const f of fields) relief(ctx, f, sun, angle)
   const w = ctx.canvas.width,
     h = ctx.canvas.height
+  if (!fields.length && paintStrips(ctx, items, W / w, sx, sy, sun)) {
+    // Recesses have no displaced surface that could occlude a source.
+    return lights(ctx, items, scene, {})
+  }
   const { tiles } = distances(items, W, H, w, h, Infinity, maps)
   const cuts = tiles.filter((_, i) => items[i].z < 0)
   for (const [j, g] of items.entries()) {
@@ -63,7 +68,11 @@ function fallback(ctx, fields, items, scene, W, H) {
     ctx.restore()
   }
   if (cuts.length && sun > 0) grooves(ctx, items, tiles, cuts, W / w, sx, sy, sun)
-  const samples = sources(items, heights(fields, W, H))
+  lights(ctx, items, scene, heights(fields, W, H))
+}
+
+function lights(ctx, items, scene, field) {
+  const samples = sources(items, field)
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   for (let i = 0; i < samples.length; i += 16) {
@@ -128,26 +137,10 @@ function grooves(ctx, items, tiles, cuts, pixel, sx, sy, sun) {
         cut[i] = d
         lip[i] = z
         const face = -(a.data[k + 2] * sx + a.data[k + 3] * sy) * Math.sign(sd)
-        wall[i] =
-          face *
-          (Math.max(0, 1 - Math.abs(d) / aa) * Math.min(1, z * 0.6) +
-            g.edge * Math.max(0, 1 - Math.abs(d) / Math.max(aa, g.bevel)) * Math.min(1, z * 0.23))
+        wall[i] = wallLight(face, d, z, aa, g)
       }
     }
-    for (let i = 0; i < w; i++) {
-      const k = 4 * (row * w + i),
-        z = depth[i],
-        b = width[i]
-      let alpha = Math.min(215, Math.abs(wall[i]) * 138 * sun)
-      if (wall[i] > 0) im.data.fill(255, k, k + 3)
-      else if (z > 0) {
-        const sky = b / (Math.sqrt(b * b + z * z) + z)
-        const u = Math.min(1, Math.max(0, -cut[i] / Math.min(b * 0.5, z)))
-        const contact = 1 - u * u * (3 - 2 * u)
-        alpha += ((255 - alpha) * (1 - sky * (1 - (contact * z) / (b + z))) * sun) / (1 + sun)
-      }
-      im.data[k + 3] = alpha
-    }
+    for (let i = 0; i < w; i++) shade(im.data, 4 * (row * w + i), wall[i], sun, depth[i], width[i], cut[i])
   }
   t.putImageData(im, 0, 0)
   ctx.save()

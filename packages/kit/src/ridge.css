@@ -29,6 +29,10 @@
   transition-duration: var(--neui-focus-duration, 180ms);
   transition-timing-function: ease-out;
 }
+/* Only focus changes should ease. Scrolling moves the contour immediately. */
+.neui-ridge[data-neui-scrolling] {
+  transition-property: --ls-lamp-1-power, --ls-lamp-2-power;
+}
 .neui-ridge > :is(header, footer) {
   position: sticky;
   z-index: 1;

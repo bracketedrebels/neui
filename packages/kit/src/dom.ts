@@ -37,6 +37,30 @@ function install(doc: Document) {
   const records = new Map<HTMLElement, ReturnType<typeof observeRidge>>()
   const visible = new Set<HTMLElement>()
   let frame = 0
+  let scrolling: Element | null = null
+  let release = 0
+
+  function stopScroll() {
+    win.clearTimeout(release)
+    scrolling?.removeAttribute('data-neui-scrolling')
+    scrolling = null
+  }
+  function scroll() {
+    // Scroll events run before animation callbacks. A scene may already have
+    // requested its frame, even when it mounted after the field bindings.
+    if (frame) win.cancelAnimationFrame(frame)
+    const active = doc.activeElement?.closest(selector) ?? null
+    if (active !== scrolling) {
+      stopScroll()
+      scrolling = active
+      active?.setAttribute('data-neui-scrolling', '')
+    }
+    if (scrolling) {
+      win.clearTimeout(release)
+      release = win.setTimeout(stopScroll, 100)
+    }
+    flush()
+  }
 
   function flush() {
     frame = 0
@@ -95,13 +119,16 @@ function install(doc: Document) {
     schedule()
   })
   changes.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-theme'] })
-  win.addEventListener('scroll', schedule, { capture: true, passive: true })
+  win.addEventListener('scroll', scroll, { capture: true, passive: true })
+  doc.addEventListener('focusin', stopScroll)
   win.addEventListener('resize', schedule)
   flush()
   return () => {
     changes.disconnect()
     intersection.disconnect()
-    win.removeEventListener('scroll', schedule, true)
+    win.removeEventListener('scroll', scroll, true)
+    doc.removeEventListener('focusin', stopScroll)
+    stopScroll()
     win.removeEventListener('resize', schedule)
     win.cancelAnimationFrame(frame)
     for (const record of records.values()) record.dispose()
@@ -174,9 +201,13 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         labelStart: label ? label.left - root.left - padding : 0,
         labelWidth: label ? label.width + padding * 2 : 0,
       })
-      const y = px('--neui-focus-y') + px('--neui-focus-height') / 2 + px('--neui-caret-y') - inset
-      const lights = path.lights(y, px('--neui-band'))
       const active = px('--neui-focus-active') > 0
+      // The tracker's local coordinates for a sticky control are updated in
+      // its own animation callback. Project pinned controls from this read pass.
+      const target = active && node.ownerDocument.activeElement?.closest('.neui-focus-trackable')
+      const pinned = target && (head?.contains(target) || foot?.contains(target)) && target.getBoundingClientRect()
+      const center = pinned ? pinned.top - root.top + pinned.height / 2 : px('--neui-focus-y') + px('--neui-focus-height') / 2
+      const lights = active && path.lights(center + px('--neui-caret-y') - inset, px('--neui-band'))
       return () => {
         for (const el of clipped) if (!cuts.has(el)) resetChild(el)
         for (const [el, [a, b]] of cuts) {
@@ -192,12 +223,14 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         put('--ls-inset-bottom', lower + 'px')
         put('--ls-gap-at', path.gapAt)
         put('--ls-gap-len', path.gapLength)
-        if (active) {
+        if (lights) {
           put('--ls-lamp-1-at', lights.rightAt)
           put('--ls-lamp-2-at', lights.leftAt)
           put('--ls-lamp-1-len', lights.span)
           put('--ls-lamp-2-len', lights.span)
         }
+        // Our own writes do not signal a change of focus.
+        focus.takeRecords()
       }
     },
     dispose() {

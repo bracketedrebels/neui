@@ -113,3 +113,135 @@ test('calendar, theme and the conditional address keep controlled drafts across 
   await email.check({ force: true })
   await expect(address).toHaveValue('hello@example.org')
 })
+
+for (const backend of ['WebGL 2', 'CPU']) {
+  test(`scroll keeps the gap and both sticky edges aligned in the current frame on ${backend}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (backend === 'CPU') await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+        return args[0] === 'webgl2' ? null : Reflect.apply(get, this, args)
+      } as typeof get
+    })
+    await page.goto(url)
+    await page.locator('#projects.ls-gap').waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const layer = page.locator('canvas[data-neui-landscape-auto]')
+    await expect.poll(() => layer.evaluate(node => (node as HTMLCanvasElement).width)).toBe(390)
+    const samples = await layer.evaluate(async (node) => {
+      const canvas = node as HTMLCanvasElement
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      const ctx = copy.getContext('2d')!
+      ctx.globalCompositeOperation = 'copy'
+      const ridge = document.getElementById('projects')!
+      const results = []
+      const step = (y: number) => new Promise<void>(resolve => {
+        window.addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
+        window.scrollTo(0, y)
+      })
+      // Cross the sticky threshold without waiting for the geometry to catch up.
+      for (const y of [64, 170, 212, 242, 260, 145]) {
+        await step(y)
+        const label = ridge.querySelector('.neui-caption')!.getBoundingClientRect()
+        const foot = ridge.querySelector('footer')!.getBoundingClientRect()
+        ctx.drawImage(canvas, 0, 0)
+        const alpha = (x: number, y: number) => {
+          const strip = ctx.getImageData(Math.floor(x), Math.floor(y) - 1, 1, 3).data
+          return Math.max(strip[3], strip[7], strip[11])
+        }
+        const top = label.top + label.height / 2
+        results.push([alpha(label.left + label.width / 2, top), alpha(label.right + 18, top), alpha(195, foot.bottom)])
+      }
+      return results
+    })
+    for (const [gap, top, bottom] of samples) {
+      expect(gap).toBe(0)
+      expect(top).toBeGreaterThan(50)
+      expect(bottom).toBeGreaterThan(50)
+    }
+  })
+}
+
+test('both focus lamps follow the field as its header sticks', async ({ page }) => {
+  await page.goto(url)
+  await page.locator('#tags input[type=text]').focus()
+  await expect(page.locator('#tags')).toHaveCSS('--neui-focus-active', '1')
+  await page.evaluate(() => document.fonts.ready)
+  const field = page.locator('#tags .neui-entry')
+  const offsets = (scroll: number) => field.evaluate(async (entry, y) => {
+    if (scrollY !== y) {
+      await new Promise<void>(resolve => {
+        window.addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
+        window.scrollTo(0, y)
+      })
+    }
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-neui-landscape-auto]')!
+    const copy = document.createElement('canvas')
+    copy.width = canvas.width
+    copy.height = canvas.height
+    const ctx = copy.getContext('2d')!
+    ctx.drawImage(canvas, 0, 0)
+    const rect = entry.getBoundingClientRect()
+    const center = rect.top + rect.height / 2
+    // Sample the emitted warm filaments independently on the two sides.
+    const width = 32
+    return [0, copy.width - width].map(x => {
+      const pixels = ctx.getImageData(x, 0, width, copy.height).data
+      let total = 0, count = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] - pixels[i + 2] <= 29 || pixels[i + 3] <= 100) continue
+        total += Math.floor(i / (width * 4)) + 0.5
+        count++
+      }
+      return count ? total / count - center : copy.height
+    })
+  }, scroll)
+  // The two wall normals give the glow an asymmetric fringe. Check each
+  // side to two pixels and the centre of the pair to one pixel.
+  await expect.poll(async () => Math.max(...(await offsets(0)).map(Math.abs))).toBeLessThan(2)
+  for (const y of [326, 570, 326]) {
+    const [left, right] = await offsets(y)
+    expect(Math.max(Math.abs(left), Math.abs(right))).toBeLessThan(2)
+    expect(Math.abs((left + right) / 2)).toBeLessThan(1)
+  }
+})
+
+test('scrolling between two pinned edges retains the lit frame without sampling SVG or redrawing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(url)
+  const field = page.locator('#projects')
+  await field.locator('footer button').press('Enter')
+  await expect(field.getByRole('searchbox')).toBeFocused()
+  await expect(field).toHaveCSS('--neui-focus-active', '1')
+  await page.evaluate(() => document.fonts.ready)
+  const stats = await field.evaluate(async node => {
+    const frame = () => new Promise(requestAnimationFrame)
+    window.scrollTo(0, 1100)
+    for (let i = 0; i < 5; i++) await frame()
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-neui-landscape-auto]')!
+    const gl = canvas.getContext('webgl2')!
+    const draw = gl.drawArrays, instanced = gl.drawArraysInstanced
+    const sample = SVGGeometryElement.prototype.getPointAtLength
+    let points = 0, draws = 0
+    gl.drawArrays = function (...args) { draws++; draw.apply(this, args) }
+    gl.drawArraysInstanced = function (...args) { draws++; instanced.apply(this, args) }
+    SVGGeometryElement.prototype.getPointAtLength = function (s) { points++; return sample.call(this, s) }
+    try {
+      const before = node.querySelector('[data-choice-index]')!.getAttribute('data-choice-index')
+      for (const y of [1196, 1340, 2252, 4268, 4652]) {
+        window.scrollTo(0, y)
+        await frame()
+        await frame()
+      }
+      const after = node.querySelector('[data-choice-index]')!.getAttribute('data-choice-index')
+      return { points, draws, changed: before !== after }
+    } finally {
+      gl.drawArrays = draw
+      gl.drawArraysInstanced = instanced
+      SVGGeometryElement.prototype.getPointAtLength = sample
+    }
+  })
+  expect(stats).toEqual({ points: 0, draws: 0, changed: true })
+})
