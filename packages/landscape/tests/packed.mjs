@@ -16,15 +16,15 @@ try {
   await write('package.json', '{"type":"module","private":true}')
   await write(
     'vite.config.mjs',
-    "import {neuiLandscape} from '@neui-tools/landscape/vite';import tw from '@tailwindcss/vite';export default {plugins:[neuiLandscape({entry:'style.css'}),tw()]}",
+    "import {gap,neuiLandscape} from '@neui-tools/landscape/vite';import tw from '@tailwindcss/vite';export default {plugins:[neuiLandscape({modifiers:[gap()],entry:'style.css'}),tw()]}",
   )
   await write(
     'index.html',
-    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4 tw:ls-lamp-1-span-full tw:ls-lamp-2-span-[25%_50%] tw:ls-lamp-1-r-[118px] tw:ls-lamp-2-offset-(--shift)">Example</div>',
+    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:ls-gap tw:ls-gap-at-[15%] tw:ls-gap-len-[20%] tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4 tw:ls-lamp-1-span-full tw:ls-lamp-2-span-[25%_50%] tw:ls-lamp-1-r-[118px] tw:ls-lamp-2-offset-(--shift)">Example</div>',
   )
   await write(
     'types.mts',
-    "import {mountLandscape} from '@neui-tools/landscape';import {neuiLandscape} from '@neui-tools/landscape/vite';neuiLandscape({auto:false});mountLandscape(document.body,{onFrame:f=>console.log(f.renderer)}).dispose()",
+    "import {mountLandscape} from '@neui-tools/landscape';import {gap,neuiLandscape} from '@neui-tools/landscape/vite';neuiLandscape({auto:false,modifiers:[gap()]});mountLandscape(document.body,{onFrame:f=>console.log(f.renderer)}).dispose()",
   )
   execFileSync(
     join(deps, '.bin/tsc'),
@@ -36,7 +36,7 @@ try {
       'style.css',
       '@import "tailwindcss" prefix(tw);\n@plugin "@neui-tools/landscape/tailwind" {elevation:-4,0,3;' +
         (locked ? 'end-scope:stroke;lamp-1-at:0%;lamp-2-len:25%,50%;' : '') +
-        '}',
+        '}\n@plugin "@neui-tools/landscape/gap";',
     )
     execFileSync(join(deps, '.bin/vite'), ['build', '--logLevel', 'error'], { cwd: root, stdio: 'inherit' })
     const assets = join(root, 'dist/assets')
@@ -50,6 +50,10 @@ try {
       ),
       'utf8',
     )
+    assert.match(css, /--ls-gap-at:\s*15%/)
+    assert.match(css, /--ls-gap-len:\s*20%/)
+    const scripts = await Promise.all(files.filter(f => f.endsWith('.js')).map(f => readFile(join(assets, f), 'utf8')))
+    assert.ok(scripts.some(s => s.includes('tw:ls-gap')))
     assert.match(css, /--ls-elevation:\s*vm4/)
     assert.match(css, /--ls-lamp-1-r:\s*118px/)
     assert.match(css, /--ls-lamp-2-offset:\s*var\(--shift\)/)

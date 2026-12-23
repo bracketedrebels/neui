@@ -249,26 +249,7 @@ test('offset filaments skip empty atlas blocks and preserve subpixel coverage at
 test('dragging unlit rings skips distance uploads and a lamp reuses the same segment coefficients', async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const proto = WebGL2RenderingContext.prototype
-    const buffer = proto.bufferData
-    proto.bufferData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
-      if (args[1] instanceof Float32Array) document.documentElement.dataset.samples = 'true'
-      Reflect.apply(buffer, this, args)
-    }
-    for (const key of ['texImage2D', 'texSubImage2D'] as const) {
-      const upload = proto[key]
-      proto[key] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
-        if (args[8] instanceof Float32Array) {
-          const unit = this.getParameter(this.ACTIVE_TEXTURE)
-          const root = document.documentElement
-          if (unit === this.TEXTURE1) root.dataset.raster = 'true'
-          if (unit === this.TEXTURE9) root.dataset.tiles = String(Number(root.dataset.tiles || 0) + 1)
-        }
-        Reflect.apply(upload, this, args)
-      }
-    }
-  })
+  await page.addInitScript(trackLandscapeUploads)
   await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
   const layer = page.locator('canvas[data-renderer]')
   await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
@@ -468,6 +449,8 @@ test('moving a gap preserves arc length and animates separate paths', async ({ p
   const demo = page.locator('[data-example="gap-motion"]')
   const paths = demo.locator('path')
   await expect(demo.locator('canvas[data-renderer]')).toBeAttached()
+  const mode = demo.getByLabel('Geometry')
+  await mode.selectOption('Rewrite SVG')
   const size = () => paths.first().evaluate((el) => (el as SVGPathElement).getTotalLength())
   const length = demo.getByLabel('Gap length', { exact: true })
   const start = demo.getByLabel('Gap start', { exact: true })
@@ -481,18 +464,88 @@ test('moving a gap preserves arc length and animates separate paths', async ({ p
   await start.press('Home')
   await expect(paths).toHaveAttribute('d', '')
   await demo.getByText('Reset').click()
+  await mode.selectOption('Rewrite SVG')
   await expect(paths).toHaveAttribute('d', /^M[^M]+M[^M]+$/)
   expect((await size()) / whole).toBeCloseTo(0.76, 2)
+  await mode.selectOption('Interval')
   for (const count of [32, 64]) {
     await demo.getByLabel('Curves').selectOption(String(count))
     await expect(paths).toHaveCount(count)
-    const snapshot = () => paths.evaluateAll((nodes) => nodes.map((p) => p.getAttribute('d')))
+    const original = await paths.first().getAttribute('d')
+    const snapshot = () =>
+      paths.evaluateAll((nodes) => nodes.map((p) => (p as SVGPathElement).style.getPropertyValue('--ls-gap-len')))
     const initial = await snapshot()
     await demo.getByRole('button', { name: /Run/ }).click()
     await expect.poll(async () => new Set(await snapshot()).size).toBeGreaterThan(count * 0.9)
-    await expect.poll(async () => (await snapshot()).some((d) => d?.match(/^M[^M]+$/))).toBe(true)
+    await expect.poll(async () => (await snapshot()).some((d) => d === '0%')).toBe(true)
+    expect(await paths.first().getAttribute('d')).toBe(original)
     await expect(demo.locator('.ls-rate')).toContainText('Landscape', { timeout: 15000 })
     await expect(demo.getByRole('button', { name: /Run/ })).toBeVisible({ timeout: 15000 })
     await expect.poll(snapshot).toEqual(initial)
   }
 })
+
+test('three cuts hide a point lamp without shifting its original position', async ({ page }) => {
+  await page.addInitScript(trackLandscapeUploads)
+  await page.goto('./iframe.html?id=utilities-landscape--gap-motion&viewMode=story')
+  const demo = page.locator('[data-example="gap-motion"]')
+  const layer = demo.locator('canvas')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  await demo.getByLabel('Geometry').selectOption('Three gaps')
+  const path = demo.locator('path')
+  await expect(path).toHaveCSS('--ls-gap-2-at', '40%')
+  await expect(path).toHaveCSS('--ls-gap-3-len', '10%')
+  await path.evaluate((node) => {
+    const p = node as SVGPathElement
+    p.setAttribute('d', 'M20 90 H380')
+    p.closest<HTMLElement>('.ls-stage')!.style.setProperty('--ls-sun', '0')
+    p.style.setProperty('--ls-end', '0px')
+    p.style.setProperty('--ls-lamp-1-at', '45%')
+    p.style.setProperty('--ls-lamp-1-len', '0%')
+  })
+  const center = () =>
+    layer.evaluate((node) => {
+      const canvas = node as HTMLCanvasElement
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      const ctx = copy.getContext('2d')!
+      ctx.drawImage(canvas, 0, 0)
+      const data = ctx.getImageData(0, 0, copy.width, copy.height).data
+      let sum = 0,
+        weighted = 0
+      for (let i = 3; i < data.length; i += 4) {
+        sum += data[i]
+        weighted += data[i] * ((i >> 2) % copy.width)
+      }
+      return sum ? weighted / sum / copy.width : -1
+    })
+  await expect.poll(center).toBe(-1)
+  const uploads = () => page.locator('html').getAttribute('data-tiles')
+  const before = await uploads()
+  expect(Number(before)).toBeGreaterThan(0)
+  await path.evaluate((node) => (node as SVGPathElement).style.setProperty('--ls-gap-2-at', '55%'))
+  await expect.poll(center).toBeCloseTo(0.455, 2)
+  expect(await uploads()).toBe(before)
+})
+
+function trackLandscapeUploads() {
+  const proto = WebGL2RenderingContext.prototype
+  const buffer = proto.bufferData
+  proto.bufferData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+    if (args[1] instanceof Float32Array) document.documentElement.dataset.samples = 'true'
+    Reflect.apply(buffer, this, args)
+  }
+  for (const key of ['texImage2D', 'texSubImage2D'] as const) {
+    const upload = proto[key]
+    proto[key] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      if (args[8] instanceof Float32Array) {
+        const unit = this.getParameter(this.ACTIVE_TEXTURE)
+        const root = document.documentElement
+        if (unit === this.TEXTURE1) root.dataset.raster = 'true'
+        if (unit === this.TEXTURE9) root.dataset.tiles = String(Number(root.dataset.tiles || 0) + 1)
+      }
+      Reflect.apply(upload, this, args)
+    }
+  }
+}

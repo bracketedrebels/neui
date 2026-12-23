@@ -4,6 +4,7 @@ export const distanceVS = `#version 300 es
 uniform vec2 texels,translation;
 uniform float pixel,pad;
 uniform int first;
+uniform vec3 clipRun;
 flat out vec4 line;
 flat out vec2 arc;
 ${segmentLookup()}
@@ -12,6 +13,13 @@ void main(){
  line=coefficient(i);
  vec4 a=coefficient(i+1);
  arc=vec2(a.x,a.y+a.z);
+ if(clipRun.z>=0.){
+  float lo=max(0.,clipRun.x-a.y),hi=min(a.x,clipRun.y-a.y);
+  if(hi<=lo){gl_Position=vec4(2.,2.,0.,1.);return;}
+  line.xy+=line.zw*(lo/a.x);
+  line.zw*=(hi-lo)/a.x;
+  arc=vec2(hi-lo,a.y+lo+clipRun.z);
+ }
  vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1);
  vec2 point=line.xy+mix(min(line.zw,vec2(0.))-pad,max(line.zw,vec2(0.))+pad,corner);
  gl_Position=vec4((point/pixel+translation)/texels*2.-1.,0.,1.);
@@ -66,7 +74,7 @@ void main(){
 export const lightVS = `#version 300 es
 layout(location=0) in vec3 interval;
 uniform highp sampler2D field,meta;
-uniform int count,item,cell;
+uniform int count,item,cell,visibleRun;
 uniform ivec2 run;
 uniform vec4 grid;
 uniform vec2 extent,texels;
@@ -84,7 +92,7 @@ void main(){
   float index=float(cell+gl_InstanceID);
   float a=max(grid.x,index*grid.z),b=min(grid.x+grid.y,(index+1.)*grid.z);
   s=grid.y>0.?.5*(a+b):grid.x;
-  if(tile.w>.5)s=mod(s,L);
+  if(tile.w>.5&&visibleRun<0)s=mod(s,L);
   weight=grid.w*(grid.y>0.?max(0.,b-a)/grid.y:1.);
   segment=run.x;
   int end=run.y;
@@ -100,7 +108,7 @@ void main(){
  vec2 center=line.xy+tangent*(s-arc.y);
  vec4 cfg=texelFetch(meta,ivec2(7,item),0);
  vec4 support=texelFetch(meta,ivec2(2,item),0);
- int k=2*(int(cfg.z)+int(arc.z));
+ int k=2*(int(cfg.z)+(visibleRun<0?int(arc.z):visibleRun));
  vec4 bounds=cfg.w<0.?vec4(0.,L,1.,1.):texelFetch(meta,ivec2(k%8,count+k/8),0);
  float fade=taper(s,bounds,cfg.xy);
  float z=support.y*fade,energy=weight*fade*lightColor.a;
@@ -347,6 +355,10 @@ void main(){
    vec4 lamp=info(j,3+i*2),rgb=info(j,4+i*2);
    if(lamp.w<=0.)continue;
    if(tile.w<.5&&(lamp.x*L>strokeData.y||(lamp.x+lamp.y)*L<strokeData.x))continue;
+   if(tile.w>1.5){
+    float begin=fract(lamp.x)*L, finish=begin+lamp.y*L;
+    if((begin>strokeData.y||finish<strokeData.x)&&finish-L<strokeData.x)continue;
+   }
    float u=s/L-lamp.x;
    float ds=max(max(0.,-u),u-lamp.y);
    if(tile.w>.5){u=fract(u);ds=min(max(0.,u-lamp.y),1.-u);}
@@ -356,6 +368,10 @@ void main(){
    float coverageLight=smoothstep(-radius,radius,.5*lw-dist)
                       -smoothstep(-radius,radius,-.5*lw-dist);
    float origin=clamp(s,lamp.x*L,min(L,(lamp.x+lamp.y)*L));
+   if(tile.w>1.5){
+    float begin=fract(lamp.x)*L, finish=begin+lamp.y*L;
+    origin=s<=finish-L? s : clamp(s,begin,min(L,finish));
+   }
    // Tone-map the lit fraction before weighting it by pixel coverage.
    // Otherwise bright filaments saturate even barely touched pixels.
    if(coverageLight>0.){
@@ -411,7 +427,8 @@ vec4 coefficient(int i){
 }
 function endProfile() {
   return `float tipDistance(float s,vec4 rangeData){
- return min(rangeData.z>.5?s-rangeData.x:1e20,rangeData.w>.5?rangeData.y-s:1e20);
+ return min(rangeData.z!=0.?s-rangeData.x-min(0.,rangeData.z):1e20,
+            rangeData.w!=0.?rangeData.y-s-min(0.,rangeData.w):1e20);
 }
 float taper(float s,vec4 rangeData,vec2 profile){
  if(profile.x<=0.)return 1.;

@@ -63,9 +63,38 @@ An SVG move can leave a gap. The default `path` mode uses the first and last end
 
 ## Moving a gap
 
-The sliders edit the SVG `d` attribute in JavaScript. Both percentages refer to the original arc length. The gap stops at the end of the path. An interior cut produces two cubic strokes with independent tips. Open **Live SVG** to inspect the first path.
+Choose **Interval** to move a cut without changing the SVG. Try **Three gaps** and slide the lamp along the original arc. **Rewrite SVG** provides a comparison by splitting the cubic in JavaScript and measuring the lamp along the remaining strokes.
 
 <GapDemo />
+
+Register interval modifiers in your existing Vite plugin. Each name enables one independent cut per support.
+
+```ts
+import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
+
+neuiLandscape({
+  entry: 'src/style.css',
+  modifiers: [gap(), gap('gap-2'), gap('gap-3')],
+})
+```
+
+For Tailwind utilities, add the matching names after the Landscape plugin in the entry stylesheet. A single default cut needs only `gap()` and `@plugin "@neui-tools/landscape/gap";`. The usual Tailwind prefix applies to all classes.
+
+```css
+@plugin "@neui-tools/landscape/gap" {
+  names: gap, gap-2, gap-3;
+}
+```
+
+```html
+<div class="ls ls-gap ls-gap-at-[10%] ls-gap-len-[10%]
+               ls-gap-2 ls-gap-2-at-[40%] ls-gap-2-len-[10%]
+               ls-gap-3 ls-gap-3-at-[70%] ls-gap-3-len-[10%]"></div>
+```
+
+With plain CSS, keep the marker classes and set `--ls-gap-at` and `--ls-gap-len` on the support. Both default to `0%`, accept percentages from 0 to 100 and support native transitions such as `transition: --ls-gap-len 200ms ease`. A zero length leaves the support intact.
+
+All cuts use the original arc length. Overlapping cuts merge. Open paths clip at the end and closed loops wrap. With three separate 10% cuts, 70% of the support remains. A point lamp still takes the full transition time and goes dark inside each cut. A longer lamp can light both sides at once. Use `--ls-end-scope: stroke` to taper each exposed tip.
 
 **Run** sweeps the gap along each curve, opening it up to the selected length and closing it again. The starting positions are staggered. After a one-second warmup, the next six seconds measure page animation callbacks and completed Landscape updates with fresh geometry. Start with two active paths, then compare 32 and 64 paths on the same device. At 60 Hz, look for both rates near 60 FPS. The scene restores your manual cut after the run.
 

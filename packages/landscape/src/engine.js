@@ -1,4 +1,5 @@
-import { config, wholePath } from 'virtual:landscape'
+import { modify } from './intervals.js'
+import { config, wholePath, modifiers } from 'virtual:landscape'
 import { defaults, token } from './policy.mjs'
 import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
@@ -43,6 +44,16 @@ function lamps(read, width) {
 import { executor } from './executor.js'
 import { observe } from './observer.js'
 const { marker, fixed, scales, canvasId } = config
+if (modifiers && CSS.registerProperty) {
+  for (const { at, len } of modifiers)
+    for (const key of [at, len]) {
+      try {
+        CSS.registerProperty({ name: '--ls-' + key, syntax: '<percentage>', inherits: false, initialValue: '0%' })
+      } catch (e) {
+        if (e.name !== 'InvalidModificationError') throw e
+      }
+    }
+}
 for (const [k, list] of Object.entries(scales)) {
   const initial = token(list.includes(defaults[k]) ? defaults[k] : list[0])
   if (CSS.registerProperty)
@@ -234,11 +245,12 @@ export function mount(root, report, exec = executor(), supplied) {
         if (read('enabled') === 'off' || !el.getClientRects().length) continue
         if (read('source') === 'text') await prepareText()
         if (dead) return
-        const g = geometry(el, read, rect)
+        const base = geometry(el, read, rect)
+        const g = base && modifiers ? modify(base, read, modifiers) : base
         if (!g) continue
         g.z = elevation(el, g.z)
         g.whole = wholePath(read)
-        g.end = g.closed ? 0 : Math.max(0, parseFloat(read('end')) || 0)
+        g.end = g.closed || (g.source?.closed && g.whole) ? 0 : Math.max(0, parseFloat(read('end')) || 0)
         g.shape = g.end ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
         g.lamps = lamps(read, g.width)
         g.bevel = Math.max(0, parseFloat(read('bevel')))
