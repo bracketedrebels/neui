@@ -1,3 +1,4 @@
+import { GapDemo } from './landscape/GapDemo'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { LandscapeExample, LandscapeShowcase } from './landscape/LandscapeExample'
 import { scenes } from './landscape/scenes'
@@ -21,6 +22,8 @@ export const Sun = demo('sun')
 export const Ends = demo('ends')
 /** Gaps scene. */
 export const Gaps = demo('gaps')
+/** Arc-length gap controls and concurrent path benchmark. */
+export const GapMotion = { name: 'Moving gap', render: () => <GapDemo /> }
 /** Offset scene. */
 export const Offset = demo('offset')
 /** Travel scene. */

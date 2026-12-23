@@ -240,3 +240,43 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+[data-example='gap-motion'] .ls-stage {
+  height: max(175px, 45cqw);
+}
+[data-example='gap-motion'] path {
+  --ls-elevation: -3;
+  --ls-width: 9px;
+  --ls-end: 14px;
+  --ls-end-scope: stroke;
+  --ls-lamp-1-power: 1.4;
+  --ls-lamp-1-color: #ffbf74;
+  --ls-lamp-1-r: 42px;
+  --ls-lamp-1-len: 100%;
+}
+[data-example='gap-motion'] path:not(:only-child) {
+  --ls-width: 3px;
+  --ls-end: 3px;
+  --ls-lamp-1-r: 12px;
+}
+[data-example='gap-motion'] .ls-switch {
+  margin-top: 16px;
+}
+[data-example='gap-motion'] .ls-switch button {
+  background: #126549;
+  color: white;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+[data-example='gap-motion'] :disabled {
+  opacity: .55;
+  cursor: default;
+}
+.ls-rate {
+  display: block;
+  padding: 0 5px;
+  font-variant-numeric: tabular-nums;
+}
+[data-example='gap-motion'] pre {
+  white-space: pre-wrap;
+}
