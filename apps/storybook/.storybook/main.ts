@@ -1,3 +1,4 @@
+import { previewIcons } from './icons'
 import { neuiFocusTracker } from '@neui-tools/focus-tracker/vite'
 import neuiI18n from '@neui-tools/i18n/vite'
 import type { StorybookConfig } from '@storybook/react-vite'
@@ -28,7 +29,7 @@ const config: StorybookConfig = {
         include: [/node_modules/, /packages[\\/]json-schema[\\/]dist/],
       },
     },
-    plugins: [...(config.plugins ?? []), neuiI18n(), neuiFocusTracker(), tailwindcss(), neuiLeaving(), neuiLandscape({
+    plugins: [...(config.plugins ?? []), neuiI18n(), neuiFocusTracker(), previewIcons(), tailwindcss(), neuiLeaving(), neuiLandscape({
       auto: false,
     })],
   }),

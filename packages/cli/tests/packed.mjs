@@ -12,7 +12,7 @@ const lock = JSON.parse(readFileSync(new URL('../../../package-lock.json', impor
 const write = (path, text) => writeFileSync(join(root, path), text)
 const json = path => JSON.parse(readFileSync(join(root, path)))
 const run = (cwd, bin, ...args) => execFileSync(bin, args, { cwd, encoding: 'utf8' })
-const names = ['i18n', 'leaving', 'landscape', 'focus-tracker']
+const names = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve']
 try {
   mkdirSync(join(app, 'src'), { recursive: true })
   mkdirSync(join(root, 'apps/other'))
@@ -41,6 +41,8 @@ try {
   run(root, 'git', 'add', '.')
   const add = (...selection) => run(app, 'npx', '--offline', '@neui-tools/cli', 'add', ...selection)
   add(...names)
+  assert.match(readFileSync(join(app, 'src/app.css'), 'utf8'), /@import "\.\.\/neui-icons.generated.css"/)
+  assert.ok(readFileSync(join(app, 'neui-icons.generated.css'), 'utf8').includes('@utility icon-menu '))
   const manifest = json('apps/web/package.json')
   assert.ok(manifest.devDependencies['@neui-tools/i18n'])
   for (const name of names.slice(1)) assert.ok(manifest.dependencies['@neui-tools/' + name])
@@ -49,6 +51,17 @@ try {
   assert.deepEqual(json('apps/other/package.json'), { name: 'other', private: true })
   run(app, 'npm', 'exec', '--offline', '--', 'tsc', '-p', 'tsconfig.app.json', '--noEmit')
   run(app, 'npm', 'exec', '--offline', '--', 'vite', 'build')
+  assert.ok(readFileSync(join(app, 'dist/index.html'), 'utf8').includes('neui-icons/loader.js'))
+  assert.deepEqual(readdirSync(join(app, 'dist/neui-icons')).sort(), ['fallback.js', 'loader.js', 'paint.js'])
+  write('apps/web/probe.mjs', `
+    import { dissolve } from '@neui-tools/icon-transition-dissolve'
+    import { shift } from '@neui-tools/icon-transition-shift'
+    import { definePreset } from '@neui-tools/icons'
+    for (const fallback of [dissolve, shift]) {
+      if (typeof definePreset({fallback}).fallback !== 'function') throw Error('Missing draw callback')
+    }
+  `)
+  run(app, process.execPath, 'probe.mjs')
   const assets = join(app, 'dist/assets')
   const js = readdirSync(assets).filter(f => f.endsWith('.js')).map(f => readFileSync(join(assets, f), 'utf8')).join('')
   assert.ok(js.includes('Hello CLI') && !js.includes('tr`'))

@@ -1,0 +1,13 @@
+# shift
+
+```sh
+npx @neui-tools/cli add icons icon-transition-shift
+```
+
+Run from the application directory. The optional module adds only a dependency. Import the named export from its root and attach it to the motion policy in the Vite configuration.
+
+```ts
+const navigation = definePreset({ fallback: shift })
+```
+
+Move both endpoints to the right, one 24-unit viewport apart. The incoming shape enters from the left. The synchronous draw callback accepts ctx, from, to and progress in [0, 1]. It can also be the draw function for one pair. Use icon-preset-navigation on an ancestor and icon-transition on each icon after registering navigation. Both Canvas and Paint Worklet use the same function.

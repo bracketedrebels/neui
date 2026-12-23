@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { available, install } from './install.js'
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { createRequire } from 'node:module'
 import postcss from 'postcss'
 import { app, importLine, owned, read, vite } from './config.js'
 import { setupTypes } from './typescript.js'
@@ -45,7 +46,17 @@ function* stylesheets(dir) {
   }
 }
 
-function setupCss(imports, shared, edits, manual) {
+function setupCss(operations, shared, edits, manual) {
+  const imports = operations.map(op => {
+    if (!op.generated) return op.import
+    const path = join(app, op.generated)
+    if (!owned(path)) throw Error('Unsafe generated stylesheet path: ' + path)
+    if (!existsSync(path)) {
+      const seed = createRequire(join(app, 'package.json')).resolve(op.import)
+      edits.set(path, read(seed))
+    }
+    return './' + op.generated
+  })
   if (!imports.length) return
   const candidates = []
   for (const file of shared ? [] : stylesheets(app)) {
@@ -64,7 +75,12 @@ function setupCss(imports, shared, edits, manual) {
     return
   }
   const { file, css, rules, tailwind, module } = candidates[0]
-  const missing = imports.filter(i => !rules.some(r => module(r) === i))
+  const local = imports.map(id => {
+    if (!id.startsWith('./')) return id
+    const path = relative(dirname(file), join(app, id)).split(sep).join('/')
+    return path.startsWith('.') ? path : './' + path
+  })
+  const missing = local.filter(i => !rules.some(r => module(r) === i))
   for (const id of missing.reverse()) tailwind.cloneAfter({ params: '"' + id + '"', raws: { before: '\n' } })
   if (missing.length) edits.set(file, css.toString())
 }
@@ -77,7 +93,7 @@ function main() {
   const specs = install(args, manifest)
   const edits = new Map(), manual = []
   setupVite(manifest, specs.flatMap(s => s.vite ?? []), edits, manual)
-  setupCss(specs.flatMap(s => s.tailwind?.import ?? []), manifest.workspaces, edits, manual)
+  setupCss(specs.flatMap(s => s.tailwind ?? []), manifest.workspaces, edits, manual)
   for (const spec of specs) {
     if (spec.typescript) setupTypes(spec.typescript, manifest.workspaces, edits, manual)
   }

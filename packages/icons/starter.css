@@ -1,0 +1,32 @@
+/* Generated icon utilities. */
+@property --icon-progress { syntax:"<number>"; inherits:false; initial-value:0; }
+@property --icon-motion { syntax:"<number>"; inherits:false; initial-value:0; }
+@property --icon-end { syntax:"*"; inherits:false; }
+@property --icon-image { syntax:"*"; inherits:false; }
+@property --icon-to { syntax:"*"; inherits:false; }
+@property --icon-b { syntax:"*"; inherits:false; }
+@property --neui-mask-self { syntax:"*"; inherits:false; }
+:root[data-neui-icons] { --neui-icon-property: --icon-progress; }
+:root[data-neui-icons="paint"] { --neui-icon-native: paint(neui-icon); }
+::before { --neui-icon-frame: var(--neui-mask-before); }
+::after { --neui-icon-frame: var(--neui-mask-after); }
+@utility icon-menu { --icon-from:menu;--icon-a:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%206H20M4%2012H20M4%2018H20%22%2F%3E%3C%2Fsvg%3E");background-color:currentColor;mask:var(--icon-image,var(--icon-end,var(--icon-a))) center/contain no-repeat; }
+@utility icon-to-menu { --icon-to:menu;--icon-b:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%206H20M4%2012H20M4%2018H20%22%2F%3E%3C%2Fsvg%3E"); }
+@utility icon-close { --icon-from:close;--icon-a:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M5%205L19%2019M19%205L5%2019%22%2F%3E%3C%2Fsvg%3E");background-color:currentColor;mask:var(--icon-image,var(--icon-end,var(--icon-a))) center/contain no-repeat; }
+@utility icon-to-close { --icon-to:close;--icon-b:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M5%205L19%2019M19%205L5%2019%22%2F%3E%3C%2Fsvg%3E"); }
+@utility icon-preset-default { --icon-preset:default; }
+@utility icon-transition-default { --icon-motion:1;
+transition-property:var(--neui-icon-property,none);
+transition-duration:var(--tw-duration,var(--default-transition-duration,150ms));
+--icon-image:var(--neui-icon-native,var(--neui-icon-frame,var(--neui-mask-self)));
+@media (prefers-reduced-motion: reduce) { transition-property:none!important; }
+--icon-preset:default; }
+@utility icon-transition { --icon-motion:1;
+transition-property:var(--neui-icon-property,none);
+transition-duration:var(--tw-duration,var(--default-transition-duration,150ms));
+--icon-image:var(--neui-icon-native,var(--neui-icon-frame,var(--neui-mask-self)));
+@media (prefers-reduced-motion: reduce) { transition-property:none!important; }
+ }
+@utility icon-transition-none { --icon-motion:0;--icon-image:initial;transition-property:none; }
+@utility icon-progress-0 { --icon-progress:0;--icon-end:initial; }
+@utility icon-progress-100 { --icon-progress:1;--icon-end:var(--icon-b,var(--icon-a)); }

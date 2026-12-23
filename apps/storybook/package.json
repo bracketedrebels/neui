@@ -21,7 +21,10 @@
     "i18next-icu": "2.7.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "react-i18next": "18.0.3"
+    "react-i18next": "18.0.3",
+    "@neui-tools/icons": "*",
+    "@neui-tools/icon-transition-dissolve": "*",
+    "@neui-tools/icon-transition-shift": "*"
   },
   "devDependencies": {
     "@storybook/addon-docs": "10.6.8",

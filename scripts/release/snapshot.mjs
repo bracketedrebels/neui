@@ -29,7 +29,7 @@ try {
     const [archive] = JSON.parse(execFileSync('npm', [
       'pack', '--silent', '--json', '--pack-destination', output,
     ], { cwd, encoding: 'utf8' }))
-    packages[manifest.name] = { dir, version: manifest.version, sourceIntegrity: archive.integrity }
+    packages[manifest.name] = { ...(manifest.neui?.manualFirstPublish ? { manualFirstPublish: true } : {}), dir, version: manifest.version, sourceIntegrity: archive.integrity }
   }
   writeFileSync(process.argv[2], JSON.stringify({
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
