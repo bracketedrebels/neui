@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { svg } from '../svg.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -86,4 +87,46 @@ test('serves scripts before the SPA fallback at a nested base', async () => {
     await server.close()
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('file and inline masks share the same centered multi-part geometry', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'icon-file-'))
+  try {
+    const xml =
+      '<svg viewBox="1 2 20 10"><g transform="translate(2 3)" fill-rule="evenodd"><rect width="8" height="6"/><circle cx="6" cy="4" r="2" fill="none" stroke="black"/></g></svg>'
+    writeFileSync(join(root, 'test.svg'), xml)
+    const result = compile({ icons: { local: svg('./test.svg'), inline: svg(xml) } }, root)
+    expect(result.files).toEqual([join(root, 'test.svg')])
+    expect(result.masks.local).toBe(result.masks.inline)
+    const { icons, presets } = await import('data:text/javascript,' + encodeURIComponent(result.source))
+    const ctx = context()
+    paint(ctx, 24, 24, icons, presets, 'local', 'inline', 'default', 0)
+    expect(ctx.transform).toHaveBeenNthCalledWith(1, 1, 0, 0, 1, -1, 3)
+    expect(ctx.transform).toHaveBeenNthCalledWith(2, 1, 0, 0, 1, 2, 3)
+    expect(ctx.fill).toHaveBeenCalledWith('evenodd')
+    expect(ctx.stroke).toHaveBeenCalledOnce()
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('unsupported graphics fail with the icon name', () => {
+  for (const body of ['<script/>', '<use href="#external"/>', '<path style="fill:red"/>']) {
+    expect(() => compile({ icons: { logo: svg('<svg viewBox="0 0 24 24">' + body + '</svg>') } })).toThrow(
+      /logo: Unsupported/,
+    )
+  }
+})
+
+test('only reachable pairs and presets survive selection', () => {
+  const { sourceFor } = compile({
+    icons,
+    presets: { default: { fallback: crossfade, pairs: [pair] }, spare: { fallback: direct } },
+  })
+  const usage = { icons: new Set(['a']), presets: new Set() }
+  expect(sourceFor(usage)).not.toMatch(/rotate|spare|translate/)
+  usage.icons.add('b')
+  expect(sourceFor(usage)).toContain('b:a')
+  usage.presets.add('spare')
+  expect(sourceFor(usage)).toContain('translate')
 })

@@ -21,12 +21,19 @@ export function paint(ctx, width, height, icons, presets, from, to, name, progre
 function trace(ctx, icon) {
   ctx.save()
   ctx.scale(24 / icon.size, 24 / icon.size)
-  ctx.beginPath()
-  for (const [command, ...args] of icon.ops) ctx[command](...args)
-  if (icon.strokeWidth) {
-    ctx.lineWidth = icon.strokeWidth
-    ctx.lineCap = ctx.lineJoin = 'round'
-    ctx.stroke()
-  } else ctx.fill(icon.fillRule)
+  for (const part of icon.parts) {
+    ctx.save()
+    for (const matrix of part.transforms) ctx.transform(...matrix)
+    ctx.beginPath()
+    for (const [command, ...args] of part.ops) ctx[command](...args)
+    if (part.fill) ctx.fill(part.fillRule)
+    if (part.strokeWidth) {
+      ctx.lineWidth = part.strokeWidth
+      ctx.lineCap = part.cap
+      ctx.lineJoin = part.join
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
   ctx.restore()
 }

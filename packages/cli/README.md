@@ -6,6 +6,7 @@ From a Vite application with a local package.json, using Node.js 24+ and npm:
 npx @neui-tools/cli add i18n
 npx @neui-tools/cli add leaving landscape focus-tracker
 npx @neui-tools/cli add icons
+npx @neui-tools/cli add icons icons-iconify
 npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
 ```
 

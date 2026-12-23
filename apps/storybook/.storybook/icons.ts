@@ -1,3 +1,7 @@
+import { icons as heroicons } from '@iconify-json/heroicons'
+import { icons as lucide } from '@iconify-json/lucide'
+import { iconify } from '@neui-tools/icons-iconify'
+import { svg } from '@neui-tools/icons/svg'
 import { defineIcons, definePreset, defineTransition, crossfade } from '@neui-tools/icons'
 import { dissolve } from '@neui-tools/icon-transition-dissolve'
 import { shift } from '@neui-tools/icon-transition-shift'
@@ -9,6 +13,9 @@ export function previewIcons() {
 }
 
 const icons = defineIcons({
+  ...iconify(heroicons, { prefix: 'heroicons', names: ['play-solid', 'home-solid'] }),
+  ...iconify(lucide, { prefix: 'lucide', names: ['pause', 'camera', 'bike'] }),
+  mark: svg('<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><rect x="4" y="15" width="16" height="6"/></svg>'),
   menu: { path: 'M4 6H20M4 12H20M4 18H20', strokeWidth: 2 },
   close: { path: 'M5 5L19 19M19 5L5 19', strokeWidth: 2 },
   play: 'M6 4L20 12L6 20Z',

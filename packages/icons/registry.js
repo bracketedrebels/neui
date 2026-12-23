@@ -1,9 +1,59 @@
-import svgpath from 'svgpath'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { simple, vector } from './vector.js'
 import { crossfade } from './index.js'
 
-export function compile({ icons = starter, presets = { default: { fallback: crossfade } } } = {}) {
+export function compile(
+  { icons = starter, presets = { default: { fallback: crossfade } } } = {},
+  root = process.cwd(),
+) {
   const geometry = {}
   const masks = {}
+  const files = []
+  for (const [name, value] of Object.entries(icons)) {
+    check(name)
+    if (/^(?:to-|preset-|progress-|transition(?:-|$))/.test(name)) throw Error('Reserved icon name: ' + name)
+    try {
+      let result
+      if (typeof value === 'object' && value.file) {
+        const path = resolve(root, value.file)
+        files.push(path)
+        result = vector(readFileSync(path, 'utf8'))
+      } else if (typeof value === 'object' && 'svg' in value) result = vector(value.svg)
+      else result = simple(value)
+      geometry[name] = result.geometry
+      masks[name] = result.mask
+    } catch (error) {
+      throw Error(name + ': ' + error.message, { cause: error })
+    }
+  }
+  if (!Object.hasOwn(presets, 'default')) throw Error('A default preset is required')
+  for (const [name, { fallback, pairs = [] }] of Object.entries(presets)) {
+    check(name)
+    if (name === 'none') throw Error('Reserved preset: none')
+    if (typeof fallback !== 'function') throw Error('A preset requires a draw function')
+    const seen = new Set()
+    for (const { from, to, draw } of pairs) {
+      const key = from + ':' + to
+      if (!Object.hasOwn(geometry, from) || !Object.hasOwn(geometry, to) || seen.has(key))
+        throw Error('Unknown or duplicate pair: ' + key)
+      if (typeof draw !== 'function') throw Error('Invalid callback for ' + key)
+      seen.add(key)
+    }
+  }
+  const sourceFor = (used) => serialize(geometry, presets, used)
+  return {
+    masks,
+    names: Object.keys(presets),
+    files,
+    sourceFor,
+    get source() {
+      return sourceFor()
+    },
+  }
+}
+
+function serialize(geometry, presets, used) {
   const callbacks = new Map()
   const policies = []
   const add = (draw) => {
@@ -11,66 +61,13 @@ export function compile({ icons = starter, presets = { default: { fallback: cros
     if (!callbacks.has(draw)) callbacks.set(draw, 'draw' + callbacks.size)
     return callbacks.get(draw)
   }
-  for (const [name, value] of Object.entries(icons)) {
-    check(name)
-    if (/^(?:to-|preset-|progress-|transition(?:-|$))/.test(name)) throw Error('Reserved icon name: ' + name)
-    const {
-      path,
-      size = 24,
-      strokeWidth = 0,
-      fillRule = 'nonzero',
-    } = typeof value === 'string' ? { path: value } : value
-    if (
-      typeof path !== 'string' ||
-      !path.trim() ||
-      !Number.isFinite(size) ||
-      size <= 0 ||
-      !Number.isFinite(strokeWidth) ||
-      strokeWidth < 0 ||
-      !['evenodd', 'nonzero'].includes(fillRule)
-    )
-      throw Error('Invalid geometry: ' + name)
-    const data = svgpath(path)
-    if (data.err) throw Error(name + ': ' + data.err)
-    const ops = []
-    data
-      .abs()
-      .unshort()
-      .unarc()
-      .iterate(([cmd, ...args], _, x, y) => {
-        if (cmd === 'H') ops.push(['lineTo', args[0], y])
-        else if (cmd === 'V') ops.push(['lineTo', x, args[0]])
-        else if (methods[cmd] && args.every(Number.isFinite)) ops.push([methods[cmd], ...args])
-        else throw Error('Unsupported path segment: ' + cmd)
-      })
-    geometry[name] = { ops, size, strokeWidth, fillRule }
-    const style = strokeWidth
-      ? 'fill="none" stroke="black" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round"'
-      : 'fill-rule="' + fillRule + '"'
-    const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
-      size +
-      ' ' +
-      size +
-      '"><path ' +
-      style +
-      ' d="' +
-      data.toString() +
-      '"/></svg>'
-    masks[name] = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'
-  }
-  if (!Object.hasOwn(presets, 'default')) throw Error('A default preset is required')
+  const selected = used ? Object.fromEntries(Object.entries(geometry).filter(([key]) => used.icons.has(key))) : geometry
   for (const [name, { fallback, pairs = [] }] of Object.entries(presets)) {
-    check(name)
-    if (name === 'none') throw Error('Reserved preset: none')
+    if (used && name !== 'default' && !used.presets.has(name)) continue
     const entries = new Map()
-    for (const { from, to, draw } of pairs) {
-      const key = from + ':' + to
-      if (!Object.hasOwn(icons, from) || !Object.hasOwn(icons, to) || entries.has(key))
-        throw Error('Unknown or duplicate pair: ' + key)
-      entries.set(key, '{draw:' + add(draw) + '}')
-    }
-    for (const { from, to, draw, reversible = true } of pairs) {
+    const kept = pairs.filter(({ from, to }) => Object.hasOwn(selected, from) && Object.hasOwn(selected, to))
+    for (const { from, to, draw } of kept) entries.set(from + ':' + to, '{draw:' + add(draw) + '}')
+    for (const { from, to, draw, reversible = true } of kept) {
       const key = to + ':' + from
       if (reversible && !entries.has(key)) entries.set(key, '{draw:' + add(draw) + ',inverse:true}')
     }
@@ -83,18 +80,13 @@ export function compile({ icons = starter, presets = { default: { fallback: cros
       throw Error('Expected a portable synchronous draw function')
     return 'const ' + id + '=(' + source + ');'
   })
-  return {
-    masks,
-    names: Object.keys(presets),
-    source: [
-      ...functions,
-      'export const icons=' + JSON.stringify(geometry) + ';',
-      'export const presets={' + policies.join(',') + '};',
-    ].join('\n'),
-  }
+  return [
+    ...functions,
+    'export const icons=' + JSON.stringify(selected) + ';',
+    'export const presets={' + policies.join(',') + '};',
+  ].join('\n')
 }
 
-const methods = { M: 'moveTo', L: 'lineTo', C: 'bezierCurveTo', Q: 'quadraticCurveTo', Z: 'closePath' }
 const starter = {
   menu: { path: 'M4 6H20M4 12H20M4 18H20', strokeWidth: 2 },
   close: { path: 'M5 5L19 19M19 5L5 19', strokeWidth: 2 },

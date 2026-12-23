@@ -12,7 +12,7 @@ const lock = JSON.parse(readFileSync(new URL('../../../package-lock.json', impor
 const write = (path, text) => writeFileSync(join(root, path), text)
 const json = path => JSON.parse(readFileSync(join(root, path)))
 const run = (cwd, bin, ...args) => execFileSync(bin, args, { cwd, encoding: 'utf8' })
-const names = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve']
+const names = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve', 'icons-iconify']
 try {
   mkdirSync(join(app, 'src'), { recursive: true })
   mkdirSync(join(root, 'apps/other'))
@@ -34,7 +34,7 @@ try {
   write('apps/web/vite.config.ts', "import {defineConfig} from 'vite'\nimport tw from '@tailwindcss/vite'\nexport default defineConfig({plugins:[tw(),]})")
   write('apps/web/src/app.css', '@import "tailwindcss";\n')
   write('apps/web/src/main.ts', "import './app.css'\ndocument.title = tr`Hello CLI`")
-  write('apps/web/index.html', '<script type="module" src="/src/main.ts"></script>')
+  write('apps/web/index.html', '<span class="hover:icon-to-menu"></span><script type="module" src="/src/main.ts"></script>')
   write('.gitignore', 'node_modules/\ndist/\n')
   run(root, 'npm', 'install', '--no-audit', '--no-fund')
   run(root, 'git', 'init', '-q')
@@ -53,10 +53,17 @@ try {
   run(app, 'npm', 'exec', '--offline', '--', 'vite', 'build')
   assert.ok(readFileSync(join(app, 'dist/index.html'), 'utf8').includes('neui-icons/loader.js'))
   assert.deepEqual(readdirSync(join(app, 'dist/neui-icons')).sort(), ['fallback.js', 'loader.js', 'paint.js'])
+  for (const file of ['paint.js', 'fallback.js']) {
+    const code = readFileSync(join(app, 'dist/neui-icons', file), 'utf8')
+    assert.match(code, /menu:/)
+    assert.doesNotMatch(code, /close:/)
+  }
   write('apps/web/probe.mjs', `
     import { dissolve } from '@neui-tools/icon-transition-dissolve'
     import { shift } from '@neui-tools/icon-transition-shift'
     import { definePreset } from '@neui-tools/icons'
+    import { iconify } from '@neui-tools/icons-iconify'
+    if (!iconify({ prefix: 'demo', icons: { dot: { body: '<circle r="4"/>' } } })['demo-dot'].svg) throw Error('Missing icon')
     for (const fallback of [dissolve, shift]) {
       if (typeof definePreset({fallback}).fallback !== 'function') throw Error('Missing draw callback')
     }
