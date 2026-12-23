@@ -1,5 +1,5 @@
 import { traversal } from '@neui-tools/json-schema'
-import type { Validator } from '@neui-tools/json-schema'
+import type { Draft7Schema, ResolvedSchema, Validator } from '@neui-tools/json-schema'
 
 declare const validate: Validator<readonly { message: string }[]>
 const { define, resolve } = traversal(validate)
@@ -12,3 +12,19 @@ traversal()
 traversal(() => () => true)
 // @ts-expect-error An integer schema cannot initialize a string.
 const invalid: string | undefined = define({ type: 'integer' })
+
+const projected = traversal(validate).debranch({ type: 'array', items: { type: 'number' } })([1])
+const compatible: Draft7Schema = projected.model
+const path: readonly (string | number)[] = projected.branches[0].path
+const decisions: readonly string[] = projected.branches[0].decisions
+if (typeof projected.model !== 'boolean') {
+  const absent: undefined = projected.model.oneOf
+  const child = projected.model.properties?.field
+  if (child && typeof child === 'object') {
+    const noConditional: undefined = child.if
+  }
+}
+// @ts-expect-error Decision paths cannot be mutated.
+projected.branches[0].path.push(1)
+// @ts-expect-error The active tree cannot contain a nested alternative.
+const unresolved: ResolvedSchema = { type: 'object', properties: { x: { anyOf: [true] } } }

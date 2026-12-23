@@ -50,3 +50,30 @@ const { model, branches } = resolve(schema)(42) // integer, ['oneOf:1']
 ```
 
 `define` returns the first accepted candidate, or `undefined` when the search runs out. `resolve` selects the first matching branch and throws if an alternative group has no match. Use a Draft-07 validator for runtime constraints such as numeric bounds and string patterns.
+
+## Project a value's active schema
+
+Use `resolve` for one data location. Use `debranch` for the whole tree of declared properties and array positions. Both operations accept an already validated value and use the same branch selection rules.
+
+```ts
+const { debranch } = traversal(validate)
+const project = debranch({
+  type: 'object',
+  properties: {
+    entries: { type: 'array', items: { oneOf: [{ type: 'string' }, { type: 'number' }] } },
+  },
+})
+
+const { model, branches } = project({ entries: [42, 'draft'] })
+// model.properties.entries.items is [{ type: 'number' }, { type: 'string' }]
+// branches is [
+//   { path: ['entries', 0], decisions: ['oneOf:1'] },
+//   { path: ['entries', 1], decisions: ['oneOf:0'] },
+// ]
+```
+
+Each `BranchPoint` groups the decisions at one location in traversal order. The root path is `[]`. Property names stay strings and array indices stay numbers. Merging `allOf` alone adds no decision.
+
+`ResolvedSchema` describes a view for the current value. Composition is removed along `properties`, `items` and tuple tails. An absent property whose schema needs resolution is omitted. Arrays with dynamic items become closed positional tuples for the current elements, with `items: false` for an empty array. Static subtrees retain their references. Treat input and output schemas as immutable.
+
+Keep the original schema for validation, inserting items or switching branches. Project again after changing the value. The traversal does not dereference `$ref` or expand other validation keywords such as `patternProperties`, `additionalProperties`, `contains` or `not`. An unmatched alternative at a visited location throws just as it does in `resolve`.

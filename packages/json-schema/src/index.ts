@@ -16,6 +16,15 @@ export type Validator<Issues extends readonly unknown[] = readonly unknown[]> = 
   schema: Draft7Schema
 ) => (value: unknown) => Issues
 
+/** A decision sequence at one data location. Array offsets are numbers. */
+export type BranchPoint = {
+  readonly path: readonly (string | number)[]
+  readonly decisions: readonly string[]
+}
+
+/** Active data schema with composition removed along properties and array positions. */
+export type ResolvedSchema = boolean | Active<SchemaObject>
+
 /** Schema operations sharing a validator and a cache of resolved models. */
 export type Traversal = {
   /**
@@ -27,6 +36,15 @@ export type Traversal = {
   resolve: (schema: Draft7Schema) => (value: unknown) => {
     model: Exclude<Draft7Schema, boolean>
     branches: string[]
+  }
+  /**
+   * Projects declared properties and array positions for a valid current value.
+   * Decisions are grouped by data path in depth-first order, starting at [].
+   * @throws When a visited alternative group has no matching branch.
+   */
+  debranch: (schema: Draft7Schema) => (value: unknown) => {
+    model: ResolvedSchema
+    branches: readonly BranchPoint[]
   }
   /**
    * Returns the first accepted candidate, or undefined if the search is exhausted.
@@ -89,16 +107,111 @@ export function traversal(validate: Validator): Traversal {
     }
     return undefined
   }
-  return { define, resolve }
+  return { define, resolve, debranch: createDebranch(resolve) }
 }
 
 type SchemaObject = Exclude<Draft7Schema, boolean>
+
+type Active<T> = {
+  [K in keyof T]:
+    K extends 'oneOf' | 'anyOf' | 'allOf' | 'if' | 'then' | 'else' ? never :
+    T[K] extends undefined ? T[K] :
+    K extends 'properties' ? Readonly<Record<string, ResolvedSchema>> :
+    K extends 'items' ? ResolvedSchema | readonly [ResolvedSchema, ...ResolvedSchema[]] :
+    K extends 'additionalItems' ? ResolvedSchema :
+    T[K]
+}
 
 const combine = (parts: readonly Draft7Schema[]) =>
   merge({ allOf: parts.filter((part) => part !== true) }, { ignoreAdditionalProperties: true })
 
 const isTuple = (items: Draft7Schema | readonly Draft7Schema[] | undefined): items is readonly Draft7Schema[] =>
   Array.isArray(items)
+
+function createDebranch(resolve: Traversal['resolve']): Traversal['debranch'] {
+  // Cache only schema structure. Branch choices always depend on the current value.
+  const dynamic = new WeakMap<SchemaObject, boolean>()
+  function needsVisit(schema: Draft7Schema): boolean {
+    if (typeof schema === 'boolean') return false
+    const known = dynamic.get(schema)
+    if (known !== undefined) return known
+    const { properties, items, additionalItems } = schema
+    const needed = hasComposition(schema)
+      || (properties !== undefined && Object.values(properties).some(needsVisit))
+      || (items !== undefined && (isTuple(items) ? items.some(needsVisit) : needsVisit(items)))
+      || (additionalItems !== undefined && needsVisit(additionalItems))
+    dynamic.set(schema, needed)
+    return needed
+  }
+
+  return schema => value => {
+    const branches: BranchPoint[] = []
+    const path: (string | number)[] = []
+
+    function visit(node: Draft7Schema, data: unknown): Draft7Schema {
+      if (typeof node === 'boolean' || !needsVisit(node)) return node
+      let model = node
+      if (hasComposition(node)) {
+        const result = resolve(node)(data)
+        if (result.branches.length) branches.push({ path: [...path], decisions: result.branches })
+        model = result.model
+        // Standalone then/else have no effect without if.
+        if (model.then !== undefined || model.else !== undefined) {
+          const { then, else: otherwise, ...rest } = model
+          model = rest
+        }
+      }
+
+      const { properties, items, additionalItems } = model
+      if (properties) {
+        let copy: Record<string, Draft7Schema> | undefined
+        for (const [key, child] of Object.entries(properties)) {
+          if (!needsVisit(child)) continue
+          const present = data !== null && typeof data === 'object' && !Array.isArray(data) && Object.hasOwn(data, key)
+          path.push(key)
+          const next = present ? visit(child, Reflect.get(data, key)) : undefined
+          path.pop()
+          if (next === child) continue
+          copy ??= { ...properties }
+          if (next === undefined) delete copy[key]
+          else copy[key] = next
+        }
+        if (copy) model = { ...model, properties: copy }
+      }
+
+      const tuple = isTuple(items)
+      const dynamicItems = items !== undefined && (tuple ? items.some(needsVisit) : needsVisit(items))
+      if (model.items !== undefined && (dynamicItems || (tuple && needsVisit(additionalItems ?? true)))) {
+        const positions: Draft7Schema[] = []
+        const values = Array.isArray(data) ? data : []
+        for (let index = 0; index < values.length; index++) {
+          const child = tuple ? items[index] ?? additionalItems ?? true : items
+          path.push(index)
+          positions.push(visit(child ?? true, values[index]))
+          path.pop()
+        }
+        const [first, ...rest] = positions
+        return first === undefined
+          ? { ...model, items: false, additionalItems: false }
+          : { ...model, items: [first, ...rest], additionalItems: false }
+      }
+      if (!tuple && additionalItems !== undefined && needsVisit(additionalItems)) {
+        const { additionalItems: ignored, ...rest } = model
+        return rest
+      }
+      return model
+    }
+
+    // Every reachable properties/items edge has been checked or proven static.
+    const model = visit(schema, value) as ResolvedSchema
+    return { model, branches }
+  }
+}
+
+function hasComposition(schema: SchemaObject) {
+  return !!(schema.oneOf || schema.anyOf || schema.allOf)
+    || schema.if !== undefined || schema.then !== undefined || schema.else !== undefined
+}
 
 function* candidates(define: Traversal['define'], schema: Draft7Schema): Generator<unknown> {
   if (schema === false) return

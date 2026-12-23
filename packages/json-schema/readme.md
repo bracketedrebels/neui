@@ -55,6 +55,33 @@ Use `resolve` with validated data. It selects the first matching alternative in 
 
 `define` tries defaults, constants, enumerated values and generated candidates. It returns the first value accepted by the supplied validator. An exhausted search returns `undefined`, even when a valid value might exist. For example, the generator does not synthesize arbitrary strings from patterns. A valid `null` is preserved.
 
+## Project a value's active schema
+
+Use `resolve` for one data location. Use `debranch` for the whole tree of declared properties and array positions. Both operations accept an already validated value and use the same branch selection rules.
+
+```ts
+const { debranch } = traversal(validate)
+const project = debranch({
+  type: 'object',
+  properties: {
+    entries: { type: 'array', items: { oneOf: [{ type: 'string' }, { type: 'number' }] } },
+  },
+})
+
+const { model, branches } = project({ entries: [42, 'draft'] })
+// model.properties.entries.items is [{ type: 'number' }, { type: 'string' }]
+// branches is [
+//   { path: ['entries', 0], decisions: ['oneOf:1'] },
+//   { path: ['entries', 1], decisions: ['oneOf:0'] },
+// ]
+```
+
+Each `BranchPoint` groups the decisions at one location in traversal order. The root path is `[]`. Property names stay strings and array indices stay numbers. Merging `allOf` alone adds no decision.
+
+`ResolvedSchema` describes a view for the current value. Composition is removed along `properties`, `items` and tuple tails. An absent property whose schema needs resolution is omitted. Arrays with dynamic items become closed positional tuples for the current elements, with `items: false` for an empty array. Static subtrees retain their references. Treat input and output schemas as immutable.
+
+Keep the original schema for validation, inserting items or switching branches. Project again after changing the value. The traversal does not dereference `$ref` or expand other validation keywords such as `patternProperties`, `additionalProperties`, `contains` or `not`. An unmatched alternative at a visited location throws just as it does in `resolve`.
+
 ## Development
 
 Use Node.js 24 and run `npm ci` to install dependencies. Run `npm run build` to emit JavaScript and declarations into `dist`. Run `npm test` for runtime behavior, `npm run typecheck` for inference and API checks, and `npm run test:pack` to install and verify the npm archive in an isolated project.
