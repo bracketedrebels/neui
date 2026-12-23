@@ -27,3 +27,89 @@ test('resolve selects branches per value and reuses the resolved model', () => {
 test('traversal requires a validator', () => {
   assert.throws(() => traversal(), TypeError)
 })
+
+test('debranch groups decisions by data path and keeps resolve shallow', () => {
+  const { resolve, debranch } = traversal(checkType)
+  const item = { oneOf: [{ type: 'string' }, { type: 'number' }] }
+  const schema = {
+    type: 'object',
+    properties: {
+      'a.b': { type: 'array', items: item },
+      flag: { if: { type: 'boolean' }, then: { anyOf: [{ type: 'boolean' }] }, else: { type: 'number' } },
+    },
+  }
+  const data = { 'a.b': [1, 'two'], flag: true }
+  assert.equal(resolve(schema)(data).model, schema)
+  const project = debranch(schema)
+  const first = project(data)
+  assert.deepEqual(first.branches, [
+    { path: ['a.b', 0], decisions: ['oneOf:1'] },
+    { path: ['a.b', 1], decisions: ['oneOf:0'] },
+    { path: ['flag'], decisions: ['then', 'anyOf:0'] },
+  ])
+  assert.deepEqual(first.model.properties['a.b'].items, [{ type: 'number' }, { type: 'string' }])
+  assert.deepEqual(first.model.properties.flag, { type: 'boolean' })
+  const next = project({ 'a.b': ['first'], flag: 1 })
+  assert.deepEqual(next.branches, [
+    { path: ['a.b', 0], decisions: ['oneOf:0'] },
+    { path: ['flag'], decisions: ['else'] },
+  ])
+  assert.equal(next.model.properties['a.b'].items[0], first.model.properties['a.b'].items[1])
+  assert.equal(schema.properties['a.b'].items, item)
+  assert.throws(() => project({ 'a.b': [null] }), /oneOf/)
+})
+
+test('debranch preserves static paths and excludes absent dynamic data', () => {
+  const { debranch } = traversal(checkType)
+  const stable = { type: 'array', items: { type: 'string' } }
+  const plain = { type: 'object', properties: { stable, disabled: false } }
+  assert.equal(debranch(plain)({ stable: [] }).model, plain)
+  const choice = { oneOf: [{ type: 'string' }, { type: 'number' }] }
+  const schema = Object.freeze({
+    type: 'object',
+    properties: Object.freeze({ stable, optional: choice, empty: { type: 'array', items: choice } }),
+  })
+  const { model, branches } = debranch(schema)({ stable: [], empty: [] })
+  assert.equal(model.properties.stable, stable)
+  assert.equal(Object.hasOwn(model.properties, 'optional'), false)
+  assert.equal(model.properties.empty.items, false)
+  assert.deepEqual(branches, [])
+  assert.equal(debranch(true)(null).model, true)
+})
+
+test('debranch resolves root composition, tuple positions and additional items', () => {
+  const { debranch } = traversal(checkType)
+  const choice = { anyOf: [{ type: 'string' }, { type: 'number' }] }
+  const root = debranch({ allOf: [choice, { minimum: 1 }] })(2)
+  assert.deepEqual(root.branches, [{ path: [], decisions: ['anyOf:1'] }])
+  assert.deepEqual(root.model, { type: 'number', minimum: 1 })
+  const first = { type: 'boolean' }
+  const tuple = { type: 'array', items: [first, choice], additionalItems: choice }
+  const result = debranch(tuple)([false, 'a', 1])
+  assert.equal(result.model.items[0], first)
+  assert.deepEqual(result.model.items, [first, { type: 'string' }, { type: 'number' }])
+  assert.equal(result.model.additionalItems, false)
+  assert.deepEqual(result.branches.map(({ path }) => path), [[1], [2]])
+})
+
+function checkType({ type }) {
+  return value => typeof value === type ? [] : ['type']
+}
+
+test('debranch descends into a selected branch and distinguishes string keys from offsets', () => {
+  const { debranch } = traversal(checkType)
+  const schema = {
+    oneOf: [
+      { type: 'number' },
+      { type: 'object', properties: { '0': { oneOf: [{ type: 'string' }, { type: 'boolean' }] } } },
+    ],
+  }
+  const project = debranch(schema)
+  const result = project({ '0': false })
+  assert.deepEqual(result.branches, [
+    { path: [], decisions: ['oneOf:1'] },
+    { path: ['0'], decisions: ['oneOf:1'] },
+  ])
+  assert.deepEqual(result.model.properties['0'], { type: 'boolean' })
+  assert.deepEqual(project(0).branches, [{ path: [], decisions: ['oneOf:0'] }])
+})
