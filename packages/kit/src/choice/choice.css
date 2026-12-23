@@ -1,0 +1,60 @@
+.neui-row.neui-choice {
+  min-height: var(--neui-choice-height, 64px);
+  border-radius: var(--neui-choice-radius, 32px);
+  scroll-margin-block: 100px 64px;
+}
+.neui-choice .neui-option {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.neui-choice-search.neui-entry { padding-block: 0 }
+.neui-choice-search input[type="search"],
+.neui-choice-search input::-webkit-search-cancel-button { appearance: none }
+.neui-choice-clear {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.neui-choice-chevron { margin-inline-start: 6px }
+
+/* Animate the visible part only. The tail disappears immediately on close and arrives after expansion. */
+.neui-catalog {
+  position: relative;
+  overflow: clip;
+  overflow-anchor: none;
+  --_neui-pitch: var(--neui-choice-height, 64px);
+  --_neui-height: calc(var(--neui-catalog-rows) * var(--_neui-pitch));
+  --_neui-window: calc(100dvh + 2 * var(--_neui-pitch));
+  --_neui-tail: max(0px, var(--_neui-height) - var(--_neui-window));
+}
+.neui-catalog-window {
+  height: min(var(--_neui-height), var(--_neui-window));
+  transition: height var(--neui-disclosure-duration, 240ms) var(--neui-disclosure-ease, ease-in-out);
+}
+.neui-catalog::after {
+  content: "";
+  display: block;
+  height: var(--_neui-tail);
+  max-height: var(--_neui-tail);
+  transition: max-height var(--neui-disclosure-duration, 240ms) step-end;
+}
+.neui-catalog-row { position: absolute; inset-inline: 0; top: 0 }
+.neui-catalog .neui-choice,
+.neui-catalog .neui-pitch { height: var(--_neui-pitch); min-height: 0 }
+.neui-pitch { position: absolute; top: 0; width: 1px; visibility: hidden; pointer-events: none }
+.neui-catalog .neui-row-copy,
+.neui-catalog .neui-row-copy small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+@media (prefers-reduced-motion: reduce) {
+  .neui-catalog-window, .neui-catalog::after { transition: none }
+}

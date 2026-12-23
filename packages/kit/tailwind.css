@@ -1,0 +1,11 @@
+@import "./styles.css" layer(components);
+@theme inline {
+  --color-surface: var(--neui-bg);
+  --color-ink: var(--neui-text);
+  --color-muted: var(--neui-muted);
+  --color-accent: var(--neui-check-color);
+  --color-danger: var(--neui-danger);
+  --spacing-hit: var(--neui-hit);
+  --spacing-choice: var(--neui-choice-height);
+  --radius-row: var(--neui-row-radius);
+}

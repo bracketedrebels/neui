@@ -1,0 +1,83 @@
+@property --neui-gap-padding { syntax: "<length>"; inherits: true; initial-value: 9px }
+@property --neui-band { syntax: "<length>"; inherits: true; initial-value: 24px }
+@property --neui-caret-y { syntax: "<length>"; inherits: false; initial-value: 0px }
+
+.neui-ridge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--neui-radius, 24px);
+  --neui-head-size: 0px;
+  --neui-foot-size: 0px;
+  --neui-clip-top: 0px;
+  --neui-clip-bottom: 0px;
+  --ls-elevation: var(--neui-depth, -1.6);
+  --ls-width: var(--neui-width, 2px);
+  --ls-edge: var(--neui-edge, 48%);
+  --ls-bevel: 1px;
+  --ls-lamp-1-w: var(--neui-light-width, 1.5px);
+  --ls-lamp-2-w: var(--neui-light-width, 1.5px);
+  --ls-lamp-1-offset: calc(var(--neui-light-width, 1.5px) - var(--neui-width, 2px));
+  --ls-lamp-1-color: var(--neui-core, #ffca8a);
+  --ls-lamp-2-color: var(--neui-core, #ffca8a);
+  --ls-lamp-1-r: 24px;
+  --ls-lamp-2-r: 24px;
+  --ls-lamp-1-power: calc(var(--neui-focus-active, 0) * var(--neui-focus-strength, 1.6));
+  --ls-lamp-2-power: calc(var(--neui-focus-active, 0) * var(--neui-focus-strength, 1.6));
+  transition-property: --ls-lamp-1-at, --ls-lamp-2-at, --ls-lamp-1-len, --ls-lamp-2-len, --ls-lamp-1-power, --ls-lamp-2-power;
+  transition-duration: var(--neui-focus-duration, 180ms);
+  transition-timing-function: ease-out;
+}
+.neui-ridge > :is(header, footer) {
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  padding-inline: var(--neui-inset, 11px);
+}
+.neui-ridge > header {
+  top: var(--neui-pin-top, 8px);
+  margin-bottom: var(--neui-foot-size);
+  padding-bottom: 4px;
+}
+.neui-caption {
+  display: block;
+  width: fit-content;
+  margin-inline-start: calc(var(--neui-radius, 24px) - var(--neui-inset, 11px) + var(--neui-gap-padding) + 4px);
+  max-width: calc(100% - 2 * (var(--neui-radius, 24px) + var(--neui-gap-padding) + 4px - var(--neui-inset, 11px)));
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.neui-ridge > footer {
+  bottom: var(--neui-pin-bottom, 8px);
+  margin-top: var(--neui-head-size);
+  display: flex;
+  flex-flow: row-reverse wrap-reverse;
+  align-items: end;
+  gap: 0 var(--neui-inset, 11px);
+  padding-bottom: 3px;
+  min-height: 12px;
+}
+/* Give each sticky cap room for its opposite number, without adding wrappers or scroll boxes. */
+.neui-ridge > :not(header, footer) {
+  min-width: 0;
+  --_neui-child-top: var(--neui-clip-top);
+  --_neui-child-bottom: var(--neui-clip-bottom);
+  padding-inline: var(--neui-inset, 11px);
+  clip-path: inset(var(--_neui-child-top) 0 var(--_neui-child-bottom));
+}
+.neui-ridge > header + :not(footer) { margin-top: calc(-1 * var(--neui-foot-size)) }
+.neui-ridge > :not(header):has(+ footer) { margin-bottom: calc(-1 * var(--neui-head-size)) }
+.neui-ridge[data-neui-outside] { --ls-enabled: off }
+.neui-ridge :is(input,textarea,button) {
+  scroll-margin-block: calc(var(--neui-head-size) + var(--neui-pin-top, 8px) + 12px) calc(var(--neui-foot-size) + var(--neui-pin-bottom, 8px) + 12px);
+}
+.neui-ridge:not(.ls) { outline: 1px solid var(--neui-channel) }
+[data-neui-landscape-auto] { z-index: 2 }
+@media (prefers-reduced-motion: reduce) { .neui-ridge { transition: none } }
+@media (forced-colors: active) {
+  .neui-ridge { outline: 1px solid CanvasText; --ls-elevation: 0 }
+  .neui-caption { background: Canvas }
+}

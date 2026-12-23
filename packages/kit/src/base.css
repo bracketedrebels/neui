@@ -1,0 +1,151 @@
+:where(.neui-surface) {
+  -webkit-tap-highlight-color: transparent;
+  --neui-font: Ubuntu, system-ui, sans-serif;
+  --neui-hit: 48px; --neui-action-height: 44px; --neui-choice-height: 64px;
+  --neui-inset: 11px; --neui-row-radius: 24px; --neui-choice-radius: 32px;
+  --neui-bg: #e6ecf1;
+  --neui-control-surface: #e6ecf1;
+  --neui-text: #293944; --neui-muted: #586b78; --neui-channel: #adbcc57a;
+  --neui-shadow: #73859368; --neui-lip: #ffffffc7; --neui-copper: #ad4a12;
+  --neui-check-color: var(--neui-copper); --neui-check-emission: 0; --neui-check-tint: 0%;
+  --neui-mark-selected: var(--neui-copper); --neui-mark-shadow: inset 0 1px 1px var(--neui-shadow), 0 1px 0 var(--neui-lip);
+  --neui-ridge-light-fill:var(--neui-copper); --neui-band: 24px; --neui-core: #b64c10; --neui-halo: #b64c10;
+  --neui-focus-fill: rgb(255 255 255 / .62);
+  --neui-wave: #ffffffba; --neui-wave-highlight: #fff7e496; --neui-wave-shadow: #40546628; --neui-pill-bg: #72869816; --neui-danger: #a2352a;
+  --neui-pin-top: calc(8px + env(safe-area-inset-top)); --neui-pin-bottom: calc(8px + env(safe-area-inset-bottom));
+  color-scheme: light; color: var(--neui-text); background: var(--neui-bg);
+  font: 400 1rem/1.5 var(--neui-font);
+}
+:where(.neui-surface[data-theme="dark"]) {
+  --neui-control-surface: #29313a;
+  color-scheme: dark; --neui-bg: #29313a;
+  --neui-text: #e1eaf1; --neui-muted: #adbcc8; --neui-channel: #283139;
+  --neui-shadow: #0b121aab; --neui-lip: #72818c75; --neui-core: #ffdfae; --neui-halo: #bd8960;
+  --neui-check-color:#ff994d; --neui-check-emission:1; --neui-check-tint:90%;
+  --neui-mark-selected:#fff4dc; --neui-mark-shadow:0 0 2px 1px #ffc187,0 0 9px 2px #ff994d7d;
+  --neui-focus-fill: rgb(203 223 238 / .095);
+  --neui-ridge-light-fill:initial; --neui-band: 64px; --neui-wave: #cbe8ff30; --neui-wave-highlight: #ffdfa624; --neui-wave-shadow: #080e154c; --neui-pill-bg: #93aabc16; --neui-danger: #ffa99b;
+}
+.neui-surface *, .neui-surface *::before, .neui-surface *::after { box-sizing: border-box }
+.neui-row {
+  position: relative; isolation: isolate; display: grid; width: 100%; min-height: var(--neui-hit,48px);
+  grid-template-areas: "leading content trailing";
+  grid-template-columns: 6px minmax(0,1fr) auto; align-items: center; column-gap: 18px;
+  padding: 8px 12px 8px 10px; border: 0; border-radius: var(--neui-row-radius,24px);
+  font: inherit; text-align: start; color: inherit; background: transparent;
+}
+button.neui-row, label.neui-row, .neui-pill-action { cursor: pointer; touch-action: manipulation }
+.neui-row-leading { grid-area: leading; display: grid; place-content: center }
+.neui-row-copy { grid-area: content; min-width: 0; overflow-wrap: anywhere }
+.neui-row-copy small, .neui-note { display: block; margin: 1px 0 0; font: inherit; font-size: .875rem; color: var(--neui-muted) }
+.neui-row-trailing { grid-area: trailing }
+.neui-row:focus-visible, .neui-row:has(:where(input, textarea, button):focus-visible) { outline: 1px solid currentColor; outline-offset:-2px }
+.neui-row:disabled,.neui-row:has(:disabled) { color:var(--neui-muted); cursor:default }
+.neui-pill {
+  --neui-pill-inset: 10px;
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--neui-action-height,44px); max-width: 100%; padding: calc(var(--neui-pill-inset) + 2px) 12px;
+  margin: 0; border: 0; color: var(--neui-muted); background: transparent; font: inherit;
+  font-size: .875rem; line-height: 20px; overflow-wrap: anywhere;
+}
+.neui-pill::before {
+  content: ""; position: absolute; inset: var(--neui-pill-inset) 0; border-radius: 999px;
+  z-index: -1; pointer-events: none; background: var(--neui-pill-bg);
+}
+button.neui-pill, .neui-pill-action { pointer-events: auto; cursor: pointer; touch-action: manipulation }
+.neui-pill:focus-visible { outline: none }
+.neui-pill:focus-visible::before { outline: 2px solid currentColor; outline-offset: 2px }
+button.neui-pill:active::before { background: var(--neui-wave) }
+.neui-group { min-width:0; margin:0; border:0; padding:0 }
+.neui-note { padding:4px 10px 4px 34px }
+.neui-error { color:var(--neui-danger) }
+
+/* An inherited number also lets a host drive either pseudo-element. */
+@property --neui-check-level {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.neui-check-box, .neui-check-radio {
+  --_check-on: clamp(0, var(--neui-check-level), 1);
+  --_check-boost: max(0, calc(var(--neui-check-level) - 1));
+  /* The light surface keeps its engraved lip up to level 1. Both materials can be overdriven. */
+  --_check-emission: calc(var(--_check-on) * var(--neui-check-emission, 0));
+  --_check-gain: calc(var(--_check-emission) + var(--_check-boost));
+  --_check-recess: calc(100% - var(--_check-emission) * 100%);
+  --_check-tint: min(100%, calc(var(--neui-check-tint, 0%) + var(--_check-boost) * 18%));
+  --_check-core: color-mix(in srgb, currentColor, #fffeec var(--_check-tint));
+  --_check-rim: color-mix(in srgb, currentColor 60%, #fffdde);
+
+  display: inline-block;
+  width: var(--neui-check-size, 6px);
+  height: var(--neui-check-size, 6px);
+  border-radius: 1.5px;
+  color: var(--neui-check-color, #ad4a12);
+  background-color: color-mix(in srgb, var(--neui-channel, #adbcc57a), var(--_check-core) calc(var(--_check-on) * 100%));
+  box-shadow:
+    inset 0 1px 1px color-mix(in srgb, var(--neui-shadow, #73859368) var(--_check-recess), transparent),
+    0 1px 0 color-mix(in srgb, var(--neui-lip, #ffffffc7) var(--_check-recess), transparent),
+    0 0 calc(2px * var(--_check-gain)) calc(1px * var(--_check-gain))
+      color-mix(in srgb, var(--_check-rim) min(100%, calc(var(--_check-gain) * 100%)), transparent),
+    0 0 calc(9px * var(--_check-gain)) calc(2px * var(--_check-gain))
+      color-mix(in srgb, currentColor min(100%, calc(var(--_check-gain) * 49%)), transparent);
+  transition-property: --neui-check-level;
+  transition-duration: var(--tw-duration, 180ms);
+  transition-timing-function: ease-out;
+  @media (prefers-reduced-motion: reduce) { transition-duration: 0s; }
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+    background-color: color-mix(in srgb, Canvas, Highlight calc(var(--_check-on) * 100%));
+    box-shadow: none;
+  }
+}
+.neui-check-radio {
+  border-radius: 50%;
+}
+
+.neui-icon { display: inline-block; flex: none; width: 18px; height: 18px; vertical-align: middle; --tw-duration: 220ms }
+.neui-row.neui-entry { grid-template-columns: 18px minmax(0, 1fr) auto; padding-inline-start: 6px; column-gap: 10px }
+.neui-pill { border-radius: 999px }
+.neui-pill:disabled { opacity: .6; cursor: default }
+.neui-pill-action:hover::before { background: color-mix(in srgb, currentColor 14%, transparent) }
+.neui-row:focus-within { background: var(--neui-focus-fill) }
+.neui-row :is(input,textarea) { caret-color: var(--neui-core) }
+@media (hover: hover) {
+  :is(button,label).neui-choice:not(:has(:disabled)):hover { background: var(--neui-pill-bg) }
+}
+.neui-reveal-clip { min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: clip }
+.neui-collapse-block, .neui-collapse-inline {
+  overflow: clip;
+  transition-duration: var(--neui-disclosure-duration, 240ms);
+  transition-timing-function: var(--neui-disclosure-ease, ease-in-out);
+}
+.neui-collapse-block { display: grid; grid-template-rows: 1fr; transition-property: grid-template-rows, opacity }
+.neui-collapse-inline { display: inline-grid; grid-template-columns: 1fr; transition-property: grid-template-columns, opacity }
+.neui-collapse-block[data-leaving] { opacity: 0; grid-template-rows: 0fr }
+.neui-collapse-inline[data-leaving] { opacity: 0; grid-template-columns: 0fr }
+@starting-style {
+  .neui-collapse-block { opacity: 0; grid-template-rows: 0fr }
+  .neui-collapse-inline { opacity: 0; grid-template-columns: 0fr }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neui-collapse-block, .neui-collapse-inline { transition: none }
+}
+@property --neui-wave-progress { syntax:"<number>"; inherits:true; initial-value:0 }
+.neui-ripple { position: relative; isolation: isolate; --neui-wave-progress: 0 }
+.neui-ripple::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  --front: calc(var(--neui-wave-progress) * 100%);
+  opacity: calc(min(1, var(--neui-wave-progress) * 20) * (1 - var(--neui-wave-progress)));
+  background: radial-gradient(farthest-corner at var(--neui-wave-x) var(--neui-wave-y),
+    transparent max(0%, var(--front) - 28%), var(--neui-wave) var(--front), transparent calc(var(--front) + 10%));
+}
+@media (forced-colors: active) {
+  .neui-row:focus-within, .neui-pill:focus-visible { outline: 2px solid Highlight }
+}

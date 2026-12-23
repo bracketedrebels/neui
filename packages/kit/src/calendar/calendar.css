@@ -1,0 +1,112 @@
+.neui-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--neui-calendar-columns, 7), minmax(0, 1fr));
+}
+.neui-calendar-days { --neui-calendar-columns: 7 }
+.neui-calendar-months { --neui-calendar-columns: 3 }
+.neui-calendar-years { --neui-calendar-columns: 5 }
+.neui-calendar-range-day[data-in-range="true"] {
+  background: var(--neui-calendar-range-fill, color-mix(in srgb, var(--neui-muted) 16%, transparent));
+  border-radius: 0;
+}
+.neui-calendar-range-day[data-band-start="true"] { border-start-start-radius: 99px; border-end-start-radius: 99px }
+.neui-calendar-range-day[data-band-end="true"] { border-start-end-radius: 99px; border-end-end-radius: 99px }
+.neui-date-entry.neui-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .45rem;
+  padding-block: 0;
+  align-items: center;
+}
+.neui-date-icon { flex: 0 0 auto }
+.neui-date-segments { display: flex; align-items: center; font-variant-numeric: tabular-nums }
+.neui-date-action { margin-inline-start: auto; white-space: nowrap }
+.neui-date-cell, .neui-date-page, .neui-date-segment {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 2px;
+  min-width: 0;
+  min-height: 44px;
+}
+.neui-date-segment, .neui-date-page, .neui-date-cell:not([data-in-range=true]) {
+  border-radius: 999px;
+  background: transparent;
+}
+.neui-date-segment { padding-inline: 4px }
+.neui-date-segment[aria-expanded=true] { background: var(--neui-pill-bg) }
+.neui-date-segment[aria-invalid=true] { text-decoration: underline dotted var(--neui-danger) }
+.neui-date-viewport { overflow: clip; transition: height 240ms ease-in-out }
+.neui-date-stack { position: relative }
+.neui-date-screen[data-direction="0"] { position: relative }
+.neui-date-screen {
+  position: absolute;
+  inset: 0 0 auto;
+  transition: transform 240ms ease-out, visibility 0s;
+  font-variant-numeric: tabular-nums;
+}
+.neui-date-screen[aria-hidden] { visibility: hidden; transition-delay: 0s, 240ms }
+.neui-date-screen[data-direction="-1"] { transform: translateX(-100%) }
+.neui-date-screen[data-direction="1"] { transform: translateX(100%) }
+.neui-date-nav {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 44px 44px;
+  align-items: center;
+  color: var(--neui-muted);
+}
+.neui-date-nav small, .neui-date-field .neui-note { padding-inline-start: var(--neui-date-caption-start, 5px) }
+.neui-date-page { font-size: 1.4rem }
+.neui-date-week { text-align: center; font-size: .8125rem; color: var(--neui-muted) }
+.neui-date-week [data-weekend] { font-style: italic }
+.neui-date-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.neui-date-cell[aria-checked=true], .neui-date-cell[data-endpoint] { --neui-check-level: 1 }
+.neui-date-cell[aria-current=date] > :first-child { text-decoration: underline; text-underline-offset: 3px }
+.neui-date-cell:disabled, .neui-date-page:disabled { opacity: .38; cursor: default }
+.neui-calendar-pager {
+  position: relative;
+  display: grid;
+  grid-auto-columns: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  overflow-anchor: none;
+  user-select: none;
+}
+.neui-calendar-pager > * {
+  grid-row: 1;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  align-content: start;
+  grid-auto-rows: minmax(44px, auto);
+}
+.neui-calendar-pager[data-dragging] { scroll-snap-type: none; cursor: grabbing }
+.neui-date-pair {
+  display: flex;
+  flex: 1 1 12em;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 .3em;
+  font-variant-numeric: tabular-nums;
+}
+.neui-date-bound { display: inline-flex; align-items: center; gap: .3em }
+.neui-date-pair .neui-date-segment { padding-inline: .12em }
+.neui-date-separator { color: var(--neui-muted) }
+@media (prefers-reduced-motion: reduce) {
+  .neui-date-screen, .neui-date-viewport { transition: none }
+}
+@media (forced-colors: active) {
+  .neui-calendar-range-day[data-in-range=true] { border-block: 1px solid Highlight }
+  .neui-date-cell[aria-checked=true] { outline: 2px solid Highlight; outline-offset: -2px }
+}

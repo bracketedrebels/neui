@@ -1,0 +1,242 @@
+import { mountFocusTracker } from '@neui-tools/focus-tracker'
+import { listenForSwipe } from './entry/swipe.js'
+import { contour } from './geometry.js'
+
+/** Document-scoped swipe handling for native actions. */
+export { listenForSwipe }
+
+/**
+ * Attach native sticky edges, measured gap and focus lamps to current and future fields.
+ * One Landscape scene can serve the entire page. Its lifetime belongs to the calling application.
+ */
+export function mountKit(doc: Document = document) {
+  const existing = owners.get(doc)
+  const entry = existing ?? { count: 0, release: install(doc) }
+  owners.set(doc, entry)
+  entry.count++
+  let disposed = false
+  return () => {
+    if (disposed) return
+    disposed = true
+    if (--entry.count === 0) {
+      entry.release()
+      owners.delete(doc)
+    }
+  }
+}
+
+const owners = new WeakMap<Document, { count: number; release: () => void }>()
+const selector = '.neui-ridge'
+const markers = ['neui-focus-tracker', 'ls', 'ls-gap']
+
+function install(doc: Document) {
+  const win = doc.defaultView!
+  const swipe = listenForSwipe(doc)
+  const tracker = mountFocusTracker(doc)
+  const ripple = installRipple(doc)
+  const records = new Map<HTMLElement, ReturnType<typeof observeRidge>>()
+  const visible = new Set<HTMLElement>()
+  let frame = 0
+
+  function flush() {
+    frame = 0
+    const writes = Array.from(visible, node => records.get(node)?.measure())
+    for (const apply of writes) apply?.()
+  }
+  function schedule() {
+    if (!frame) frame = win.requestAnimationFrame(flush)
+  }
+  const intersection = new win.IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      const node = target as HTMLElement
+      if (!records.has(node)) continue
+      if (isIntersecting) visible.add(node)
+      else visible.delete(node)
+      node.toggleAttribute('data-neui-outside', !isIntersecting)
+    }
+    schedule()
+  }, { rootMargin: '64px' })
+
+  function sync(node: HTMLElement) {
+    const record = records.get(node)
+    if (node.matches(selector) && doc.contains(node)) {
+      if (!record) {
+        records.set(node, observeRidge(win, node, schedule))
+        visible.add(node)
+        intersection.observe(node)
+      }
+      if (!markers.every(marker => node.classList.contains(marker))) {
+        node.classList.add(...markers)
+        // React autoFocus can fire before this observer sees the new section.
+        if (node.matches(':focus-within')) tracker.refresh()
+      }
+    } else if (record) {
+      intersection.unobserve(node)
+      visible.delete(node)
+      records.delete(node)
+      record.dispose()
+    }
+  }
+  function scan(node: Node) {
+    if (!(node instanceof win.HTMLElement)) return
+    if (node.matches(selector) || records.has(node)) sync(node)
+    node.querySelectorAll<HTMLElement>(selector).forEach(sync)
+  }
+  scan(doc.documentElement)
+  const changes = new win.MutationObserver(mutations => {
+    for (const change of mutations) {
+      if (change.type === 'attributes') {
+        if (change.target instanceof win.HTMLElement) sync(change.target)
+      } else {
+        change.addedNodes.forEach(scan)
+        change.removedNodes.forEach(scan)
+      }
+    }
+    schedule()
+  })
+  changes.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-theme'] })
+  win.addEventListener('scroll', schedule, { capture: true, passive: true })
+  win.addEventListener('resize', schedule)
+  flush()
+  return () => {
+    changes.disconnect()
+    intersection.disconnect()
+    win.removeEventListener('scroll', schedule, true)
+    win.removeEventListener('resize', schedule)
+    win.cancelAnimationFrame(frame)
+    for (const record of records.values()) record.dispose()
+    tracker.dispose()
+    swipe()
+    ripple()
+    owners.delete(doc)
+  }
+}
+
+function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedule: () => void) {
+  const added = markers.filter(marker => !node.classList.contains(marker))
+  const previous = new Map<string, string>()
+  const put = (key: string, value: string) => {
+    const current = node.style.getPropertyValue(key)
+    if (current === value) return
+    if (!previous.has(key)) previous.set(key, current)
+    node.style.setProperty(key, value)
+  }
+  const size = new win.ResizeObserver(schedule)
+  const focus = new win.MutationObserver(schedule)
+  focus.observe(node, { attributes: true, attributeFilter: ['style'] })
+  let watched: Element[] = []
+  const clipped = new Set<HTMLElement>()
+  function resetChild(el: HTMLElement) {
+    el.style.removeProperty('--_neui-child-top')
+    el.style.removeProperty('--_neui-child-bottom')
+    clipped.delete(el)
+  }
+  return {
+    measure() {
+      const head = node.querySelector<HTMLElement>(':scope > header')
+      const foot = node.querySelector<HTMLElement>(':scope > footer')
+      const caption = head?.querySelector<HTMLElement>('.neui-caption')
+      const next = [node, head, foot, caption].filter((el): el is HTMLElement => !!el)
+      if (next.length !== watched.length || next.some((el, i) => watched[i] !== el)) {
+        size.disconnect()
+        next.forEach(el => size.observe(el))
+        watched = next
+      }
+      const root = node.getBoundingClientRect()
+      if (!root.height || !root.width) return
+      const top = head?.getBoundingClientRect()
+      const bottom = foot?.getBoundingClientRect()
+      const label = caption?.getBoundingClientRect()
+      const header = top?.height ?? 0
+      const footer = bottom?.height ?? 0
+      const room = Math.max(0, root.height - header - footer)
+      const upper = Math.min(room, Math.max(0, (top?.top ?? root.top) - root.top))
+      const lower = Math.min(room - upper, Math.max(0, root.bottom - (bottom?.bottom ?? root.bottom)))
+      // A single fieldset uses the section's clip distances directly. For bare rows
+      // the same two clipping planes must be expressed in each row's local box.
+      const body = node.children.length > Number(!!head) + Number(!!foot) + 1
+        ? [...node.children].filter((el): el is HTMLElement => el instanceof win.HTMLElement && el !== head && el !== foot)
+        : []
+      const cuts = new Map(body.map(el => {
+        const rect = el.getBoundingClientRect()
+        const a = Math.min(rect.height, Math.max(0, root.top + upper + header - rect.top))
+        const b = Math.min(rect.height, Math.max(0, rect.bottom - root.bottom + lower + footer))
+        return [el, [a + 'px', b + 'px']]
+      }))
+      const inset = upper + (label?.height ?? 0) / 2
+      const height = root.height - inset - lower
+      if (height <= 0) return
+      const css = win.getComputedStyle(node)
+      const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
+      const padding = px('--neui-gap-padding')
+      const path = contour({
+        width: root.width, height, radius: px('border-top-left-radius'),
+        labelStart: label ? label.left - root.left - padding : 0,
+        labelWidth: label ? label.width + padding * 2 : 0,
+      })
+      const y = px('--neui-focus-y') + px('--neui-focus-height') / 2 + px('--neui-caret-y') - inset
+      const lights = path.lights(y, px('--neui-band'))
+      const active = px('--neui-focus-active') > 0
+      return () => {
+        for (const el of clipped) if (!cuts.has(el)) resetChild(el)
+        for (const [el, [a, b]] of cuts) {
+          clipped.add(el)
+          if (el.style.getPropertyValue('--_neui-child-top') !== a) el.style.setProperty('--_neui-child-top', a)
+          if (el.style.getPropertyValue('--_neui-child-bottom') !== b) el.style.setProperty('--_neui-child-bottom', b)
+        }
+        put('--neui-head-size', header + 'px')
+        put('--neui-foot-size', footer + 'px')
+        put('--neui-clip-top', upper + 'px')
+        put('--neui-clip-bottom', lower + 'px')
+        put('--ls-inset-top', inset + 'px')
+        put('--ls-inset-bottom', lower + 'px')
+        put('--ls-gap-at', path.gapAt)
+        put('--ls-gap-len', path.gapLength)
+        if (active) {
+          put('--ls-lamp-1-at', lights.rightAt)
+          put('--ls-lamp-2-at', lights.leftAt)
+          put('--ls-lamp-1-len', lights.span)
+          put('--ls-lamp-2-len', lights.span)
+        }
+      }
+    },
+    dispose() {
+      size.disconnect()
+      focus.disconnect()
+      for (const el of clipped) resetChild(el)
+      node.classList.remove(...added)
+      node.removeAttribute('data-neui-outside')
+      for (const [key, value] of previous) node.style.setProperty(key, value)
+    },
+  }
+}
+
+function installRipple(doc: Document) {
+  const win = doc.defaultView!
+  const controller = new win.AbortController()
+  const options = { signal: controller.signal, capture: true }
+  const waves = new Map<number, Animation>()
+  function start(event: PointerEvent | KeyboardEvent) {
+    const node = event.target instanceof win.Element && event.target.closest<HTMLElement>('.neui-ripple')
+    if (!node || node.matches(':disabled, [inert] *, :has(:disabled)') ||
+      win.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rect = node.getBoundingClientRect()
+    const keyboard = 'key' in event
+    const id = keyboard ? -1 : event.pointerId
+    node.style.setProperty('--neui-wave-x', (keyboard ? rect.width / 2 : event.clientX - rect.left) + 'px')
+    node.style.setProperty('--neui-wave-y', (keyboard ? rect.height / 2 : event.clientY - rect.top) + 'px')
+    waves.get(id)?.cancel()
+    const wave = node.animate([{ '--neui-wave-progress': 0 }, { '--neui-wave-progress': 1 }],
+      { duration: 540, easing: 'ease-out' })
+    waves.set(id, wave)
+    const done = () => { if (waves.get(id) === wave) waves.delete(id) }
+    wave.onfinish = wave.oncancel = done
+  }
+  doc.addEventListener('pointerdown', e => { if (e.button === 0) start(e) }, options)
+  doc.addEventListener('keydown', e => { if (!e.repeat && [' ', 'Enter'].includes(e.key)) start(e) }, options)
+  doc.addEventListener('pointercancel', e => waves.get(e.pointerId)?.cancel(), options)
+  return () => {
+    controller.abort()
+    for (const wave of waves.values()) wave.cancel()
+  }
+}

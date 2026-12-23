@@ -5,10 +5,12 @@ export async function prepareText() {
 }
 
 export function geometry(el, read, origin) {
-  const c = getComputedStyle(el),
-    b = el.getBoundingClientRect()
+  const c = getComputedStyle(el)
   const src = read('source'),
     kind = src === 'auto' ? (el instanceof SVGPathElement ? 'path' : 'shape') : src
+  const rect = el.getBoundingClientRect()
+  const b = kind === 'shape' ? insetBox(rect, read) : rect
+  if (!b) return
   const method = read('text-method'),
     border = Math.max(...['Top', 'Bottom', 'Left', 'Right'].map((s) => num(c['border' + s + 'Width'])))
   const width = read('width'),
@@ -25,7 +27,7 @@ export function geometry(el, read, origin) {
     ...corners,
     c.font,
     c.letterSpacing,
-    el.textContent,
+    kind === 'text' ? el.textContent : null,
     el.getAttribute('d'),
     c.d,
   ])
@@ -111,6 +113,16 @@ export function geometry(el, read, origin) {
       width && width !== 'auto' ? '--ls-width' : fallback ? (kind === 'path' ? 'stroke-width' : 'border-width') : '1px',
     d: local.d,
   }
+}
+
+// Insets modify the source contour before measuring radii, gaps and lamps.
+export function insetBox(rect, read) {
+  const top = Math.max(0, num(read('inset-top')))
+  const bottom = Math.max(0, num(read('inset-bottom')))
+  if (!top && !bottom) return rect
+  const height = rect.height - top - bottom
+  if (height <= 0) return null
+  return { left: rect.left, top: rect.top + top, width: rect.width, height }
 }
 
 const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path')

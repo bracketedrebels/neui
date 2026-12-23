@@ -1,0 +1,7 @@
+---
+'@neui-tools/kit': minor
+'@neui-tools/cli': minor
+'@neui-tools/landscape': minor
+---
+
+Add a CSS-first form kit with sticky grooves, motion icons, reversible reveals, virtual choices, swipe actions, editors and calendars. Install with the CLI. Landscape now supports top and bottom insets on DOM shapes before gap and lamp measurement.

@@ -9,6 +9,8 @@
     "postbuild:storybook": "node -e \"require('node:fs').copyFileSync('storybook-static/iframe.html', 'storybook-static/index.html')\""
   },
   "dependencies": {
+    "@neui-tools/kit": "*",
+    "@fontsource/ubuntu": "5.3.1",
     "@neui-tools/focus-tracker": "*",
     "@neui-tools/i18n": "*",
     "@neui-tools/json-schema": "*",

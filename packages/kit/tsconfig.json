@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2022", "DOM", "DOM.Iterable"], "jsx": "react-jsx",
+    "module": "NodeNext", "moduleResolution": "NodeNext", "strict": true, "skipLibCheck": true,
+    "verbatimModuleSyntax": true, "declaration": true, "rootDir": "src", "outDir": "dist"
+  },
+  "include": ["src"],
+  "exclude": ["**/*.test.*","**/*.test-d.*"]
+}

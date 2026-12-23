@@ -35,6 +35,8 @@ The default canvas follows the viewport. Supply a canvas with id `neui-landscape
 
 The `ls` marker opts an element into tracking. The default source follows the element box or an SVG path. Set `--ls-source: text` on a single line of direct text. For outlines use `surface`. For a single stroke use `skeleton`. Text uses the bundled Ubuntu Sans Thin face. Match it in CSS and set text colour to transparent if only the relief should show.
 
+Use `--ls-inset-top` and `--ls-inset-bottom` (both default to `0px`) to move the edges of a DOM contour inside its box. The browser keeps the original layout. Landscape measures the shorter perimeter before positioning cuts and lamps. Insets that consume the entire height hide the shape. SVG and text keep their own geometry.
+
 **Inspect a detail.** In the interactive examples below, tap anywhere in a scene or focus it and use the arrow keys. The green rectangle marks the region enlarged four times beside it. Use **Controls** to combine support, lamp and scene settings without losing your edits. Open **Live CSS** to see your changes. Each interactive example has its own canvas and reset button.
 
 <LandscapeExample example="support" />

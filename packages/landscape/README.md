@@ -116,6 +116,7 @@ All keys below take the `--ls-` prefix. Set support and lamp values directly on 
 | text-method | surface | outline or skeleton centre line |
 | elevation | 3 | signed displacement. Negative values cut grooves that merge on overlap. Deeper floors receive less light |
 | width | auto | explicit px, otherwise border width or SVG stroke width, then 1px |
+| inset-top / inset-bottom | 0px / 0px | shorten a DOM shape from either edge before measuring the path, without changing layout. An empty shape disappears |
 | bevel / edge | 1.5px / 85% | rim extent and highlight strength |
 | end / shape | 0px / 0 | taper distance and profile from −3 to 3, positive reaches the plateau sooner |
 | end-scope | path | path uses the outermost tips, stroke uses each free tip and skips joins and loops |

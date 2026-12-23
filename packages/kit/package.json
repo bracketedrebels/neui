@@ -1,0 +1,41 @@
+{
+  "name": "@neui-tools/kit",
+  "description": "Sticky field contours, inline pickers, swipe actions and calendar controls for DOM and React.",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/bracketedrebels/neui.git", "directory": "packages/kit" },
+  "neui": {
+    "manualFirstPublish": true,
+    "install": {
+      "version": 1, "dependency": "dependencies",
+      "vite": { "from": "@neui-tools/kit/vite", "export": "neuiKit", "local": "neuiKit" },
+      "tailwind": { "import": "@neui-tools/kit/tailwind.css" }
+    }
+  },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./dom": { "types": "./dist/dom.d.ts", "import": "./dist/dom.js" },
+    "./vite": { "types": "./dist/vite.d.ts", "import": "./dist/vite.js" },
+    "./styles.css": "./styles.css",
+    "./tailwind.css": "./tailwind.css"
+  },
+  "files": ["dist", "src/**/*.css", "styles.css", "tailwind.css", "readme.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@date-fns/utc": "2.1.1",
+    "@neui-tools/focus-tracker": "^0.1.0",
+    "@neui-tools/icons": ">=0.1.0 <1",
+    "@neui-tools/landscape": "^2.3.0",
+    "@neui-tools/leaving": ">=0.1.0 <1",
+    "date-fns": "4.1.0"
+  },
+  "devDependencies": { "@types/react": "^18.3.0", "typescript": "~5.9.3" },
+  "peerDependencies": { "react": "^18 || ^19", "vite": "^7.2.0 || ^8.0.0", "tailwindcss": "^4.1.0" },
+  "peerDependenciesMeta": { "react": { "optional": true } },
+  "publishConfig": { "access": "public" }
+}
