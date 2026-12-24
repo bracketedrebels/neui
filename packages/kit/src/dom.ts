@@ -1,7 +1,11 @@
 import { mountFocusTracker } from '@neui-tools/focus-tracker'
 import { listenForSwipe } from './entry/swipe.js'
 import { frameLayout, scrollport } from './frame.js'
+import { markPinned } from './timeline.js'
 import { contour } from './geometry.js'
+
+/** Optional frame compensation for a document-aligned material layer. */
+export { scrollTimeline } from './timeline.js'
 
 /** Document-scoped swipe handling for native actions. */
 export { listenForSwipe }
@@ -76,7 +80,10 @@ function install(doc: Document) {
       const node = target as HTMLElement
       if (!records.has(node)) continue
       if (isIntersecting) visible.add(node)
-      else visible.delete(node)
+      else {
+        visible.delete(node)
+        markPinned(node, false)
+      }
       node.toggleAttribute('data-neui-outside', !isIntersecting)
     }
     schedule()
@@ -171,7 +178,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         watched = next
       }
       const root = node.getBoundingClientRect()
-      if (!root.height || !root.width) return
+      if (!root.height || !root.width) return markPinned(node, false)
       const top = head?.getBoundingClientRect()
       const bottom = foot?.getBoundingClientRect()
       const label = caption?.getBoundingClientRect()
@@ -226,6 +233,10 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const span = fixed ? Math.max(0, band) : measured
       const lights = active && path.lights(y, span)
       return () => {
+        // At the minimum height the two ends move together with the section again.
+        const clipped = upper + lower
+        markPinned(node, separate && root.bottom > 0 && root.top < win.innerHeight &&
+          clipped > 0.5 && clipped < root.height - minimum - 0.5)
         // Pinned controls follow a changing perimeter during disclosure, but
         // moving focus to the very same controls at rest should still ease.
         node.toggleAttribute('data-neui-resizing', !!pinned && height !== lastHeight)
@@ -255,6 +266,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       }
     },
     dispose() {
+      markPinned(node, false)
       size.disconnect()
       focus.disconnect()
       node.classList.remove(...added)

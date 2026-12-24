@@ -52,17 +52,27 @@ const { selection, choose } = useChoice({
 })
 ```
 
+## ScrollTimeline
+
+[Compare the same form without compensation](./iframe.html?id=utilities-kit--form&viewMode=story&timeline=off)
+
+The example uses a fixed viewport canvas at top zero outside the observed root. Reserve its CSS `translate` for the plugin. The browser moves the last submitted image by the difference between the measured and current document offsets. The buffer stays viewport-sized. A fast swipe can expose an unpainted strip until the next submission.
+
+A visible pinned edge holds the entire layer still. During mixed motion, neighbouring fields can still lag. Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
+
 ## Existing renderers
 
 Configure the Vite plugin with `auto: false` for explicit mounting. Include `gap()` when configuring Landscape separately.
 
 ```ts
-import { mountKit } from '@neui-tools/kit/dom'
+import { mountKit, scrollTimeline } from '@neui-tools/kit/dom'
 import { mountLandscape } from '@neui-tools/landscape'
 
 const release = mountKit(document)
-const scene = mountLandscape(root, { canvas })
+const scroll = scrollTimeline(root)
+const scene = mountLandscape(root, { canvas, plugins: [scroll] })
 // On teardown
 scene.dispose()
+scroll.dispose()
 release()
 ```

@@ -35,6 +35,25 @@ The section itself is the default material surface. Direct header and footer chi
 
 The binding writes offsets to CSS custom properties. The renderer samples that rectangle on the next scene update. Native scrolling can advance between updates. Set `--neui-pin-top` and `--neui-pin-bottom` for safe areas. Each focus light follows the measured height of the nearest trackable. Set `--neui-band` for a fixed length.
 
+## Document scroll compensation
+
+With automatic mounting disabled, pass one binding per scene through the renderer's public plugin list. Import `scrollTimeline` from the DOM entry point alongside `mountKit`.
+
+```ts
+const release = mountKit(document)
+const scroll = scrollTimeline(root)
+const scene = mountLandscape(root, { canvas, plugins: [scroll] })
+
+// On teardown
+scene.dispose()
+scroll.dispose()
+release()
+```
+
+Use a fixed viewport canvas at top zero outside the observed root. Reserve its CSS `translate` for the plugin. The browser moves the last submitted image by the difference between the measured and current document offsets. The buffer stays viewport-sized. A fast swipe can expose an unpainted strip until the next submission.
+
+A visible pinned edge holds the entire layer still. During mixed motion, neighbouring fields can still lag. Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
+
 ## Controlled behavior
 
 - `useChoice` provides selection, disclosure, filtering and keyboard navigation. For arrow navigation place a native input inside each row marked with `data-choice-index`. Attach the returned refs to the list, trigger and optional search and sizing row. The application renders the selected values for form submission.

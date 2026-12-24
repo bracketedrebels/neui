@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
-import { mountKit } from '@neui-tools/kit/dom'
+import { mountKit, scrollTimeline } from '@neui-tools/kit/dom'
 import { calendarDraft } from '@neui-tools/kit'
 import type { CalendarRangeDraft, Option } from '@neui-tools/kit'
 import { Icon, Pill, Reveal } from './primitives.js'
@@ -50,7 +50,7 @@ export function Digest() {
     }
   }, [])
 
-  return <main className="neui-surface digest" ref={root} lang="ru" data-theme={dark ? 'dark' : 'light'}>
+  return <><main className="neui-surface digest" ref={root} lang="ru" data-theme={dark ? 'dark' : 'light'}>
     <div className="digest-layout">
       <aside className="digest-nav">
         <div className="digest-top">
@@ -121,8 +121,8 @@ export function Digest() {
         </section>
       </form>
     </div>
-    <canvas className="digest-material" ref={canvas} aria-hidden="true" />
   </main>
+  <canvas className="digest-material" ref={canvas} aria-hidden="true" /></>
 }
 
 /** All 144 choices are direct children, with no sticky controls or virtual spacers. */
@@ -130,7 +130,7 @@ export function Bare() {
   const { root, canvas } = useScene()
   const [selected, setSelected] = useState(['0-0', '1-1'])
   const toggle = (id: string) => setSelected(keys => keys.includes(id) ? keys.filter(k => k !== id) : [...keys, id])
-  return <main className="neui-surface digest" ref={root} lang="ru" data-theme="dark">
+  return <><main className="neui-surface digest" ref={root} lang="ru" data-theme="dark">
     <div className="digest-projects">
       <h1 id="project-title">Проекты в сводке</h1>
       <section className="neui-ridge" aria-labelledby="project-title">
@@ -139,8 +139,8 @@ export function Bare() {
           selected={selected.includes(option[0])} onChoose={toggle} />)}
       </section>
     </div>
-    <canvas className="digest-material" ref={canvas} aria-hidden="true" />
   </main>
+  <canvas className="digest-material" ref={canvas} aria-hidden="true" /></>
 }
 
 function useScene() {
@@ -149,9 +149,11 @@ function useScene() {
   useEffect(() => {
     const host = root.current!
     const unbind = mountKit(host.ownerDocument)
-    const scene = mountLandscape(host, { canvas: canvas.current! })
+    const binding = new URLSearchParams(location.search).get('timeline') === 'off' ? null : scrollTimeline(host)
+    const scene = mountLandscape(host, { canvas: canvas.current!, plugins: binding ? [binding] : [] })
     return () => {
       scene.dispose()
+      binding?.dispose()
       unbind()
     }
   }, [])
