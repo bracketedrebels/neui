@@ -1,23 +1,30 @@
-# @neui-tools/cli
+# Install and configure utilities
 
 From a Vite application with a local package.json, using Node.js 24+ and npm:
 
 ```sh
-npx @neui-tools/cli add i18n
-npx @neui-tools/cli add morph morph-branching json-schema
-npx @neui-tools/cli add leaving landscape focus-tracker
-npx @neui-tools/cli add icons
-npx @neui-tools/cli add icons icons-iconify
-npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
+npx neuicli add i18n
+npx neuicli add morph morph-branching json-schema
+npx neuicli add leaving landscape focus-tracker
+npx neuicli add icons
+npx neuicli add icons icons-iconify
+npx neuicli add icon-transition-dissolve icon-transition-shift
 ```
 
-Run `npx @neui-tools/cli list` to print one package name per line, even outside a project. Use `add morph@latest` to update an existing dependency to the version tagged latest on npm. You can combine several explicit updates in one command.
+Use these commands from any directory with Node.js 24+ and npm.
 
-For Bash completion, define a shortcut in your shell. This reads the list once and leaves completion for other npx commands unchanged.
+```sh
+npx neuicli list
+npx neuicli readme morph
+```
+
+`list` discovers @neui-tools packages and checks their latest installation metadata. The legacy `@neui-tools/cli` installer is excluded from discovery, completion, `add` and `readme`. Use `readme` for raw Markdown from npm. Run `add morph` directly to skip the organization lookup. Use `add morph@latest` to update an installed version.
+
+For Bash, load the names once per shell. Repeat the second line to refresh completion.
 
 ```bash
-neui() { npx @neui-tools/cli "$@"; }
-complete -W "add list $(neui list)" neui
+neuicli() { npx neuicli "$@"; }
+complete -W "add list readme $(neuicli list)" neuicli
 ```
 
 Names can be combined in any order. npm installs i18n as a development dependency and the other utilities as application dependencies. In an npm workspace, run the command in the application directory so npm updates its manifest and the root lockfile.

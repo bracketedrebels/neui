@@ -22,7 +22,7 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 В каталоге Vite-приложения с `package.json` запустите [NeUI CLI](https://bracketedrebels.github.io/neui/?path=/docs/utilities-cli--docs) с Node.js 24+ и npm. Оставьте в команде только нужные утилиты.
 
 ```sh
-npx @neui-tools/cli add i18n leaving landscape focus-tracker icons
+npx neuicli add i18n leaving landscape focus-tracker icons
 ```
 
 В npm workspaces запускайте команду из каталога приложения. CLI обновит его зависимости и настройки, а для неоднозначных конфигураций выведет инструкции.

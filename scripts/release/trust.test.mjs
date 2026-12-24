@@ -3,6 +3,7 @@ import test from 'node:test'
 import { classify, selectPackages } from './trust.mjs'
 
 test('limit writes to known first releases and deduplicate', () => {
+  assert.deepEqual(selectPackages(new Set(['neuicli']), { assets: [{ name: 'neuicli', manual: true }] }), ['neuicli'])
   const name = '@neui-tools/demo'
   const entry = { name, manual: true }
   const known = new Set([name])

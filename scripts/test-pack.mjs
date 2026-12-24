@@ -9,7 +9,7 @@ try {
   const forms = new Map()
   for (const name of ['i18n', 'leaving', 'landscape', 'focus-tracker', 'cli', 'json-schema', 'morph', 'morph-branching']) {
     const output = execFileSync('npm', [
-      'pack', '--workspace', '@neui-tools/' + name, '--pack-destination', folder, '--json', '--silent',
+      'pack', '--workspace', './packages/' + name, '--pack-destination', folder, '--json', '--silent',
     ], { encoding: 'utf8' })
     const [{ filename }] = JSON.parse(output)
     if (['json-schema', 'morph', 'morph-branching'].includes(name)) forms.set(name, join(folder, filename))

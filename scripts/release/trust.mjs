@@ -7,7 +7,7 @@ export function selectPackages(known, { assets }) {
   const names = new Set()
   for (const { name, manual } of assets) {
     if (manual !== true) continue
-    if (!known.has(name) || !/^@neui-tools\/[a-z0-9-]+$/.test(name)) throw Error('Unexpected package ' + name)
+    if (!known.has(name) || (name !== 'neuicli' && !/^@neui-tools\/[a-z0-9-]+$/.test(name))) throw Error('Unexpected package ' + name)
     names.add(name)
   }
   return [...names]
