@@ -12,7 +12,7 @@ export interface RidgeProps {
   children: ReactNode
 }
 
-/** The direct children are the sticky header, the supplied content and the sticky footer. */
+/** Render only the caption, supplied content and optional footer actions. */
 export function Ridge({ id, className = '', label, header, meta, children }: RidgeProps) {
   const generated = useId()
   const key = id ?? generated
@@ -22,7 +22,7 @@ export function Ridge({ id, className = '', label, header, meta, children }: Rid
       {header}
     </header>
     {children}
-    <footer className="neui-foot">{meta}</footer>
+    {meta != null && typeof meta !== 'boolean' && <footer className="neui-foot">{meta}</footer>}
   </section>
 }
 

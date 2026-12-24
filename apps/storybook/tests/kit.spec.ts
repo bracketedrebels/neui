@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 const url = './iframe.html?id=utilities-kit--form&viewMode=story'
 test.use({ viewport: { width: 390, height: 844 } })
@@ -88,9 +89,9 @@ test('new native sections support direct rows, autofocus, varying labels and an 
   const before = await gap()
   await field.locator('.neui-caption').evaluate(label => { label.textContent = 'Available ports' })
   await expect.poll(gap).toBeGreaterThan(before)
+  await expect(field.locator('footer:empty:last-child')).toHaveCount(1)
   await field.evaluate(node => node.classList.remove('neui-ridge'))
-  await expect(field).not.toHaveClass(/ls-gap/)
-  await expect(field.locator('[data-ls-slice], [data-neui-rails]')).toHaveCount(0)
+  await expect(field).not.toHaveClass(/ls-gap|ls-freeze/)
   await expect(field).toHaveCSS('--ls-enabled', 'off')
 })
 
@@ -130,70 +131,31 @@ for (const backend of ['WebGL 2', 'CPU']) {
     const overlay = page.locator('canvas[data-neui-landscape-auto]')
     await expect.poll(() => overlay.evaluate(node => (node as HTMLCanvasElement).width)).toBe(390)
 
-    // Cross both sticky thresholds in both directions. Read the first frame after each scroll.
+    // Exercise both sticky thresholds in both directions. Check what the
+    // browser actually composited, including the joins between all three images.
     for (const [id, start, steps] of [
       ['projects', 0, [64, 170, 212, 242, 260, 145]],
       ['channels', 750, [790, 840, 880, 910, 780]],
     ] as const) {
       await page.evaluate(y => window.scrollTo(0, y), start)
       const field = page.locator('#' + id)
-      await field.locator('header canvas[data-ls-slice=top]').waitFor()
-      await field.locator('footer canvas[data-ls-slice=bottom]').waitFor()
-      await field.locator(':scope > [data-neui-rails] canvas[data-ls-slice=sides]').waitFor()
-      const samples = await field.evaluate(async (ridge, positions) => {
-        const overlay = document.querySelector<HTMLCanvasElement>('canvas[data-neui-landscape-auto]')!
-        const clip = ridge.querySelector(':scope > [data-neui-rails]')!
-        const sides = clip.querySelector<HTMLCanvasElement>('canvas[data-ls-slice=sides]')!
-        const top = ridge.querySelector<HTMLCanvasElement>('header canvas[data-ls-slice=top]')!
-        const bottom = ridge.querySelector<HTMLCanvasElement>('footer canvas[data-ls-slice=bottom]')!
-        const copy = document.createElement('canvas')
-        copy.width = copy.height = 5
-        const ctx = copy.getContext('2d')!
-        ctx.globalCompositeOperation = 'copy'
-        const alpha = (canvas: HTMLCanvasElement, x: number, y: number) => {
-          const box = canvas.getBoundingClientRect()
-          ctx.drawImage(canvas, box.left - x + 2.5, box.top - y + 2.5, box.width, box.height)
-          const data = ctx.getImageData(0, 0, 5, 5).data
-          let peak = 0
-          for (let i = 3; i < data.length; i += 4) peak = Math.max(peak, data[i])
-          return peak
-        }
-        const samples = []
-        for (const y of positions) {
+      await expectNativeFrame(field)
+      for (const y of steps) {
+        const duplicate = await page.evaluate(async y => {
           await new Promise<void>(resolve => {
             window.addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
             window.scrollTo(0, y)
           })
-          const root = ridge.getBoundingClientRect()
-          const label = ridge.querySelector('.neui-caption')!.getBoundingClientRect()
-          const headY = label.top + label.height / 2
-          const footY = ridge.querySelector('footer')!.getBoundingClientRect().bottom
-          const rail = sides.getBoundingClientRect()
-          const bounds = clip.getBoundingClientRect()
-          const from = Math.max(bounds.top, rail.top)
-          const to = Math.min(bounds.bottom, rail.bottom)
-          const a = top.getBoundingClientRect().bottom
-          const b = bottom.getBoundingClientRect().top
-          const seam = to > from ? Math.max(Math.abs(a - from), Math.abs(b - to)) : Math.abs(a - b)
-          const gap = alpha(top, label.left + label.width / 2, headY)
-          const probes: [HTMLCanvasElement, number, number][] = [
-            [top, label.right + 18, headY], [bottom, root.left + root.width / 2, footY],
-          ]
-          if (to > from + 1) {
-            probes.push([sides, root.left, (from + to) / 2], [sides, root.right, (from + to) / 2])
-          }
-          const edges = probes.map(([canvas, x, y]) => alpha(canvas, x, y))
-          const duplicate = Math.max(...probes.map(([, x, y]) => alpha(overlay, x, y)))
-          samples.push({ y, gap, seam, edges, duplicate })
-        }
-        return samples
-      }, steps)
-      for (const { y, gap, seam, edges, duplicate } of samples) {
-        const where = id + ' at scrollY=' + y
-        expect(gap, where).toBe(0)
-        expect(seam, where).toBeLessThanOrEqual(1)
-        expect(Math.min(...edges), where).toBeGreaterThan(50)
-        expect(duplicate, where).toBe(0)
+          const overlay = document.querySelector<HTMLCanvasElement>('canvas[data-neui-landscape-auto]')!
+          const copy = document.createElement('canvas')
+          copy.width = overlay.width
+          copy.height = overlay.height
+          const ctx = copy.getContext('2d')!
+          ctx.drawImage(overlay, 0, 0)
+          return ctx.getImageData(0, 0, copy.width, copy.height).data.some((v, i) => i % 4 === 3 && v > 0)
+        }, y)
+        expect(duplicate, id + ' at scrollY=' + y).toBe(false)
+        await checkFramePixels(field)
       }
     }
   })
@@ -211,89 +173,112 @@ test('resizing a padded scrollport keeps the rails between the sticky corners', 
   })
   const field = page.locator('#projects')
   await field.locator('footer button').press('Enter')
-  await expect(field.getByRole('searchbox')).toBeFocused()
+  const search = field.getByRole('searchbox')
+  await expect(search).toBeFocused()
+  await search.blur()
+  await expectNativeFrame(field)
   for (const height of [420, 530]) {
-    await form.evaluate((node, size) => {
+    const span = await form.evaluate((node, size) => {
       const port = node.parentElement!
       port.style.height = size + 'px'
       port.scrollTop = 3200
+      const top = node.querySelector('#projects header')!.getBoundingClientRect().top
+      return node.querySelector('#projects footer')!.getBoundingClientRect().bottom - top
     }, height)
-    await expect.poll(() => field.evaluate(node => {
-      const bounds = (part: string) => node.querySelector('[data-ls-slice=' + part + ']')!.getBoundingClientRect()
-      const sides = bounds('sides')
-      return sides.height > 0
-        ? Math.max(Math.abs(sides.top - bounds('top').bottom), Math.abs(sides.bottom - bounds('bottom').top))
-        : Infinity
-    })).toBeLessThan(1)
+    expect(span).toBeCloseTo(height - 2 * (16 + 14))
+    await checkFramePixels(field)
+  }
+})
+
+test('the 144-item list stays flush with both ends between scroll events in either direction', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const pause = await pausableScroll(page)
+  await page.goto(url)
+  const field = page.locator('#projects')
+  await field.locator('footer button').press('Enter')
+  const search = field.getByRole('searchbox')
+  await expect(search).toBeFocused()
+  await search.blur()
+  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '9216px')
+  // Make even a one-row gap in the virtual window observable, independent of text.
+  await page.addStyleTag({ content: '#projects .neui-catalog .neui-row { box-shadow: inset 4px 0 lime; border-radius: 0 }' })
+  await page.evaluate(() => window.scrollTo(0, 3500))
+  await expect(field.locator('[data-choice-index="54"]')).toBeVisible()
+  await expectNativeFrame(field)
+  await pause()
+  for (const y of [3500, 3560, 3500, 3440]) {
+    await page.evaluate(y => window.scrollTo(0, y), y)
+    expect(await page.evaluate(() => scrollY)).toBe(y)
+    await checkFramePixels(field, { rows: true })
+  }
+})
+
+test('the class alone pins both ends of a plain list, including during a viewport change', async ({ page }) => {
+  const pause = await pausableScroll(page)
+  await page.goto('./iframe.html?id=utilities-kit--frame&viewMode=story')
+  const field = page.locator('.neui-ridge')
+  await expect(field).toHaveCSS('--ls-frame-sides', /url\(.*data:image\/png/)
+  await expect(field.locator(':scope > label')).toHaveCount(144)
+  await expect(field.locator(':scope > :not(label)')).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo(0, 3200))
+  await expect.poll(() => field.evaluate(node => {
+    const box = node.getBoundingClientRect()
+    const style = getComputedStyle(node)
+    return Math.max(Math.abs(box.top + parseFloat(style.getPropertyValue('--ls-inset-top')) - 14),
+      Math.abs(box.bottom - parseFloat(style.getPropertyValue('--ls-inset-bottom')) - innerHeight + 14))
+  })).toBeLessThan(1)
+  await pause()
+  for (const [height, y] of [[844, 3300], [898, 4600], [844, 3000]]) {
+    await page.setViewportSize({ width: 390, height })
+    await page.evaluate(y => window.scrollTo(0, y), y)
+    await checkFramePixels(field, { bare: true })
+    expect(await field.evaluate(node =>
+      [6, innerHeight - 6].every(y => document.elementFromPoint(innerWidth / 2, y) === node),
+    )).toBe(true)
+  }
+})
+
+test('the focused footer and its light move together while the mobile toolbar changes height', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const pause = await pausableScroll(page)
+  await page.goto(url)
+  const field = page.locator('#projects')
+  const trigger = field.locator('footer button')
+  await trigger.press('Enter')
+  await expect(field.getByRole('searchbox')).toBeFocused()
+  await page.evaluate(() => window.scrollTo(0, 3600))
+  await trigger.focus()
+  await expectNativeFrame(field)
+  const overlay = page.locator('[data-neui-landscape-auto]')
+  if (!await page.evaluate(() => CSS.supports('position-anchor', '--ls-focus'))) return
+  await expect(overlay).toHaveCSS('position-anchor', '--ls-focus')
+  const snapshot = await overlay.boundingBox()
+  await pause()
+  for (const height of [898, 820, 844]) {
+    await page.setViewportSize({ width: 390, height })
+    const box = (await overlay.boundingBox())!
+    expect(box.height).toBe(snapshot!.height)
+    expect(box.y - snapshot!.y).toBeCloseTo(height - 844)
+    await checkFramePixels(field, { lamps: true })
   }
 })
 
 test('the browser carries a Ridge with the page without delivering scroll events to JS', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.addEventListener('scroll', event => event.stopImmediatePropagation(), true)
-  })
+  const pause = await pausableScroll(page)
   await page.goto(url)
   const field = page.locator('#priority')
-  await field.locator('header canvas[data-ls-slice=top]').waitFor()
+  await expectNativeFrame(field)
   const anchors = await page.evaluate(() => CSS.supports('position-anchor', '--ls-focus'))
   if (anchors) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await field.locator('footer button').last().focus()
     await expect(page.locator('[data-neui-landscape-auto]')).toHaveCSS('position-anchor', '--ls-focus')
   }
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    // A pending frame or an intersection observer could otherwise redraw the
-    // overlay even with no scroll listener. Drain startup and freeze JS frames.
-    const frame = window.requestAnimationFrame.bind(window)
-    await new Promise(frame)
-    await new Promise(frame)
-    window.requestAnimationFrame = () => 0
-    await new Promise(frame)
-  })
+  await pause()
 
-  // Inspect the composited page at the actual caption and footer coordinates.
-  const scan = async (scrollY: number) => {
-    const target = await field.evaluate((node, y) => {
-      window.scrollTo(0, y)
-      const label = node.querySelector('.neui-caption')!.getBoundingClientRect()
-      const foot = node.querySelector('footer')!.getBoundingClientRect()
-      return [label.top + label.height / 2, foot.bottom]
-    }, scrollY)
-    const png = await page.screenshot()
-    return page.evaluate(async ({ pixels, target }) => {
-      const image = new Image()
-      image.src = 'data:image/png;base64,' + pixels
-      await image.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      const ctx = canvas.getContext('2d')!
-      ctx.drawImage(image, 0, 0)
-      // Between the label and corner, both lips contrast with the flat background.
-      const edges = target.map(y => {
-        const band = ctx.getImageData(265, Math.round(y) - 3, 32, 6).data
-        const rows = Array.from({ length: 6 }, (_, row) => {
-          let sum = 0
-          for (let i = 0; i < 32; i++) sum += band[(row * 32 + i) * 4 + 1]
-          return sum / 32
-        })
-        return Math.max(...rows) - Math.min(...rows)
-      })
-      // A focused footer lights up both sides just above the lower corners.
-      const light = [14, 372].map(x => {
-        const strip = ctx.getImageData(x, Math.round(target[1]) - 44, 5, 14).data
-        let peak = 0
-        for (let i = 0; i < strip.length; i += 4) peak = Math.max(peak, strip[i] - strip[i + 2])
-        return peak
-      })
-      return { edges, light }
-    }, { pixels: png.toString('base64'), target })
-  }
   for (const y of [0, 87, 190, 43]) {
-    const { edges, light } = await scan(y)
-    expect(Math.min(...edges), 'scrollY=' + y).toBeGreaterThan(45)
-    if (anchors) expect(Math.min(...light), 'lamp at scrollY=' + y).toBeGreaterThan(20)
+    await page.evaluate(y => window.scrollTo(0, y), y)
+    await checkFramePixels(field, { lamps: anchors })
   }
 })
 
@@ -400,3 +385,93 @@ test('scrolling between two pinned edges retains the lit frame without sampling 
   })
   expect(stats).toEqual({ points: 0, draws: 0, changed: true })
 })
+
+async function expectNativeFrame(field: Locator) {
+  await expect(field).toHaveClass(/ls-freeze/)
+  for (const part of ['top', 'sides', 'bottom']) {
+    await expect(field).toHaveCSS('--ls-frame-' + part, /url\(.*data:image\/png/)
+  }
+  await expect(field.locator('canvas, [data-neui-rails]')).toHaveCount(0)
+  await expect(field.locator(':scope > header:first-child')).toHaveCount(1)
+  await expect(field.locator(':scope > footer:last-child')).toHaveCount(1)
+}
+
+async function pausableScroll(page: Page) {
+  await page.addInitScript(() => {
+    let paused = false
+    window.addEventListener('scroll', event => { if (paused) event.stopImmediatePropagation() }, true)
+    window.addEventListener('pause-scroll', () => { paused = true })
+  })
+  return () => page.evaluate(async () => {
+    await document.fonts.ready
+    // Drain startup callbacks, then prevent scroll listeners and JS frames
+    // from repairing a misaligned frame before the screenshot.
+    const frame = window.requestAnimationFrame.bind(window)
+    await new Promise(frame)
+    await new Promise(frame)
+    window.dispatchEvent(new Event('pause-scroll'))
+    window.requestAnimationFrame = () => 0
+    await new Promise(frame)
+  })
+}
+
+async function checkFramePixels(field: Locator, options: { rows?: boolean; lamps?: boolean; bare?: boolean } = {}) {
+  const png = await field.page().screenshot()
+  const sample = await field.evaluate(async (node, { pixels, rows, lamps, bare }) => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + pixels
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+    const green = (x: number, y: number) => data[(Math.round(x) + Math.round(y) * canvas.width) * 4 + 1]
+    // The groove has a dark and a bright lip on a uniform surface.
+    const contrast = (x: number, y: number, vertical = false) => {
+      const band = [-3, -2, -1, 0, 1, 2, 3].map(d => vertical ? green(x + d, y) : green(x, y + d))
+      return Math.max(...band) - Math.min(...band)
+    }
+    const bounds = (selector: string) => node.querySelector(selector)!.getBoundingClientRect()
+    const { left, right } = node.getBoundingClientRect()
+    const label = bare ? null : bounds('.neui-caption')
+    const top = label ? Math.round(label.top + label.height / 2) : 14
+    const bottom = bare ? canvas.height - 14 : Math.round(bounds('footer').bottom)
+    const radius = Math.ceil(parseFloat(getComputedStyle(node).borderTopLeftRadius))
+    const gap = label ? contrast(label.right + 4, top) : 0
+    const caps = [contrast(label ? label.right + 18 : (left + right) / 2, top), contrast((left + right) / 2, bottom)]
+    let holes = 0, overhang = 0, missing = 0, spill = 0
+    const light = []
+    for (const x of [left, right]) {
+      if (lamps) {
+        // A focused footer lights up both sides just above the lower corners.
+        const strip = ctx.getImageData(x - 2, bottom - 44, 5, 14).data
+        let peak = 0
+        for (let i = 0; i < strip.length; i += 4) peak = Math.max(peak, strip[i] - strip[i + 2])
+        light.push(peak)
+        continue
+      }
+      for (let y = top + radius; y < bottom - radius; y++) {
+        if (contrast(x, y, true) < 30) holes++
+      }
+      for (let d = -4; d <= 8; d++) {
+        if (contrast(x, bottom + d, true) > 30 || contrast(x, top - d, true) > 30) overhang++
+      }
+    }
+    if (rows) {
+      const x = bounds('.neui-catalog .neui-row').left + 2
+      const first = Math.round(bounds('header').bottom)
+      const last = Math.round(bounds('footer').top)
+      for (let y = 0; y < canvas.height; y++) {
+        const marked = green(x, y) > 245
+        if (y >= first && y < last) missing += Number(!marked)
+        else spill += Number(marked)
+      }
+    }
+    return { top, bottom, gap, caps, light, holes, overhang, missing, spill }
+  }, { pixels: png.toString('base64'), ...options })
+  if (options.lamps) expect(Math.min(...sample.light)).toBeGreaterThan(20)
+  expect(Math.min(...sample.caps)).toBeGreaterThan(45)
+  expect(sample).toMatchObject({ gap: 0, holes: 0, overhang: 0, missing: 0, spill: 0 })
+}

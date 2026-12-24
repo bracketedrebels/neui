@@ -22,6 +22,7 @@ test('links supporting messages without stale IDs and keeps native controls usab
   </Field>
   const { rerender } = render(view('Missing'))
   const group = screen.getByRole('group', { name: 'Mode' })
+  expect(group.parentElement!.querySelector('footer')).toBeNull()
   const noteText = () => group.getAttribute('aria-describedby')!.split(' ').map(key => document.getElementById(key)?.textContent)
   expect(noteText()).toEqual(['Select one', 'Missing'])
   expect(screen.getByRole('button').getAttribute('type')).toBe('button')

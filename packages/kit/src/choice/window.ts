@@ -5,7 +5,7 @@ export interface VirtualWindowOptions {
   count: number
   /** In CSS pixels. Omit to measure the element attached to `probe`. */
   rowHeight?: number
-  /** Extra rows retained on each side. Defaults to six. */
+  /** Fixed extra rows on each side. By default keep six and at least one viewport ahead of scrolling. */
   overscan?: number
   /** Return the full range without installing observers when false. */
   enabled?: boolean
@@ -16,7 +16,7 @@ export interface VirtualWindowOptions {
  * Keep the full list height in flow and place rows relative to the list's top edge.
  * Attach `list` to that element, and `probe` to a hidden row if its size depends on CSS.
  */
-export function useVirtualWindow({ count, rowHeight, overscan = 6, enabled = true }: VirtualWindowOptions) {
+export function useVirtualWindow({ count, rowHeight, overscan, enabled = true }: VirtualWindowOptions) {
   const list = useRef<HTMLDivElement>(null)
   const probe = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState({ first: 0, end: 16 })
@@ -26,6 +26,9 @@ export function useVirtualWindow({ count, rowHeight, overscan = 6, enabled = tru
     if (!enabled || !host) return
     const container = scrollContainer(host)
     const ruler = probe.current
+    const buffer = overscan ?? 6
+    let previousOffset: number | undefined
+    let direction = 0
     let frame = 0
 
     function measure() {
@@ -34,8 +37,14 @@ export function useVirtualWindow({ count, rowHeight, overscan = 6, enabled = tru
       if (!pitch || pitch <= 0 || !host) return
       const { top, bottom } = viewport(container)
       const origin = host.getBoundingClientRect().top
-      const first = Math.min(count, Math.max(0, Math.floor((top - origin) / pitch) - overscan))
-      const end = Math.max(first, Math.min(count, Math.ceil((bottom - origin) / pitch) + overscan))
+      const offset = top - origin
+      // A fling can move past several rows before the next React commit.
+      // Retain the leading buffer across resize callbacks at the same offset.
+      if (previousOffset !== undefined && offset !== previousOffset) direction = Math.sign(offset - previousOffset)
+      previousOffset = offset
+      const ahead = overscan ?? Math.max(buffer, Math.ceil((bottom - top) / pitch))
+      const first = Math.min(count, Math.max(0, Math.floor(offset / pitch) - (direction < 0 ? ahead : buffer)))
+      const end = Math.max(first, Math.min(count, Math.ceil((bottom - origin) / pitch) + (direction > 0 ? ahead : buffer)))
       setRange(previous => previous.first === first && previous.end === end ? previous : { first, end })
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure) }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
 import { mountKit } from '@neui-tools/kit/dom'
 import {
-  CalendarField, CalendarRangeField, ChoicePicker, EmailField, Icon, NumberField, Pill,
+  CalendarField, CalendarRangeField, ChoicePicker, EmailField, Icon, NumberField, OptionRow, Pill,
   RadioField, Reveal, SequenceField, TagField, TextField, calendarDraft,
 } from '@neui-tools/kit'
 import type { CalendarRangeDraft, Option, SequenceStep } from '@neui-tools/kit'
@@ -15,7 +15,7 @@ import './digest.css'
 
 /** Interactive local example. Values stay in the mounted form. */
 export function Digest() {
-  const root = useRef<HTMLElement>(null)
+  const root = useScene()
   const [dark, setDark] = useState(true)
   const [active, setActive] = useState('catalog')
   const [selected, setSelected] = useState(['0-0', '1-1'])
@@ -36,8 +36,6 @@ export function Digest() {
 
   useEffect(() => {
     const host = root.current!
-    const unbind = mountKit(host.ownerDocument)
-    const scene = mountLandscape(host)
     const sections = Array.from(host.querySelectorAll('.digest-section'))
     const observe = () => {
       const current = sections.filter(node => node.getBoundingClientRect().top <= innerHeight / 3).at(-1)
@@ -47,8 +45,6 @@ export function Digest() {
     window.addEventListener('scroll', observe, { passive: true })
     return () => {
       window.removeEventListener('scroll', observe)
-      scene.dispose()
-      unbind()
     }
   }, [])
 
@@ -124,6 +120,36 @@ export function Digest() {
       </form>
     </div>
   </main>
+}
+
+/** All 144 choices are direct children, with no sticky controls or virtual spacers. */
+export function Bare() {
+  const root = useScene()
+  const [selected, setSelected] = useState(['0-0', '1-1'])
+  const toggle = (id: string) => setSelected(keys => keys.includes(id) ? keys.filter(k => k !== id) : [...keys, id])
+  return <main className="neui-surface digest" ref={root} lang="ru" data-theme="dark">
+    <div className="digest-projects">
+      <h1 id="project-title">Проекты в сводке</h1>
+      <section className="neui-ridge" aria-labelledby="project-title">
+        {projects.map(option => <OptionRow key={option[0]} option={option} multiple
+          selected={selected.includes(option[0])} onChoose={toggle} />)}
+      </section>
+    </div>
+  </main>
+}
+
+function useScene() {
+  const root = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const host = root.current!
+    const unbind = mountKit(host.ownerDocument)
+    const scene = mountLandscape(host)
+    return () => {
+      scene.dispose()
+      unbind()
+    }
+  }, [])
+  return root
 }
 
 const sections = [

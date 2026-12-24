@@ -10,10 +10,15 @@ export interface IntervalModifier {
 }
 /** Create a named interval, defaulting to ls-gap and its at/len percentages. */
 export declare function gap(name?: string): IntervalModifier
+/**
+ * Keep a recessed frame's two ends and its straight sides available as CSS images.
+ * Set the two cap heights and the outer padding on elements marked with ls-freeze.
+ */
+export declare function freeze(): { readonly marker: 'ls-freeze'; readonly kind: 'freeze' }
 /** Build-time scene settings. */
 export interface LandscapeBuildOptions {
-  /** Opt-in interval exclusions, combined on the original path. */
-  modifiers?: readonly IntervalModifier[]
+  /** Optional frame freezing and interval exclusions on the original path. */
+  modifiers?: readonly (IntervalModifier | ReturnType<typeof freeze>)[]
   /** ID of the host canvas. Without it Landscape appends a viewport overlay. */
   canvasId?: string
   /** Tailwind stylesheet relative to the Vite root. Reads the prefix and @plugin options. */

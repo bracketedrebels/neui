@@ -16,15 +16,15 @@ try {
   await write('package.json', '{"type":"module","private":true}')
   await write(
     'vite.config.mjs',
-    "import {gap,neuiLandscape} from '@neui-tools/landscape/vite';import tw from '@tailwindcss/vite';export default {plugins:[neuiLandscape({modifiers:[gap()],entry:'style.css'}),tw()]}",
+    "import {freeze,gap,neuiLandscape} from '@neui-tools/landscape/vite';import tw from '@tailwindcss/vite';export default {plugins:[neuiLandscape({modifiers:[gap(),freeze()],entry:'style.css'}),tw()]}",
   )
   await write(
     'index.html',
-    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:ls-gap tw:ls-gap-at-[15%] tw:ls-gap-len-[20%] tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4 tw:ls-lamp-1-span-full tw:ls-lamp-2-span-[25%_50%] tw:ls-lamp-1-r-[118px] tw:ls-lamp-2-offset-(--shift)">Example</div>',
+    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:ls-freeze tw:ls-freeze-top-[28px] tw:ls-gap tw:ls-gap-at-[15%] tw:ls-gap-len-[20%] tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4 tw:ls-lamp-1-span-full tw:ls-lamp-2-span-[25%_50%] tw:ls-lamp-1-r-[118px] tw:ls-lamp-2-offset-(--shift)">Example</div>',
   )
   await write(
     'types.mts',
-    "import {mountLandscape} from '@neui-tools/landscape';import {gap,neuiLandscape} from '@neui-tools/landscape/vite';neuiLandscape({auto:false,modifiers:[gap()]});mountLandscape(document.body,{onFrame:f=>console.log(f.renderer)}).dispose()",
+    "import {mountLandscape} from '@neui-tools/landscape';import {freeze,gap,neuiLandscape} from '@neui-tools/landscape/vite';neuiLandscape({auto:false,modifiers:[gap(),freeze()]});mountLandscape(document.body,{onFrame:f=>console.log(f.renderer)}).dispose()",
   )
   execFileSync(
     join(deps, '.bin/tsc'),
@@ -50,10 +50,12 @@ try {
       ),
       'utf8',
     )
+    assert.match(css, /--ls-freeze-top:\s*28px/)
     assert.match(css, /--ls-gap-at:\s*15%/)
     assert.match(css, /--ls-gap-len:\s*20%/)
     const scripts = await Promise.all(files.filter(f => f.endsWith('.js')).map(f => readFile(join(assets, f), 'utf8')))
     assert.ok(scripts.some(s => s.includes('tw:ls-gap')))
+    assert.ok(scripts.some(s => s.includes('tw:ls-freeze')))
     assert.match(css, /--ls-elevation:\s*vm4/)
     assert.match(css, /--ls-lamp-1-r:\s*118px/)
     assert.match(css, /--ls-lamp-2-offset:\s*var\(--shift\)/)

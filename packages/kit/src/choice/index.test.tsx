@@ -145,6 +145,32 @@ it('clips to the nearest scroller, updates on ancestor scroll, and clamps out-of
   }
 })
 
+it('buffers one viewport in the direction of a fling and respects fixed overscan', () => {
+  function Window({ overscan }: { overscan?: number }) {
+    const { list, range } = useVirtualWindow({ rowHeight: 40, count: 144, overscan })
+    return <div style={{ overflowY: 'auto' }}><div ref={list}>{range.first}–{range.end}</div></div>
+  }
+  vi.useFakeTimers()
+  const { container, rerender } = render(<Window />)
+  const parent = container.firstElementChild!
+  const list = parent.firstElementChild!
+  const height = vi.spyOn(parent, 'clientHeight', 'get').mockReturnValue(420)
+  const host = vi.spyOn(list, 'getBoundingClientRect')
+  const scroll = (offset: number) => {
+    host.mockReturnValue(new DOMRect(0, -offset, 400, 144 * 40))
+    act(() => { fireEvent.scroll(parent); vi.advanceTimersByTime(32) })
+    return list.textContent
+  }
+  expect(scroll(1200)).toBe('24–52')
+  expect(scroll(1040)).toBe('15–43')
+  height.mockReturnValue(480)
+  act(() => { fireEvent.resize(window); vi.advanceTimersByTime(32) })
+  expect(list.textContent).toBe('14–44')
+  rerender(<Window overscan={0} />)
+  expect(scroll(1200)).toBe('30–42')
+  expect(scroll(1040)).toBe('26–38')
+})
+
 it('retains the focused key when an open catalogue changes and handles repeated search navigation', () => {
   const view = render(<Example initial={['0']} />)
   fireEvent.click(button(/^Раскрыть/))

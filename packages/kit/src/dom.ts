@@ -1,6 +1,6 @@
 import { mountFocusTracker } from '@neui-tools/focus-tracker'
 import { listenForSwipe } from './entry/swipe.js'
-import { frameParts, scrollport } from './frame.js'
+import { frameLayout, scrollport } from './frame.js'
 import { contour } from './geometry.js'
 
 /** Document-scoped swipe handling for native actions. */
@@ -28,7 +28,7 @@ export function mountKit(doc: Document = document) {
 
 const owners = new WeakMap<Document, { count: number; release: () => void }>()
 const selector = '.neui-ridge'
-const markers = ['neui-focus-tracker', 'ls', 'ls-gap']
+const markers = ['neui-focus-tracker', 'ls', 'ls-gap', 'ls-freeze']
 
 function install(doc: Document) {
   const win = doc.defaultView!
@@ -69,6 +69,12 @@ function install(doc: Document) {
     // A scrollTo in an earlier animation callback updates the DOM immediately,
     // but its scroll event won't run until the next rendering opportunity.
     if (win.scrollY !== pageY) scroll()
+    else if (frame) {
+      // A resize or nested scroll can leave the page offset unchanged.
+      // Resolve the gap and lamps against the same box Landscape will see.
+      win.cancelAnimationFrame(frame)
+      flush()
+    }
   }
 
   function flush() {
@@ -151,9 +157,7 @@ function install(doc: Document) {
 }
 
 function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedule: () => void) {
-  const parts = frameParts(node)
   let port = scrollport(node)
-  let portSize = '100dvh'
   const added = markers.filter(marker => !node.classList.contains(marker))
   const previous = new Map<string, string>()
   const put = (key: string, value: string) => {
@@ -162,27 +166,13 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
     if (!previous.has(key)) previous.set(key, current)
     node.style.setProperty(key, value)
   }
-  const size = new win.ResizeObserver(entries => {
-    const next = scrollport(node)
-    if (next !== port) {
-      port = next
-      portSize = '100dvh'
-    }
-    // Sticky offsets in a nested scroller are relative to its content box.
-    // clientHeight includes both paddings and would extend the sides too far.
-    const viewport = entries.find(entry => entry.target === port)
-    if (viewport) portSize = viewport.contentRect.height + 'px'
+  const size = new win.ResizeObserver(() => {
+    port = scrollport(node)
     schedule()
   })
   const focus = new win.MutationObserver(schedule)
   focus.observe(node, { attributes: true, attributeFilter: ['style'] })
   let watched: Element[] = []
-  const clipped = new Set<HTMLElement>()
-  function resetChild(el: HTMLElement) {
-    el.style.removeProperty('--_neui-child-top')
-    el.style.removeProperty('--_neui-child-bottom')
-    clipped.delete(el)
-  }
   return {
     measure() {
       const head = node.querySelector<HTMLElement>(':scope > header')
@@ -199,31 +189,26 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const top = head?.getBoundingClientRect()
       const bottom = foot?.getBoundingClientRect()
       const label = caption?.getBoundingClientRect()
-      const header = top?.height ?? 0
-      const footer = bottom?.height ?? 0
       const tip = (label?.height ?? 0) / 2
       const css = win.getComputedStyle(node)
       const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
       const radius = Math.max(0, Math.min(px('border-top-left-radius'), root.width / 2, (root.height - tip) / 2))
-      // Allow the corners to meet without crossing as the field leaves the
-      // scrollport. Both sticky constraints have exactly the same travel.
-      const minimum = head && foot ? Math.max(header + footer, tip + 2 * radius) : header + footer
-      const joint = Math.max(tip + radius, Math.min(header, minimum - radius))
+      const header = top?.height ?? radius
+      const footer = bottom?.height ?? radius
+      const style = port && win.getComputedStyle(port)
+      const above = style ? parseFloat(style.paddingTop) : 0
+      const below = style ? parseFloat(style.paddingBottom) : 0
+      // Missing controls have CSS caps only. Project those edges into the
+      // lamp contour without introducing a measuring element into the section.
+      const bounds = port && (!top || !bottom) ? port.getBoundingClientRect() : null
+      const start = bounds && port ? bounds.top + port.clientTop + above : 0
+      const end = bounds && port ? bounds.top + port.clientTop + port.clientHeight - below : win.innerHeight
+      const { minimum, joint, upper, lower } = frameLayout({
+        height: root.height, header, footer, tip, radius,
+        start: (top?.top ?? start + px('--neui-pin-top')) - root.top,
+        end: root.bottom - (bottom?.bottom ?? end - px('--neui-pin-bottom')),
+      })
       const pad = Math.max(4, Math.ceil(px('--ls-width') / 2 + Math.max(2, px('--ls-bevel')) + 1))
-      const room = Math.max(0, root.height - minimum)
-      const upper = Math.min(room, Math.max(0, (top?.top ?? root.top) - root.top))
-      const lower = Math.min(room - upper, Math.max(0, root.bottom - (bottom?.bottom ?? root.bottom)))
-      // A single fieldset uses the section's clip distances directly. For bare rows
-      // the same two clipping planes must be expressed in each row's local box.
-      const body = node.children.length > Number(!!head) + Number(!!foot) + Number(parts.rails.parentElement === node) + 1
-        ? [...node.children].filter((el): el is HTMLElement => el instanceof win.HTMLElement && el !== head && el !== foot && el !== parts.rails)
-        : []
-      const cuts = new Map(body.map(el => {
-        const rect = el.getBoundingClientRect()
-        const a = Math.min(rect.height, Math.max(0, root.top + upper + header - rect.top))
-        const b = Math.min(rect.height, Math.max(0, rect.bottom - root.bottom + lower + footer))
-        return [el, [a + 'px', b + 'px']]
-      }))
       const inset = upper + tip
       const height = root.height - inset - lower
       if (height <= 0) return
@@ -241,12 +226,8 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const center = pinned ? pinned.top - root.top + pinned.height / 2 : px('--neui-focus-y') + px('--neui-focus-height') / 2
       const lights = active && path.lights(center + px('--neui-caret-y') - inset, px('--neui-band'))
       return () => {
-        for (const el of clipped) if (!cuts.has(el)) resetChild(el)
-        for (const [el, [a, b]] of cuts) {
-          clipped.add(el)
-          if (el.style.getPropertyValue('--_neui-child-top') !== a) el.style.setProperty('--_neui-child-top', a)
-          if (el.style.getPropertyValue('--_neui-child-bottom') !== b) el.style.setProperty('--_neui-child-bottom', b)
-        }
+        put('--_neui-scroll-padding-top', above + 'px')
+        put('--_neui-scroll-padding-bottom', below + 'px')
         put('--neui-head-size', header + 'px')
         put('--neui-foot-size', footer + 'px')
         put('--_neui-before', minimum - footer + 'px')
@@ -255,11 +236,6 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         put('--_neui-upper', joint + 'px')
         put('--_neui-lower', minimum - joint + 'px')
         put('--_neui-pad', pad + 'px')
-        put('--_neui-port', portSize)
-        if (head && foot) parts.attach(head, foot, joint - tip, minimum - joint, pad)
-        else parts.remove()
-        put('--neui-clip-top', upper + 'px')
-        put('--neui-clip-bottom', lower + 'px')
         put('--ls-inset-top', inset + 'px')
         put('--ls-inset-bottom', lower + 'px')
         put('--ls-gap-at', path.gapAt)
@@ -277,8 +253,6 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
     dispose() {
       size.disconnect()
       focus.disconnect()
-      parts.remove()
-      for (const el of clipped) resetChild(el)
       node.classList.remove(...added)
       node.removeAttribute('data-neui-outside')
       for (const [key, value] of previous) node.style.setProperty(key, value)

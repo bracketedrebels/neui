@@ -15,7 +15,7 @@ In an application with Vite and Tailwind CSS 4, run the following command next t
 npx @neui-tools/cli add kit
 ```
 
-The installer registers `neuiKit()` and imports the Tailwind entry. Add a `neui-surface` to your page. The plugin loads Landscape with one gap, the icon renderer and the DOM bindings. React adapters use Leaving directly. The plugin generates `neui-kit.generated.css` for editor completion. The shipped styles already include the masks.
+The installer registers `neuiKit()` and imports the Tailwind entry. Add a `neui-surface` to your page. The plugin loads Landscape with the gap and freeze modifiers, the icon renderer and the DOM bindings. React adapters use Leaving directly. The plugin generates `neui-kit.generated.css` for editor completion. The shipped styles already include the masks.
 
 ## Notification preferences
 
@@ -29,7 +29,7 @@ Expand the first field and scroll through 144 projects. Select another project, 
 
 <div className="guide-pair">
 
-The caption cuts the top edge by its measured width. Keep the header and footer as direct children, even when the footer has no actions. Add `neui-focus-trackable` to the visible element that should determine the light position. The document binding attaches the tracker and the Landscape markers without inserting wrappers.
+The caption cuts the top edge by its measured width. The header and footer are optional. Place them directly inside the section when they carry a caption or actions. Add `neui-focus-trackable` to the visible element that should determine the light position. The document binding attaches the tracker and the Landscape markers without inserting wrappers.
 
 ```html
 <main class="neui-surface" data-theme="dark">
@@ -41,7 +41,6 @@ The caption cuts the top edge by its measured width. Keep the header and footer 
       <input type="checkbox">
       <span class="neui-row-copy">Email</span>
     </label>
-    <footer></footer>
   </section>
 </main>
 ```
@@ -50,15 +49,19 @@ The caption cuts the top edge by its measured width. Keep the header and footer 
 
 Set `--neui-pin-top` and `--neui-pin-bottom` to reserve space for a toolbar. The default offsets are 8px plus the corresponding safe-area inset. Adjust `--neui-width` (2px), `--neui-light-width` (1.5px), `--neui-radius` (24px), `--neui-band` (24px light, 64px dark) and `--neui-gap-padding` (9px) independently. Use a uniform circular radius. The control size stays independent of the light width.
 
-The binding adds three decorative canvases without wrapping your controls. In the automatic scene, independent rounded grooves travel with the page. The header carries the caption gap, the footer carries the lower corners and a clipped strip connects them. The browser moves these pieces even while JavaScript is busy. Keep `--neui-bg` in sync with the surface colour so text stays hidden under pinned controls.
+For a frame alone, put `neui-ridge` on a section containing the rows. The binding leaves the child list untouched. A CSS border image spans the straight sides. Each end uses a cached background on the corresponding control or a sticky pseudo-element when the control is absent. The browser moves each end and covers the rows beneath it in one step, even between JavaScript frames. There is no viewport height in the side length calculation.
+
+Use an opaque `--neui-bg` matching the surface. The section clips overflow just beyond the outer lip, so put floating menus in the top layer or outside the section. The frame uses the section’s border image and reserves pseudo-elements for the pinned ends. The page must allow PNG data URLs in its image policy.
 
 Focus lights still use the live scene and animate on keyboard focus changes. In browsers with CSS anchor positioning, a single illuminated field can carry the light layer with its focused control between frames. Overlapping shapes, other kinds of relief and a supplied scene canvas use the shared renderer for the entire outline.
+
+[Try the same 144 projects as direct rows](./iframe.html?id=utilities-kit--frame&viewMode=story). This example keeps all rows mounted and has no header or footer nodes.
 
 ## React fields
 
 <div className="guide-pair">
 
-An option has a key, a title, an optional description and an optional disabled flag. A disclosure keeps row order stable until closed. Search starts above six items. Windowing starts above forty. Virtual rows use a fixed 64px pitch, configurable with `--neui-choice-height`. For wrapping descriptions set `virtualized={false}`.
+An option has a key, a title, an optional description and an optional disabled flag. A disclosure keeps row order stable until closed. Search starts above six items. Windowing starts above forty. Virtual rows use a fixed 64px pitch, configurable with `--neui-choice-height`. The list keeps at least six extra rows on each side and a viewport of rows ahead during scrolling. For wrapping descriptions set `virtualized={false}`.
 
 ```tsx
 import { useState } from 'react'
@@ -90,6 +93,6 @@ For a custom collection, attach `useVirtualWindow({ count, rowHeight })` to the 
 
 ## Existing renderers
 
-Keep one Landscape plugin with `modifiers: [gap()]`. Merge `fieldIcons` into the existing registry and register `fields: fieldMotion` in its presets. Both exports come from `@neui-tools/kit/vite`. Disable the corresponding defaults with `neuiKit({ landscape: false, icons: false })`. Focus Tracker shares an installation with the same document settings.
+Keep one Landscape plugin with `modifiers: [freeze(), gap()]`. Merge `fieldIcons` into the existing registry and register `fields: fieldMotion` in its presets. Both exports come from `@neui-tools/kit/vite`. Disable the corresponding defaults with `neuiKit({ landscape: false, icons: false })`. Focus Tracker shares an installation with the same document settings.
 
 For a custom HTML or SSR entry set `auto: false`, then call `mountKit(document)` from `@neui-tools/kit/dom` and `mountLandscape(root)` from the client. Release the bindings and scene on teardown. Plain CSS consumers can import `@neui-tools/kit/styles.css`. The built-in field labels default to Russian. Calendar grids accept a date-fns locale. Reduced motion skips transitions.

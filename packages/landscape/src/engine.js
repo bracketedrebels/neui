@@ -5,7 +5,7 @@ import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
 import { paint } from './paint.js'
 import { renderer } from './gpu.js'
-import { frameCache } from './slices.js'
+import { frameCache, pinnedLamps } from './slices.js'
 const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),
   colors = new Map()
 function rgb(css) {
@@ -46,14 +46,19 @@ import { executor } from './executor.js'
 import { observe } from './observer.js'
 const { marker, fixed, scales, canvasId } = config
 if (modifiers && CSS.registerProperty) {
-  for (const { at, len } of modifiers)
-    for (const key of [at, len]) {
+  for (const { at, len, kind } of modifiers) {
+    const length = kind === 'freeze'
+    for (const key of length ? ['freeze-top', 'freeze-bottom', 'freeze-pad'] : [at, len]) {
       try {
-        CSS.registerProperty({ name: '--ls-' + key, syntax: '<percentage>', inherits: false, initialValue: '0%' })
+        CSS.registerProperty({
+          name: '--ls-' + key, syntax: length ? '<length>' : '<percentage>', inherits: false,
+          initialValue: key === 'freeze-pad' ? '4px' : length ? '0px' : '0%',
+        })
       } catch (e) {
         if (e.name !== 'InvalidModificationError') throw e
       }
     }
+  }
 }
 for (const [k, list] of Object.entries(scales)) {
   const initial = token(list.includes(defaults[k]) ? defaults[k] : list[0])
@@ -124,9 +129,10 @@ export function reader(el) {
   }
 }
 export function mount(root, report, exec = executor(), supplied) {
-  const frames = frameCache()
+  const frames = frameCache(swatch)
   let gpu = null,
     previousKey,
+    anchor,
     anchorTop,
     presented
   let motion = false,
@@ -189,6 +195,7 @@ export function mount(root, report, exec = executor(), supplied) {
       auto = null
     }
     target = el
+    anchor = undefined
     anchorTop = undefined
     presented = undefined
     try {
@@ -232,6 +239,14 @@ export function mount(root, report, exec = executor(), supplied) {
     if (a < 1) pending = true
     return (old.value = a === 1 ? z : old.from + (z - old.from) * a)
   }
+  function detachLight() {
+    target.style.positionAnchor = ''
+    target.style.positionVisibility = ''
+    target.style.top = '0px'
+    target.style.height = '100%'
+    anchor = undefined
+    anchorTop = undefined
+  }
   function invalidate() {
     if (dead) return
     pending = true
@@ -245,15 +260,22 @@ export function mount(root, report, exec = executor(), supplied) {
       // Let layout bindings synchronise their CSS inputs with this snapshot.
       root.dispatchEvent(new Event('landscape:beforemeasure'))
       if (dead) return
+      if (anchor && (anchor.node !== document.activeElement || debug || getComputedStyle(anchor.node).anchorName !== '--ls-focus')) {
+        detachLight()
+      }
       const start = performance.now(),
         canvas = target,
         rect = canvas.getBoundingClientRect(),
         W = rect.width,
         H = rect.height
       if (!W || !H || !ctx || gpu?.context?.isContextLost()) return
-      // An anchored emission layer can already have scrolled on the
-      // compositor. Each new image is still drawn in viewport coordinates.
-      const origin = anchorTop === undefined ? rect : { top: 0, left: rect.left }
+      // The positioned canvas can still report the preceding anchor offset
+      // during a viewport resize. Read the control in the same layout pass as
+      // the contour. Ordinary moving controls rebase each new snapshot.
+      const origin = anchor ? {
+        left: rect.left,
+        top: anchor.side ? anchor.node.getBoundingClientRect().top - anchorTop : 0,
+      } : rect
       const scene = reader(root),
         sag = +scene('sag'),
         sun = +scene('sun'),
@@ -341,23 +363,38 @@ export function mount(root, report, exec = executor(), supplied) {
       const shapes = local ? items.filter(g => g.lamps.some(l => l.power)) : items
       const light = local ? { ...settings, sun: 0 } : settings
       const focus = local && shapes.length === 1 && document.activeElement
-      const nextTop = focus && shapes[0].el.contains(focus) && getComputedStyle(focus).anchorName === '--ls-focus'
-        ? focus.getBoundingClientRect().top
-        : undefined
-      if (nextTop !== anchorTop) {
-        // Anchor only the delta since this snapshot. If focus leaves, the
-        // fallback in anchor() puts the overlay back at the viewport origin.
-        if (nextTop === undefined || anchorTop === undefined) {
-          canvas.style.positionAnchor = nextTop === undefined ? '' : '--ls-focus'
-          canvas.style.positionVisibility = nextTop === undefined ? '' : 'always'
+      const style = focus && shapes[0].el.contains(focus) && getComputedStyle(focus)
+      if (style && style.anchorName === '--ls-focus') {
+        const y = focus.getBoundingClientRect().top
+        if (!anchor) {
+          const side = style.getPropertyValue('--ls-freeze-anchor').trim()
+          const pinned = (side === 'top' || side === 'bottom') && y >= 0 && y < H
+          // Keep the original pixel scale. A percentage height would resize
+          // the old bitmap while the anchor also moves it with its control.
+          if (pinned) canvas.style.height = H + 'px'
+          canvas.style.positionAnchor = '--ls-focus'
+          canvas.style.positionVisibility = 'always'
+          anchor = { node: focus, side: pinned ? side : null }
         }
-        canvas.style.top = nextTop === undefined ? '0px' : `calc(anchor(top, ${nextTop}px) - ${nextTop}px)`
-        anchorTop = nextTop
+        if (anchorTop === undefined || (!anchor.side && anchorTop !== y)) {
+          canvas.style.top = `calc(anchor(top, ${y}px) - ${y}px)`
+          anchorTop = y
+        }
+      } else if (anchor) {
+        detachLight()
+        // The shared pass must measure all shapes in viewport coordinates.
+        // Discard any result computed in the previous light's coordinate system.
+        if (origin.top || H !== canvas.getBoundingClientRect().height) {
+          presented = undefined
+          invalidate()
+          return
+        }
       }
+      const pinned = anchor?.side && pinnedLamps(shapes[0], anchor.side)
       const presentation = canvas === auto && JSON.stringify([
-        w, h, light, debug, !!local, shapes.map((g) => [g.bevel, g.edge, g.lamps]),
+        w, h, light, debug, !!local, pinned || shapes.map((g) => [g.bevel, g.edge, g.lamps]),
       ])
-      if ((!reused && (!local || shapes.length)) || local?.painted || !presentation || presentation !== presented) {
+      if ((!reused && !pinned && (!local || shapes.length)) || local?.painted || !presentation || presentation !== presented) {
         draw(shapes, light)
         presented = presentation
       }

@@ -1,49 +1,28 @@
-/** Keep the two ends of a recessed frame in the same scroll layers as their controls. */
-export function frameParts(node: HTMLElement) {
-  const doc = node.ownerDocument
-  const top = slice('top')
-  const bottom = slice('bottom')
-  const sides = slice('sides')
-  const rails = doc.createElement('div')
-  const track = doc.createElement('div')
-  rails.setAttribute('data-neui-rails', '')
-  rails.setAttribute('aria-hidden', 'true')
-  rails.append(track)
-  track.append(sides)
-
-  function slice(part: string) {
-    const canvas = doc.createElement('canvas')
-    canvas.width = 0
-    canvas.dataset.lsSlice = part
-    canvas.setAttribute('aria-hidden', 'true')
-    return canvas
-  }
-
-  function remove() {
-    top.remove()
-    bottom.remove()
-    rails.remove()
-    node.removeAttribute('data-ls-slices')
-  }
-
-  return {
-    rails,
-    remove,
-    attach(head: HTMLElement, foot: HTMLElement, upper: number, lower: number, pad: number) {
-      if (top.parentElement !== head) head.append(top)
-      if (bottom.parentElement !== foot) foot.append(bottom)
-      if (rails.parentElement !== node) node.append(rails)
-      const cuts = [upper, lower, pad].join(' ')
-      if (node.dataset.lsSlices !== cuts) node.dataset.lsSlices = cuts
-    },
-  }
+/** Reserve both corners when the sticky edges meet and clamp the visible contour to the section. */
+export function frameLayout({ height, header, footer, tip, radius, start, end }: Measurements) {
+  const minimum = Math.max(header + footer, tip + 2 * radius)
+  const joint = Math.max(tip + radius, Math.min(header, minimum - radius))
+  const room = Math.max(0, height - minimum)
+  const upper = Math.min(room, Math.max(0, start))
+  const lower = Math.min(room - upper, Math.max(0, end))
+  return { minimum, joint, upper, lower }
 }
 
-/** Find the nested scrollport shared by the sticky header and footer, if any. */
+/** Find the native sticky containing scrollport. Only its padding affects the CSS backdrops. */
 export function scrollport(node: HTMLElement) {
   const doc = node.ownerDocument
   for (let parent = node.parentElement; parent && parent !== doc.scrollingElement; parent = parent.parentElement) {
     if (/^(auto|scroll|overlay|hidden)$/.test(doc.defaultView!.getComputedStyle(parent).overflowY)) return parent
   }
   return null
+}
+
+interface Measurements {
+  height: number
+  header: number
+  footer: number
+  tip: number
+  radius: number
+  start: number
+  end: number
 }

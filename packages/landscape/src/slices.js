@@ -1,15 +1,15 @@
 import { grooveBox } from './boxes.js'
 
 /**
- * Cache three horizontal slices of a recessed box in caller-owned canvases.
- * Only the straight row stretches. The browser positions the two ends.
+ * Borrow the scene's existing colour swatch to encode small CSS backgrounds.
+ * Each element owns just the three image properties while its frame is eligible.
  */
-export function frameCache() {
+export function frameCache(swatch) {
   const active = new Map()
   function retire(keep) {
     for (const [el, entry] of active) {
       if (keep?.has(el)) continue
-      for (const canvas of entry.parts) canvas.width = 0
+      properties.forEach((name, i) => el.style.setProperty(name, entry.previous[i]))
       active.delete(el)
     }
   }
@@ -27,53 +27,71 @@ export function frameCache() {
           retire()
           return null
         }
-        const { cuts, box, width, top, bottom } = next
+        const { box, width, top, bottom } = next
         const { el, edge, bevel, z } = g
-        const key = JSON.stringify([box, cuts, width, top, bottom, g.width, edge, bevel, z,
+        // Neither the scroll translation nor a change in viewport height
+        // alters the material. Rounding the buffer height can change half.
+        const [, , hx, , r, a, b] = box
+        const key = JSON.stringify([hx, r, a, b, g.frozen, width, top, bottom, g.width, edge, bevel, z,
           scene.sun, scene.sunColor, scene.amp, scene.angle])
         plans.set(el, next)
-        const cached = active.get(el)
-        if (cached?.key === key && cached.parts.every(part => el.contains(part) && part.width === width)) continue
-        const parts = ['top', 'sides', 'bottom'].map(name =>
-          el.querySelector('canvas[data-ls-slice="' + name + '"]'))
-        const contexts = parts.map(part => part?.getContext('2d'))
-        if (!contexts.every(Boolean)) {
-          retire()
-          return null
-        }
-        updates.push({ ...next, g, contexts, parts, key })
+        if (active.get(el)?.key !== key) updates.push({ ...next, g, key })
       }
       retire(plans)
-      for (const { g, box, width, top, bottom, contexts, parts, key } of updates) {
+      for (const { g, box, width, top, bottom, key } of updates) {
         const { el, edge, bevel, z } = g
-        // Copy the unlit material before presenting the normal lighting pass.
         draw({ slice: box, lamps: [], width: g.width, edge, bevel, z })
-        const heights = [top, 2, bottom]
+        const previous = active.get(el)?.previous ?? properties.map(name => el.style.getPropertyValue(name))
         let y = 0
-        contexts.forEach((ctx, i) => {
-          const height = heights[i]
-          if (ctx.canvas.width !== width) ctx.canvas.width = width
-          if (ctx.canvas.height !== height) ctx.canvas.height = height
-          ctx.globalCompositeOperation = 'copy'
-          ctx.drawImage(canvas, 0, y, width, height, 0, 0, width, height)
+        for (const [i, height] of [top, 2, bottom].entries()) {
+          swatch.canvas.width = width
+          swatch.canvas.height = height
+          swatch.drawImage(canvas, 0, y, width, height, 0, 0, width, height)
+          el.style.setProperty(properties[i], 'url("' + swatch.canvas.toDataURL() + '")')
           y += height
-        })
-        active.set(el, { parts, key })
+        }
+        active.set(el, { previous, key })
       }
       return { painted: updates.length > 0 }
     },
   }
 }
 
+/**
+ * Express lamp endpoints relative to the anchored end, so the opposite
+ * end can move without invalidating the emission texture. The top seam
+ * is at distance zero, the opposite corner starts at half the perimeter.
+ */
+export function pinnedLamps(g, side) {
+  const box = grooveBox(g)
+  if (!box || (side !== 'top' && side !== 'bottom')) return null
+  const [x, y, hx, hy, radius, a, b] = box
+  const half = g.L / 2
+  const middle = half / 2 + hx - radius
+  const lower = side === 'bottom'
+  const lamps = []
+  for (const { at, len, ...light } of g.lamps) {
+    if (!light.power) continue
+    const from = at * g.L
+    const to = from + len * g.L
+    const withinEnd = lower ? from >= middle && to <= middle + half : to <= middle || from >= middle + half
+    if (!withinEnd || to > g.L) return null
+    const start = lower ? half : from < middle ? 0 : g.L
+    lamps.push([snap(from - start), snap(to - start), light])
+  }
+  return [side, x, snap(lower ? y + hy : y - hy), hx, radius, snap(a), snap(b), g.width, g.z, g.bevel, g.edge, lamps]
+}
+
+// CSS percentage serialization can perturb a fixed endpoint by a few thousandths of a pixel.
+const snap = value => Math.round(value * 16) / 16
+const properties = ['--ls-frame-top', '--ls-frame-sides', '--ls-frame-bottom']
+
 function plan(g, canvas, W, H) {
-  const cuts = g.el.getAttribute('data-ls-slices')
-  if (!cuts) return null
+  if (!g.frozen?.every(Number.isFinite)) return null
   const frame = grooveBox(g)
   if (!frame) return null
   const [x, y, hx, hy, r, a, b] = frame
-  const values = cuts.trim().split(/\s+/).map(Number)
-  if (values.length !== 3 || !values.every(Number.isFinite)) return null
-  const [upper, lower, pad] = values
+  const [upper, lower, pad] = g.frozen
   const pixel = W / canvas.width
   const reach = g.width / 2 + Math.max(1.12 * pixel, g.bevel)
   if (!(r > reach && pad > reach && upper >= r && lower >= r)) return null
@@ -89,7 +107,7 @@ function plan(g, canvas, W, H) {
   // changes. Stabilise their local endpoints on the CSS layout grid.
   const cut = value => b > a ? Math.round((value - x + hx) * 64) / 64 + pad : 0
   const box = [pad + hx, pad + half, hx, half, r, cut(a), cut(b)]
-  return { cuts, box, width, top, bottom,
+  return { box, width, top, bottom,
     left: x - hx - reach, right: x + hx + reach, start: y - hy - reach, end: y + hy + reach }
 }
 

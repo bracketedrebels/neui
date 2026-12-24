@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { gap, neuiLandscape } from '../vite.mjs'
+import { freeze, gap, neuiLandscape } from '../vite.mjs'
 import { exclude, modify } from '../src/intervals.js'
 import { intervals } from '../src/material.js'
 import { taper } from '../src/profile.js'
@@ -15,6 +15,8 @@ const samples = (g, at, len = 0) => {
 }
 
 test('gap markers opt in separately and configuration rejects conflicting properties', () => {
+  assert.throws(() => neuiLandscape({ modifiers: [gap('freeze'), freeze()] }))
+  assert.throws(() => neuiLandscape({ modifiers: [freeze(), freeze()] }))
   assert.throws(() => gap(''))
   assert.deepEqual(gap(), { marker: 'ls-gap', at: '--ls-gap-at', len: '--ls-gap-len' })
   assert.throws(() => neuiLandscape({ modifiers: [gap(), gap()] }))

@@ -47,9 +47,26 @@ const scene = mountLandscape(document.querySelector('.scene'), {
 
 For scrolling forms, use equal circular corner radii and keep the label cut on the straight part of the top edge. This lets recessed frames render in narrow strips along their outlines. The automatic canvas retains identical frames, including a stationary outline around scrolling content. Supplied canvases repaint on invalidation.
 
-A sticky layout binding can opt into native scrolling on the automatic canvas. Set `data-ls-slices="26 38 4"` on each recessed shape and provide three decorative canvases inside it with `data-ls-slice` set to `top`, `sides` and `bottom`. The numbers specify the upper and lower distances from the contour and the outer padding in CSS pixels. Include each corner in its cap and leave room for the bevel in the padding. Position the caps with the sticky controls and stretch only the two-pixel middle strip. The renderer reuses the material across translations and changes in the length of the straight sides. Lights stay on the scene canvas. Set `anchor-name: --ls-focus` on the focused control only to carry its glow through native scrolling between renders. This requires CSS anchor positioning and a single illuminated shape.
+### Freeze a frame for native scrolling
 
-All shapes must be disjoint, uniformly rounded grooves with at most one gap on the top straight edge. If a sample cannot fit the buffer, a part is missing or the scene requires a joint pass, the renderer clears the local canvases and draws the scene together.
+Register `freeze()` alongside `gap()` in the Vite modifier list. The modifier reads cap sizes from CSS before lighting and solving. It leaves the path and its arc distances intact. A layout binding can still shorten the visible contour with `--ls-inset-top` and `--ls-inset-bottom` before resolving the gap and lamps.
+
+Mark the shape with `ls ls-freeze` and set `--ls-freeze-top` and `--ls-freeze-bottom` to lengths that include the corner radii. The default for each is 0px, which leaves the shared renderer active. Reserve room for the wall and bevel with `--ls-freeze-pad` (4px by default). For example, a 26px corner and a 38px lower control can use the following style.
+
+```css
+.panel {
+  --ls-freeze-top: 26px;
+  --ls-freeze-bottom: 38px;
+  --ls-freeze-pad: 4px;
+  border-image: var(--ls-frame-sides, none) 0 fill / 26px 0 38px / 0 4px stretch;
+}
+```
+
+The automatic scene exposes three cached PNG images as CSS properties. Stretch the two-pixel `--ls-frame-sides` strip across the section. Place `--ls-frame-top` and `--ls-frame-bottom` on opaque sticky ends using background images, including the outer padding in their sizes. The application supplies this layout and can use pseudo-elements. No child canvases are required. The image policy must allow `data:`. The renderer reuses the images when only the scroll position or length of the straight sides changes.
+
+Lights stay on the scene canvas. Set `anchor-name: --ls-focus` on the focused control to carry its glow through native scrolling between renders. This requires CSS anchor positioning and a single illuminated shape. For a control pinned to an end, set `--ls-freeze-anchor: top` or `bottom` on the focus target. The overlay holds its pixel scale and reuses the glow when only the other end moves.
+
+All shapes must opt in and be disjoint, uniformly rounded grooves with at most one gap on the top straight edge. Supplied canvases, unsupported shapes, samples larger than the drawing buffer and scenes requiring a joint pass use the shared renderer. Leaving this mode restores the previous image properties.
 
 The scene root dispatches `landscape:beforemeasure` just before reading layout. A binding can update stale insets here if a script scrolled the page in an earlier animation callback. Write only changed values to avoid scheduling redundant frames.
 
@@ -64,11 +81,11 @@ For either lamp, `ls-lamp-2-span-[25%_50%]` starts at 25% and illuminates the ne
 Register interval modifiers in your existing Vite plugin. Each name enables one independent cut per support.
 
 ```ts
-import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
+import { freeze, gap, neuiLandscape } from '@neui-tools/landscape/vite'
 
 neuiLandscape({
   entry: 'src/style.css',
-  modifiers: [gap(), gap('gap-2'), gap('gap-3')],
+  modifiers: [freeze(), gap(), gap('gap-2'), gap('gap-3')],
 })
 ```
 
