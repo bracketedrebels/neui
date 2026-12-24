@@ -2,6 +2,9 @@
   "name": "@neui-tools/json-schema",
   "version": "0.2.0",
   "description": "Draft-07 schema types, data inference, branch selection and initial value generation.",
+  "neui": {
+    "install": { "version": 1, "dependency": "dependencies" }
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

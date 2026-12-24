@@ -87,7 +87,12 @@ function setupCss(operations, shared, edits, manual) {
 
 function main() {
   const [command, ...args] = process.argv.slice(2)
-  if (command !== 'add' || !args.length) throw Error('Usage: npx @neui-tools/cli add <' + available.join('|') + '>[@version] [...]')
+  const usage = 'Usage: neui list | neui add <name>[@version|@latest] [...]\nPackages: ' + available.join(', ')
+  if (command === '--help' || command === '-h' || (command === 'add' && args[0] === '--help')) {
+    return console.log(usage)
+  }
+  if (command === 'list' && !args.length) return console.log(available.join('\n'))
+  if (command !== 'add' || !args.length) throw Error(usage)
   if (!existsSync('package.json') || !owned('package.json')) throw Error('Run this command in the application folder containing its package.json.')
   const manifest = JSON.parse(read('package.json'))
   const specs = install(args, manifest)

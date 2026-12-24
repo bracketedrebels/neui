@@ -1,5 +1,7 @@
 # Draft-07 schemas and data inference
 
+From the application directory, run `npx @neui-tools/cli add json-schema`. This adds runtime dependencies without editing configuration files.
+
 Describe a schema with `Draft7Schema` and infer its data type with `Satisfies`. Type-only imports add no runtime code. The same entry point exports `traversal` for selecting branches and generating initial values.
 
 ```ts

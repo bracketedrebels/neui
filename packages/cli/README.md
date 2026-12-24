@@ -4,17 +4,27 @@ From a Vite application with a local package.json, using Node.js 24+ and npm:
 
 ```sh
 npx @neui-tools/cli add i18n
+npx @neui-tools/cli add morph morph-branching json-schema
 npx @neui-tools/cli add leaving landscape focus-tracker
 npx @neui-tools/cli add icons
 npx @neui-tools/cli add icons icons-iconify
 npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
 ```
 
+Run `npx @neui-tools/cli list` to print one package name per line, even outside a project. Use `add morph@latest` to update an existing dependency to the version tagged latest on npm. You can combine several explicit updates in one command.
+
+For Bash completion, define a shortcut in your shell. This reads the list once and leaves completion for other npx commands unchanged.
+
+```bash
+neui() { npx @neui-tools/cli "$@"; }
+complete -W "add list $(neui list)" neui
+```
+
 Names can be combined in any order. npm installs i18n as a development dependency and the other utilities as application dependencies. In an npm workspace, run the command in the application directory so npm updates its manifest and the root lockfile.
 
 The installer registers the selected Vite plugins. For i18n it enables the TypeScript editor plugin and global marker. For Icons it seeds the local utility sheet, which Vite refreshes from your registry. The optional transition packages only add dependencies. For Leaving and Landscape it adds imports to the Tailwind v4 stylesheet. Shared and ambiguous configurations receive manual instructions. Run the command again to complete an interrupted installation.
 
-Use `add leaving@1.2.3` to select an exact published version (substitute the desired version). A bare name uses the application's installed version, or resolves npm's latest tag for a new dependency. New registry installs are saved exactly. Each utility publishes its own `neui.install` object in package.json. Both automatic edits and manual instructions come from the selected version. Versions predating the contract require their own manual installation instructions.
+Use `add leaving@1.2.3` to select an exact published version (substitute the desired version). A bare name uses the application's installed version, or resolves npm's latest tag for a new dependency. New registry installs are saved exactly. Each utility publishes its own `neui.install` object in package.json. Both automatic edits and manual instructions come from the selected version. For older releases of morph, morph-branching and json-schema without a `neui` field, the installer adds only a runtime dependency. For other packages, see the manual setup instructions for versions predating the contract.
 
 ### Package manifest contract
 

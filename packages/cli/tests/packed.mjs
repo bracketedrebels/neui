@@ -12,7 +12,9 @@ const lock = JSON.parse(readFileSync(new URL('../../../package-lock.json', impor
 const write = (path, text) => writeFileSync(join(root, path), text)
 const json = path => JSON.parse(readFileSync(join(root, path)))
 const run = (cwd, bin, ...args) => execFileSync(bin, args, { cwd, encoding: 'utf8' })
-const names = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve', 'icons-iconify']
+const names = Object.keys(lock)
+  .filter(path => /^packages\/[^/]+$/.test(path) && path !== 'packages/cli' && !lock[path].private)
+  .map(path => path.slice('packages/'.length))
 try {
   mkdirSync(join(app, 'src'), { recursive: true })
   mkdirSync(join(root, 'apps/other'))
@@ -23,6 +25,14 @@ try {
     const [{ filename }] = JSON.parse(run(new URL('../../../', import.meta.url), 'npm', 'pack',
       '--workspace', '@neui-tools/' + name, '--json', '--silent', '--pack-destination', root))
     run(dir, 'tar', '-xf', join(root, filename), '--strip-components=1')
+    const path = 'packages/' + name + '/package.json'
+    const packed = json(path)
+    assert.equal(packed.neui?.install?.version, 1, name)
+    // npm runs prepare on linked workspaces, unlike registry tarballs which already contain the build.
+    if (packed.scripts?.prepare) {
+      delete packed.scripts.prepare
+      write(path, JSON.stringify(packed))
+    }
     rmSync(join(root, filename))
   }
   write('package.json', JSON.stringify({ private: true, workspaces: ['apps/*', 'packages/*'], devDependencies: { '@neui-tools/cli': 'file:' + archive } }))
@@ -40,12 +50,18 @@ try {
   run(root, 'git', 'init', '-q')
   run(root, 'git', 'add', '.')
   const add = (...selection) => run(app, 'npx', '--offline', '@neui-tools/cli', 'add', ...selection)
+  const cli = join(root, 'node_modules/@neui-tools/cli/cli.js')
+  const listed = run(root, process.execPath, cli, 'list').trim().split('\n')
+  assert.deepEqual(listed.toSorted(), names.toSorted())
+  assert.match(run(root, process.execPath, cli, '--help'), /\bmorph\b/)
+  add('morph', 'morph-branching', 'json-schema')
+  assert.equal(run(root, 'git', 'diff', '--name-only', '--', 'apps/web', ':!apps/web/package.json'), '')
   add(...names)
   assert.match(readFileSync(join(app, 'src/app.css'), 'utf8'), /@import "\.\.\/neui-icons.generated.css"/)
   assert.ok(readFileSync(join(app, 'neui-icons.generated.css'), 'utf8').includes('@utility icon-menu '))
   const manifest = json('apps/web/package.json')
   assert.ok(manifest.devDependencies['@neui-tools/i18n'])
-  for (const name of names.slice(1)) assert.ok(manifest.dependencies['@neui-tools/' + name])
+  for (const name of names.filter(name => name !== 'i18n')) assert.ok(manifest.dependencies['@neui-tools/' + name])
   assert.deepEqual(json('package-lock.json').packages['apps/web'].dependencies, manifest.dependencies)
   assert.deepEqual(Object.keys(json('package.json').devDependencies), ['@neui-tools/cli'])
   assert.deepEqual(json('apps/other/package.json'), { name: 'other', private: true })
@@ -87,6 +103,6 @@ try {
   assert.match(sharedRun.stderr, /import neuiI18n from '@neui-tools\/i18n\/vite'/)
   assert.match(sharedRun.stderr, /plugins array: neuiI18n\(\)/)
   assert.equal(readFileSync(join(root, 'vite.config.mjs'), 'utf8'), shared)
-  await testVersions(join(root, "node_modules/@neui-tools/cli/cli.js"))
+  await testVersions(cli)
   console.log('Packed CLI configured all selected packages, built the workspace and preserved the complete diff on repeat.')
 } finally { rmSync(root, { recursive: true, force: true }) }
