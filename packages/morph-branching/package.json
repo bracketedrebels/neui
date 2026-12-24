@@ -2,6 +2,9 @@
   "name": "@neui-tools/morph-branching",
   "version": "0.1.0",
   "description": "Optional branch selection and independent draft snapshots for React form pipelines.",
+  "neui": {
+    "install": { "version": 1, "dependency": "dependencies" }
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

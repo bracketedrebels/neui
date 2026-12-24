@@ -15,9 +15,19 @@ Run the installer from the application directory containing `package.json`, with
 
 ```sh
 npx @neui-tools/cli add i18n
+npx @neui-tools/cli add morph morph-branching json-schema
 ```
 
 </div>
+
+Run `npx @neui-tools/cli list` to print one package name per line, even outside a project. Use `add morph@latest` to update an existing dependency to the version tagged latest on npm. You can combine several explicit updates in one command.
+
+For Bash completion, define a shortcut in your shell. This reads the list once and leaves completion for other npx commands unchanged.
+
+```bash
+neui() { npx @neui-tools/cli "$@"; }
+complete -W "add list $(neui list)" neui
+```
 
 ## Example
 
@@ -42,6 +52,7 @@ npx @neui-tools/cli add i18n leaving landscape focus-tracker
 | icons | dependencies | Registers the Vite plugin, seeds a local generated CSS file and imports it into Tailwind v4. |
 | icons-iconify | dependencies | Adds a local collection adapter. Install the desired JSON sets separately. |
 | icon-transition-dissolve, icon-transition-shift | dependencies | Add optional drawing functions. Choose their presets in Vite. |
+| morph, morph-branching, json-schema | dependencies | No configuration edits. Morph and its extension require React 18 and React DOM 18. |
 | landscape | dependencies | Registers the Landscape Vite plugin and imports its Tailwind stylesheet. |
 
 Inside an npm workspace, run the command in the target application. npm updates that application's manifest and the shared lockfile. The CLI adds missing configuration entries. When a config is shared or ambiguous, the command prints the edits to apply manually.
@@ -62,7 +73,7 @@ npx @neui-tools/cli add leaving@X.Y.Z
 
 </div>
 
-For releases that predate the installation contract, follow that release's manual setup instructions.
+For older releases of morph, morph-branching and json-schema without a `neui` field, the installer adds only a runtime dependency. For other packages, see the manual setup instructions for versions predating the contract.
 
 <details>
 <summary>Where do the installation steps come from?</summary>

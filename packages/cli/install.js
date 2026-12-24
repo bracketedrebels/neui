@@ -6,7 +6,49 @@ import semver from 'semver'
 import ts from 'typescript'
 import { app, read } from './config.js'
 
-export const available = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve', 'icons-iconify']
+export const available = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve', 'icons-iconify',
+  'json-schema', 'morph', 'morph-branching']
+
+export function install(args, appManifest) {
+  const requests = new Map()
+  for (const arg of args) {
+    const [short, version, ...extra] = arg.split('@')
+    if (!available.includes(short) || extra.length || (version !== undefined && version !== 'latest' && (!semver.valid(version) || semver.valid(version) !== version))) {
+      throw Error('Expected one of ' + available.join(', ') + ', optionally followed by @ and an exact version or latest.')
+    }
+    const name = '@neui-tools/' + short
+    if (requests.has(name) && requests.get(name) !== version) throw Error('Conflicting versions for ' + name)
+    requests.set(name, version)
+  }
+  const plans = []
+  for (const [name, version] of requests) {
+    const declared = appManifest.dependencies?.[name] ?? appManifest.devDependencies?.[name] ?? appManifest.optionalDependencies?.[name]
+    let local = installed(name)
+    if (!version && declared && !local) {
+      npm(['install'])
+      local = installed(name)
+      if (!local) throw Error('npm did not restore ' + name)
+    }
+    const useLocal = local && (version ? local.manifest.version === version : declared || local.linked)
+    const metadata = useLocal ? local.manifest : JSON.parse(npm(['view', name + '@' + (version ?? 'latest'), '--json'], true))
+    if (version && version !== 'latest' && metadata.version !== version) throw Error('Could not resolve ' + name + '@' + version)
+    const spec = strategy(metadata, name)
+    const current = appManifest[spec.dependency]?.[name]
+    plans.push({ name, version: metadata.version, spec, write: !current || (version && current !== metadata.version) || !useLocal })
+  }
+  for (const section of ['dependencies', 'devDependencies']) {
+    const group = plans.filter(p => p.write && p.spec.dependency === section)
+    if (group.length) npm(['install', '--save-exact', section === 'dependencies' ? '--save-prod' : '--save-dev', ...group.map(p => p.name + '@' + p.version)])
+  }
+  return plans.map(plan => {
+    const actual = installed(plan.name)?.manifest
+    if (actual?.version !== plan.version || !isDeepStrictEqual(plan.spec, strategy(actual, plan.name))) throw Error('Installed manifest differs from the installation plan for ' + plan.name)
+    return plan.spec
+  })
+}
+
+// Earlier releases of these runtime libraries shipped without installation metadata.
+const legacyRuntime = new Set(['@neui-tools/morph', '@neui-tools/morph-branching', '@neui-tools/json-schema'])
 
 function npm(args, capture = false) {
   const options = { encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit' }
@@ -25,7 +67,9 @@ function installed(name) {
 
 // Only validated data reaches the source editors. Unknown keys require a newer contract.
 function strategy(manifest, name) {
-  const spec = manifest.neui?.install
+  const spec = legacyRuntime.has(name) && manifest.neui === undefined
+    ? { version: 1, dependency: 'dependencies' }
+    : manifest.neui?.install
   const fail = () => { throw Error(name + '@' + manifest.version + ' has no supported neui.install v1 strategy. Follow the installation instructions for that version.') }
   const fields = (obj, allowed) => {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj) || Object.keys(obj).some(k => !allowed.includes(k))) fail()
@@ -61,42 +105,4 @@ function strategy(manifest, name) {
     }
   }
   return spec
-}
-
-export function install(args, appManifest) {
-  const requests = new Map()
-  for (const arg of args) {
-    const [short, version, ...extra] = arg.split('@')
-    if (!available.includes(short) || extra.length || (version !== undefined && (!semver.valid(version) || semver.valid(version) !== version))) {
-      throw Error('Expected one of ' + available.join(', ') + ', optionally followed by @ and an exact version.')
-    }
-    const name = '@neui-tools/' + short
-    if (requests.has(name) && requests.get(name) !== version) throw Error('Conflicting versions for ' + name)
-    requests.set(name, version)
-  }
-  const plans = []
-  for (const [name, version] of requests) {
-    const declared = appManifest.dependencies?.[name] ?? appManifest.devDependencies?.[name] ?? appManifest.optionalDependencies?.[name]
-    let local = installed(name)
-    if (!version && declared && !local) {
-      npm(['install'])
-      local = installed(name)
-      if (!local) throw Error('npm did not restore ' + name)
-    }
-    const useLocal = local && (version ? local.manifest.version === version : declared || local.linked)
-    const metadata = useLocal ? local.manifest : JSON.parse(npm(['view', name + '@' + (version ?? 'latest'), '--json'], true))
-    if (version && metadata.version !== version) throw Error('Could not resolve ' + name + '@' + version)
-    const spec = strategy(metadata, name)
-    const current = appManifest[spec.dependency]?.[name]
-    plans.push({ name, version: metadata.version, spec, write: !current || (version && current !== version) || !useLocal })
-  }
-  for (const section of ['dependencies', 'devDependencies']) {
-    const group = plans.filter(p => p.write && p.spec.dependency === section)
-    if (group.length) npm(['install', '--save-exact', section === 'dependencies' ? '--save-prod' : '--save-dev', ...group.map(p => p.name + '@' + p.version)])
-  }
-  return plans.map(plan => {
-    const actual = installed(plan.name)?.manifest
-    if (actual?.version !== plan.version || !isDeepStrictEqual(plan.spec, strategy(actual, plan.name))) throw Error('Installed manifest differs from the installation plan for ' + plan.name)
-    return actual.neui.install
-  })
 }
