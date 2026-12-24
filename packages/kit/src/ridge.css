@@ -1,7 +1,7 @@
 @property --neui-gap-padding { syntax: "<length>"; inherits: true; initial-value: 9px }
 @property --neui-pin-top { syntax: "<length>"; inherits: true; initial-value: 8px }
 @property --neui-pin-bottom { syntax: "<length>"; inherits: true; initial-value: 8px }
-@property --neui-band { syntax: "<length>"; inherits: true; initial-value: 24px }
+@property --neui-band { syntax: "<length> | auto"; inherits: true; initial-value: auto }
 @property --neui-caret-y { syntax: "<length>"; inherits: false; initial-value: 0px }
 
 .neui-ridge {
@@ -53,12 +53,26 @@
 
 /* The light layer can follow the same scroll translation between frames.
    Leave a control's own named anchor alone. */
-:where(.neui-ridge.ls-freeze :focus) { anchor-name: --ls-focus }
+:where(.neui-ridge.ls-freeze :focus) { anchor-name: var(--_neui-anchor, --ls-focus) }
 :where(.neui-ridge.ls-freeze > header :focus) { --ls-freeze-anchor: top }
 :where(.neui-ridge.ls-freeze > footer :focus) { --ls-freeze-anchor: bottom }
 
-/* Only focus changes should ease. Scrolling moves the contour immediately. */
-.neui-ridge[data-neui-scrolling] {
+/* A native anchor has unbounded scroll compensation. Replace that translation
+   on a straight run only, and stop at either tangent even between JS frames. */
+[data-neui-landscape-auto][data-neui-light-travel] {
+  top: 0 !important;
+  animation: neui-light-travel linear both;
+  animation-timeline: scroll(root y);
+  animation-range: calc(var(--_neui-light-scroll) - var(--_neui-light-down))
+                    calc(var(--_neui-light-scroll) + var(--_neui-light-up));
+}
+@keyframes neui-light-travel {
+  from { translate: 0 var(--_neui-light-down) }
+  to { translate: 0 calc(-1 * var(--_neui-light-up)) }
+}
+
+/* Only focus changes should ease. Follow a moving contour immediately. */
+.neui-ridge:is([data-neui-scrolling], [data-neui-resizing]) {
   transition-property: --ls-lamp-1-power, --ls-lamp-2-power;
 }
 .neui-ridge > :is(header, footer) {
@@ -112,6 +126,11 @@
 .neui-ridge[data-neui-outside] { --ls-enabled: off }
 .neui-ridge :is(input,textarea,button) {
   scroll-margin-block: calc(var(--neui-head-size) + var(--neui-pin-top, 8px) + 12px) calc(var(--neui-foot-size) + var(--neui-pin-bottom, 8px) + 12px);
+}
+/* A pinned control is already above the rows. Reserving its own height again
+   scrolls the page on keyboard focus and interrupts the light transition. */
+.neui-ridge > :is(header, footer) :is(input,textarea,button) {
+  scroll-margin-block: var(--neui-pin-top, 8px) var(--neui-pin-bottom, 8px);
 }
 .neui-ridge:not(.ls) { outline: 1px solid var(--neui-channel) }
 [data-neui-landscape-auto] { z-index: 2 }

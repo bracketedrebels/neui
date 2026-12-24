@@ -391,6 +391,84 @@ test('the browser carries a Ridge with the page without delivering scroll events
   }
 })
 
+test('both lamps fit the actual trackable in either theme and allow a fixed length', async ({ page }) => {
+  const { field, row } = await focusProject(page)
+  const lengths = () => field.evaluate(node => {
+    const style = getComputedStyle(node)
+    const value = (name: string) => parseFloat(style.getPropertyValue(name))
+    const top = node.querySelector('.neui-caption')!.getBoundingClientRect().bottom
+    const bottom = node.querySelector('footer')!.getBoundingClientRect().bottom
+    const radii = 2 * parseFloat(style.borderTopRightRadius) + parseFloat(style.borderBottomRightRadius)
+    const length = 2 * (node.getBoundingClientRect().width + bottom - top) - (2 - Math.PI / 2) * radii
+    const target = document.activeElement!.closest('.neui-focus-trackable')!
+    return [target.getBoundingClientRect().height, value('--neui-focus-height'),
+      ...[1, 2].map(n => Math.round(length * value('--ls-lamp-' + n + '-len') / 100))]
+  })
+  await expect.poll(lengths).toEqual([64, 64, 64, 64])
+  const transitions = await field.evaluateHandle(node => {
+    const properties: string[] = []
+    node.addEventListener('transitionrun', event => {
+      if (event.target === node && event instanceof TransitionEvent && event.propertyName.endsWith('-len')) {
+        properties.push(event.propertyName)
+      }
+    })
+    return properties
+  })
+  const start = await page.evaluate(() => scrollY)
+  await field.locator('footer button').focus()
+  await expect.poll(lengths).toEqual([44, 44, 44, 44])
+  expect(await page.evaluate(() => scrollY)).toBe(start)
+  expect((await transitions.jsonValue()).sort()).toEqual(['--ls-lamp-1-len', '--ls-lamp-2-len'])
+  await page.locator('.digest').evaluate(el => el.setAttribute('data-theme', 'light'))
+  await field.getByRole('searchbox').focus()
+  await expect.poll(lengths).toEqual([48, 48, 48, 48])
+  await row.focus()
+  await expect.poll(lengths).toEqual([64, 64, 64, 64])
+  await field.evaluate(node => node.style.setProperty('--neui-band', '22px'))
+  await expect.poll(lengths).toEqual([64, 64, 22, 22])
+})
+
+test('between scroll events a moving row carries the light only as far as each tangent', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const pause = await pausableScroll(page)
+  const { field, overlay } = await focusProject(page)
+  if (!await page.evaluate(() => CSS.supports('animation-timeline', 'scroll(root y)') &&
+    CSS.supports('animation-range', '0px 1px') && CSS.supports('position-anchor', '--ls-focus'))) return
+  await expect(overlay).toHaveAttribute('data-neui-light-travel', '')
+  await pause()
+  const { start, min, max } = await field.evaluate(node => {
+    const radius = parseFloat(getComputedStyle(node).borderTopRightRadius)
+    const top = node.querySelector('.neui-caption')!.getBoundingClientRect().bottom
+    const bottom = node.querySelector('footer')!.getBoundingClientRect().bottom
+    const row = document.activeElement!.closest('.neui-row')!.getBoundingClientRect()
+    return { start: scrollY, min: top + radius - row.top, max: bottom - radius - row.bottom }
+  })
+  for (const shift of [56, 520, -56, -520, 0]) {
+    await page.evaluate(y => window.scrollTo(0, y), start - shift)
+    await expect.poll(async () => (await overlay.boundingBox())!.y).toBeCloseTo(Math.max(min, Math.min(max, shift)), 0)
+  }
+})
+
+test('a curved light stays on the pinned end and reattaches on the straight', async ({ page }) => {
+  const pause = await pausableScroll(page)
+  const { row, overlay } = await focusProject(page)
+  if (!await page.evaluate(() => CSS.supports('position-anchor', '--ls-focus'))) return
+  await expect(overlay).toHaveCSS('position-anchor', '--ls-focus')
+  const move = (y: number) => row.evaluate((node, at) => {
+    const rect = node.closest('.neui-row')!.getBoundingClientRect()
+    window.scrollBy(0, rect.top + rect.height / 2 - at)
+  }, y)
+  await move(80)
+  await expect(overlay).toHaveCSS('position-anchor', 'normal')
+  await move(470)
+  await expect(overlay).toHaveCSS('position-anchor', '--ls-focus')
+  await move(806)
+  await expect(overlay).toHaveCSS('position-anchor', 'normal')
+  await pause()
+  await page.evaluate(() => window.scrollBy(0, -56))
+  await expect.poll(async () => (await overlay.boundingBox())!.y).toBeCloseTo(0, 0)
+})
+
 test('both focus lamps follow the field as its header sticks', async ({ page }) => {
   await page.goto(url)
   await page.locator('#tags input[type=text]').focus()
@@ -503,6 +581,19 @@ async function expectNativeFrame(field: Locator) {
   await expect(field.locator('canvas, [data-neui-rails]')).toHaveCount(0)
   await expect(field.locator(':scope > header:first-child')).toHaveCount(1)
   await expect(field.locator(':scope > footer:last-child')).toHaveCount(1)
+}
+
+async function focusProject(page: Page) {
+  await page.goto(url)
+  const field = page.locator('#projects')
+  await field.locator('footer button').press('Enter')
+  await expect(field.getByRole('searchbox')).toBeFocused()
+  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '9216px')
+  await page.evaluate(() => window.scrollTo(0, 2650))
+  const row = field.locator('[data-choice-index="44"] input')
+  await row.evaluate((node: HTMLInputElement) => node.focus({ preventScroll: true }))
+  await expect(row).toBeFocused()
+  return { field, row, overlay: page.locator('[data-neui-landscape-auto]') }
 }
 
 async function pausableScroll(page: Page) {

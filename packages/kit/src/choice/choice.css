@@ -33,12 +33,6 @@
 }
 .neui-choice-chevron { margin-inline-start: 6px }
 
-/* During disclosure the perimeter changes every frame. Fade the light, but
-   keep its ends attached to the focused control instead of easing their percentages. */
-.neui-ridge:has(> footer :focus > .neui-choice-chevron, > header .neui-choice-search:focus-within) {
-  transition-property: --ls-lamp-1-power, --ls-lamp-2-power;
-}
-
 /* Animate the visible part only. The tail disappears immediately on close and arrives after expansion. */
 .neui-catalog {
   position: relative;

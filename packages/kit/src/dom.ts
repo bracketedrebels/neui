@@ -1,6 +1,6 @@
 import { mountFocusTracker } from '@neui-tools/focus-tracker'
 import { listenForSwipe } from './entry/swipe.js'
-import { frameLayout, scrollport } from './frame.js'
+import { frameLayout, lightTravel, scrollport } from './frame.js'
 import { contour } from './geometry.js'
 
 /** Document-scoped swipe handling for native actions. */
@@ -35,6 +35,7 @@ function install(doc: Document) {
   const swipe = listenForSwipe(doc)
   const tracker = mountFocusTracker(doc)
   const ripple = installRipple(doc)
+  const motion = lightMotion(win, doc)
   const records = new Map<HTMLElement, ReturnType<typeof observeRidge>>()
   const visible = new Set<HTMLElement>()
   let frame = 0
@@ -51,7 +52,6 @@ function install(doc: Document) {
     // Scroll events run before animation callbacks. A scene may already have
     // requested its frame, even when it mounted after the field bindings.
     pageY = win.scrollY
-    if (frame) win.cancelAnimationFrame(frame)
     const active = doc.activeElement?.closest(selector) ?? null
     if (active !== scrolling) {
       stopScroll()
@@ -62,25 +62,27 @@ function install(doc: Document) {
       win.clearTimeout(release)
       release = win.setTimeout(stopScroll, 100)
     }
-    flush()
+    return flush()
   }
 
-  function beforeMeasure() {
+  function beforeMeasure(event: Event) {
     // A scrollTo in an earlier animation callback updates the DOM immediately,
     // but its scroll event won't run until the next rendering opportunity.
-    if (win.scrollY !== pageY) scroll()
-    else {
-      // A CSS transition may have advanced since the last ResizeObserver
-      // callback. Measure its new perimeter before consuming gap percentages.
-      if (frame) win.cancelAnimationFrame(frame)
-      flush()
-    }
+    const travel = win.scrollY !== pageY ? scroll() : flush()
+    // A scroll timeline is a running animation. When the scene watches the
+    // overlay itself, only run it during a gesture so the scene can go idle.
+    if (event.target instanceof win.Node) motion.update(travel, event.target, !!scrolling)
   }
 
   function flush() {
+    // A CSS transition may have advanced since the last ResizeObserver
+    // callback. Measure its new perimeter before consuming gap percentages.
+    if (frame) win.cancelAnimationFrame(frame)
     frame = 0
     const writes = Array.from(visible, node => records.get(node)?.measure())
-    for (const apply of writes) apply?.()
+    let travel: ReturnType<typeof lightTravel> = null
+    for (const apply of writes) travel = apply?.() ?? travel
+    return travel
   }
   function schedule() {
     if (!frame) frame = win.requestAnimationFrame(flush)
@@ -152,6 +154,7 @@ function install(doc: Document) {
     tracker.dispose()
     swipe()
     ripple()
+    motion.clear()
     owners.delete(doc)
   }
 }
@@ -174,6 +177,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
   const focus = new win.MutationObserver(schedule)
   focus.observe(node, { attributes: true, attributeFilter: ['style'] })
   let watched: Element[] = []
+  let lastHeight = 0
   return {
     measure() {
       const head = node.querySelector<HTMLElement>(':scope > header')
@@ -205,7 +209,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const below = style ? parseFloat(style.paddingBottom) : 0
       // Missing controls have CSS caps only. Project those edges into the
       // lamp contour without introducing a measuring element into the section.
-      const bounds = port && (!top || !bottom) ? port.getBoundingClientRect() : null
+      const bounds = port?.getBoundingClientRect()
       const start = bounds && port ? bounds.top + port.clientTop + above : 0
       const end = bounds && port ? bounds.top + port.clientTop + port.clientHeight - below : win.innerHeight
       const { minimum, upper, lower } = frameLayout({
@@ -226,11 +230,28 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const active = px('--neui-focus-active') > 0
       // The tracker's local coordinates for a sticky control are updated in
       // its own animation callback. Project pinned controls from this read pass.
-      const target = active && node.ownerDocument.activeElement?.closest('.neui-focus-trackable')
+      const nearest = active && node.ownerDocument.activeElement?.closest('.neui-focus-trackable')
+      const target = nearest && nearest.closest(selector) === node ? nearest : null
       const pinned = target && (head?.contains(target) || foot?.contains(target)) && target.getBoundingClientRect()
-      const center = pinned ? pinned.top - root.top + pinned.height / 2 : px('--neui-focus-y') + px('--neui-focus-height') / 2
-      const lights = active && path.lights(center + px('--neui-caret-y') - inset, px('--neui-band'))
+      const measured = pinned ? pinned.height : px('--neui-focus-height')
+      const center = (pinned ? pinned.top - root.top : px('--neui-focus-y')) + measured / 2
+      const band = parseFloat(css.getPropertyValue('--neui-band'))
+      // A fixed band can follow the caret. The automatic band already covers the whole editor.
+      const fixed = Number.isFinite(band)
+      const y = center - inset + (fixed ? px('--neui-caret-y') : 0)
+      const span = fixed ? Math.max(0, band) : measured
+      const lights = active && path.lights(y, span)
+      const moving = !!target && !pinned && root.height > minimum
+      const travel = moving ? lightTravel({
+        y, half: span / 2, height, radius,
+        above: root.top - start - px('--neui-pin-top'),
+        below: end - px('--neui-pin-bottom') - root.bottom,
+      }) : null
       return () => {
+        // Pinned controls follow a changing perimeter during disclosure, but
+        // moving focus to the very same controls at rest should still ease.
+        node.toggleAttribute('data-neui-resizing', !!pinned && height !== lastHeight)
+        lastHeight = height
         put('--_neui-scroll-padding-top', above + 'px')
         put('--_neui-scroll-padding-bottom', below + 'px')
         put('--neui-head-size', header + 'px')
@@ -246,6 +267,10 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         put('--ls-inset-bottom', lower + 'px')
         put('--ls-gap-at', path.gapAt)
         put('--ls-gap-len', path.gapLength)
+        // A scrolling row can move past a stationary curve between paints.
+        // Never translate a curved image with that row. Sticky controls still
+        // carry their own light as their end moves with the page or toolbar.
+        put('--_neui-anchor', moving && !travel ? 'none' : '--ls-focus')
         if (lights) {
           put('--ls-lamp-1-at', lights.rightAt)
           put('--ls-lamp-2-at', lights.leftAt)
@@ -254,6 +279,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         }
         // Our own writes do not signal a change of focus.
         focus.takeRecords()
+        return port ? null : travel
       }
     },
     dispose() {
@@ -261,7 +287,49 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       focus.disconnect()
       node.classList.remove(...added)
       node.removeAttribute('data-neui-outside')
+      node.removeAttribute('data-neui-resizing')
       for (const [key, value] of previous) node.style.setProperty(key, value)
+    },
+  }
+}
+
+// Supply the current scroll sample and the two tangents to the Kit stylesheet.
+// Only the single automatic focus layer can move independently of the scene.
+function lightMotion(win: Window & typeof globalThis, doc: Document) {
+  const supported = win.CSS?.supports('animation-timeline', 'scroll(root y)') &&
+    win.CSS.supports('animation-range', '0px 1px') && win.CSS.supports('position-anchor', '--ls-focus')
+  let layer: HTMLElement | null = null
+  // The scene can attach or release its anchor after beforemeasure, even on
+  // the last paint of a focus change. Only enable travel while it is attached.
+  const anchor = new win.MutationObserver(sync)
+  function sync() {
+    layer?.toggleAttribute('data-neui-light-travel', layer.style.getPropertyValue('position-anchor') === '--ls-focus')
+  }
+  function clear() {
+    if (!layer) return
+    anchor.disconnect()
+    layer.removeAttribute('data-neui-light-travel')
+    for (const name of ['scroll', 'up', 'down']) layer.style.removeProperty('--_neui-light-' + name)
+    layer = null
+  }
+  return {
+    clear,
+    update(travel: ReturnType<typeof lightTravel>, root: Node, scrolling: boolean) {
+      if (!supported || !travel || !root.contains(doc.activeElement)) return clear()
+      const layers = doc.querySelectorAll<HTMLElement>('body > canvas[data-neui-landscape-auto]')
+      const next = layers.length === 1 && layers[0]
+      if (!next || (!scrolling && root.contains(next))) return clear()
+      if (layer !== next) {
+        clear()
+        layer = next
+        anchor.observe(layer, { attributes: true, attributeFilter: ['style'] })
+        sync()
+      }
+      for (const [key, value] of Object.entries({ scroll: win.scrollY, up: travel.up, down: travel.down })) {
+        const name = '--_neui-light-' + key
+        const length = value + 'px'
+        if (layer.style.getPropertyValue(name) !== length) layer.style.setProperty(name, length)
+      }
     },
   }
 }
