@@ -38,8 +38,8 @@
     "fp-ts": "^2.16.9"
   },
   "peerDependencies": {
-    "react": "^18.0.1",
-    "react-dom": "^18.0.1",
+    "react": "^18.0.1 || ^19.0.0",
+    "react-dom": "^18.0.1 || ^19.0.0",
     "@neui-tools/morph": "^0.1.0"
   },
   "devDependencies": {

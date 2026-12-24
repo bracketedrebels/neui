@@ -6,7 +6,7 @@ A Draft-07 schema describes the data. A pipeline of React components decides whi
 
 From the application directory, run `npx @neui-tools/cli add morph`. This adds runtime dependencies without editing configuration files.
 
-Install the ESM package with React 18 and React DOM 18. TypeScript declarations are included. No Vite plugin or stylesheet is required. In the examples, `create` is the default export and `field` is the named export `module`.
+Install the ESM package with matching versions of React and React DOM (19.x or 18.x from 18.0.1). TypeScript declarations are included. No Vite plugin or stylesheet is required. In the examples, `create` is the default export and `field` is the named export `module`.
 
 ## A controlled quantity
 
