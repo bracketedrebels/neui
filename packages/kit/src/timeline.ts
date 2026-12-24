@@ -29,7 +29,7 @@ export function scrollTimeline(root: HTMLElement): LandscapePlugin & { dispose()
       // getBoundingClientRect includes the compensation for the previous frame.
       // Geometry for the next submission always starts at the viewport edge.
       const extent = source.scrollHeight - source.clientHeight
-      if (extent > 0 && !hasPinnedEdge(root)) samples.set(frame, { offset: source.scrollTop, extent })
+      if (extent > 0) samples.set(frame, { offset: source.scrollTop, extent })
       return { left: origin.left, top: 0 }
     },
     afterRender({ frame }) {
@@ -55,23 +55,6 @@ export function scrollTimeline(root: HTMLElement): LandscapePlugin & { dispose()
       reset()
     },
   }
-}
-
-/** Record sticky state during the existing layout pass, without another layout read. */
-export function markPinned(node: HTMLElement, pinned: boolean) {
-  const doc = node.ownerDocument
-  const fields = pinnedEdges.get(doc)
-  if (!pinned) fields?.delete(node)
-  else if (fields) fields.add(node)
-  else pinnedEdges.set(doc, new Set([node]))
-}
-
-const pinnedEdges = new WeakMap<Document, Set<HTMLElement>>()
-
-function hasPinnedEdge(root: HTMLElement) {
-  const fields = pinnedEdges.get(root.ownerDocument)
-  if (fields) for (const field of fields) if (root.contains(field)) return true
-  return false
 }
 
 interface TimelineWindow extends Window {

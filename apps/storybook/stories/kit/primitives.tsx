@@ -21,7 +21,6 @@ export function Field({ id, children, description, error, disabled, label, heade
   const key = id ?? generated
   const notes = [description && key + '-description', error && key + '-error'].filter(Boolean).join(' ')
   return <section id={key} className={'neui-ridge ' + className} aria-labelledby={key + '-label'}>
-    <span aria-hidden="true" className="neui-contour ls ls-gap" />
     <header>
       <span className="neui-caption" id={key + '-label'}>{label}</span>
       {header}

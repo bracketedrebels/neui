@@ -1,6 +1,4 @@
 @property --neui-gap-padding { syntax: "<length>"; inherits: true; initial-value: 9px }
-@property --neui-pin-top { syntax: "<length>"; inherits: true; initial-value: 8px }
-@property --neui-pin-bottom { syntax: "<length>"; inherits: true; initial-value: 8px }
 @property --neui-band { syntax: "<length> | auto"; inherits: true; initial-value: auto }
 @property --neui-caret-y { syntax: "<length>"; inherits: false; initial-value: 0px }
 
@@ -22,8 +20,6 @@
 }
 
 .neui-ridge {
-  --neui-head-size: 0px;
-  --neui-foot-size: 0px;
   --ls-lamp-1-w: var(--neui-light-width, 1.5px);
   --ls-lamp-2-w: var(--neui-light-width, 1.5px);
   --ls-lamp-1-offset: calc(var(--neui-light-width, 1.5px) - var(--neui-width, 2px));
@@ -51,19 +47,17 @@
   --ls-lamp-2-soft: 0%;
 }
 
+.neui-ridge:has(> header .neui-caption) { margin-top: var(--_neui-tip, 0px) }
+.neui-ridge > header:has(.neui-caption) { margin-top: calc(-1 * var(--_neui-tip, 0px)) }
+.neui-ridge :is(input,textarea,button) { scroll-margin-block: 12px }
+
 /* Only focus changes should ease. Follow a moving contour immediately. */
-.neui-ridge:is([data-neui-scrolling], [data-neui-resizing]) {
+.neui-ridge[data-neui-resizing] {
   transition-property: --ls-lamp-1-power, --ls-lamp-2-power;
 }
 .neui-ridge > :is(header, footer) {
-  position: sticky;
-  z-index: 1;
   flex: none;
   padding-inline: var(--neui-inset, 11px);
-}
-.neui-ridge > header {
-  top: var(--neui-pin-top, 8px);
-  margin-bottom: var(--_neui-after, var(--neui-foot-size));
 }
 .neui-ridge > header:not(:has(.neui-caption)) { padding-top: var(--neui-inset, 11px) }
 .neui-caption {
@@ -81,8 +75,6 @@
   line-height: 1.5;
 }
 .neui-ridge > footer {
-  bottom: var(--neui-pin-bottom, 8px);
-  margin-top: var(--_neui-before, var(--neui-head-size));
   display: flex;
   flex-flow: row-reverse wrap-reverse;
   align-items: end;
@@ -90,8 +82,7 @@
   padding-bottom: max(0px, var(--neui-inset, 11px) - var(--neui-pill-inset, 10px));
   min-height: 12px;
 }
-/* Give each sticky cap room for its opposite number, without adding wrappers or scroll boxes. */
-.neui-ridge > :not(header, footer, .neui-contour) {
+.neui-ridge > :not(header, footer) {
   min-width: 0;
   padding-inline: var(--neui-inset, 11px);
 }
@@ -99,19 +90,7 @@
   margin-inline: var(--neui-inset, 11px);
   width: auto;
 }
-.neui-ridge > header + :not(footer, .neui-contour),
-.neui-ridge:not(:has(> header)) > :nth-child(1 of :not(.neui-contour)) { margin-top: calc(-1 * var(--_neui-after, var(--neui-foot-size))) }
-.neui-ridge > :not(header):has(+ footer),
-.neui-ridge:not(:has(> footer)) > :nth-last-child(1 of :not(.neui-contour)) { margin-bottom: calc(-1 * var(--_neui-before, var(--neui-head-size))) }
 .neui-ridge[data-neui-outside] { --ls-enabled: off }
-.neui-ridge :is(input,textarea,button) {
-  scroll-margin-block: calc(var(--neui-head-size) + var(--neui-pin-top, 8px) + 12px) calc(var(--neui-foot-size) + var(--neui-pin-bottom, 8px) + 12px);
-}
-/* A pinned control is already above the rows. Reserving its own height again
-   scrolls the page on keyboard focus and interrupts the light transition. */
-.neui-ridge > :is(header, footer) :is(input,textarea,button) {
-  scroll-margin-block: var(--neui-pin-top, 8px) var(--neui-pin-bottom, 8px);
-}
 .neui-ridge:not(.ls) { outline: 1px solid var(--neui-channel) }
 
 @media (prefers-reduced-motion: reduce) { .neui-ridge { transition: none } }
@@ -119,111 +98,3 @@
   .neui-ridge { outline: 1px solid CanvasText; --ls-elevation: 0 }
   .neui-caption { background: Canvas }
 }
-
-/* Limit sticky backdrops to the field. */
-.neui-ridge {
-  --_neui-pad: 4px;
-  --_neui-tip: 0px;
-  --_neui-upper: var(--_radius);
-  --_neui-lower: var(--_radius);
-  --_cover-start: calc(var(--neui-pin-top, 8px) + var(--_neui-scroll-padding-top, 0px) + var(--_neui-pad));
-  --_cover-end: calc(var(--neui-pin-bottom, 8px) + var(--_neui-scroll-padding-bottom, 0px) + var(--_neui-pad));
-  --_neui-fabric: var(--neui-bg, Canvas);
-  overflow: clip;
-  overflow-clip-margin: var(--_neui-pad);
-}
-/* Cover rows under the pinned controls, including the scrollport padding.
-   The backdrop also takes hits that would otherwise reach a hidden row. */
-.neui-ridge > :is(header, footer)::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  z-index: -1;
-  background: linear-gradient(var(--_neui-fabric) 0 0) center / calc(100% - 2 * var(--_neui-pad)) 100% no-repeat;
-}
-.neui-ridge > header::before { top: calc(-1 * var(--_cover-start)); bottom: 0 }
-.neui-ridge > footer::before { top: 0; bottom: calc(-1 * var(--_cover-end)) }
-
-/* No caption or actions are required. Generated boxes reserve their own
-   corner and the same opposite-end travel as a native header or footer. */
-.neui-ridge:not(:has(> header))::before,
-.neui-ridge:not(:has(> footer))::after {
-  content: "";
-  position: sticky;
-  z-index: 1;
-  flex: none;
-  align-self: stretch;
-  margin-inline: var(--_neui-outset);
-  /* Leave the adjacent row visible up to the inner radius. Only the area
-     beyond its two corners needs to cover passing rows when pinned. */
-  --_inner-arc: max(0px, var(--_neui-lower) - var(--neui-inset, 11px));
-  --_mask: transparent var(--_inner-arc), var(--_neui-fabric) calc(var(--_inner-arc) + 1px);
-  --_corner: var(--_cap-height) 100% no-repeat;
-  /* Block hits above and below the visible list. Leave the first and last
-     rows clickable through the transparent, inset part of a corner. */
-  --_edge: calc(var(--_cap-height) - var(--_inner-arc));
-  clip-path: polygon(0 var(--_outer-y), 100% var(--_outer-y), 100% var(--_row-y),
-    calc(100% - var(--_edge)) var(--_row-y), calc(100% - var(--_cap-height)) var(--_inset-y),
-    var(--_cap-height) var(--_inset-y), var(--_edge) var(--_row-y), 0 var(--_row-y));
-  background:
-    radial-gradient(circle at right var(--_align), var(--_mask)) left / var(--_corner),
-    radial-gradient(circle at left var(--_align), var(--_mask)) right / var(--_corner),
-    linear-gradient(to var(--_align), var(--_neui-fabric) calc(100% - var(--_inner-arc)), transparent 0);
-}
-.neui-ridge:not(:has(> header))::before {
-  --_cap-height: calc(var(--_neui-upper) + var(--_neui-pad));
-  --_align: bottom;
-  --_outer-y: 0%;
-  --_row-y: calc(100% + 1px);
-  --_inset-y: calc(100% - var(--_inner-arc));
-  top: calc(var(--neui-pin-top, 8px) - var(--_cover-start));
-  height: calc(var(--_neui-upper) + var(--_cover-start));
-  margin-block: calc(-1 * var(--_cover-start)) calc(var(--_neui-after, var(--_neui-lower)) - var(--_inner-arc));
-}
-.neui-ridge:not(:has(> footer))::after {
-  --_cap-height: calc(var(--_neui-lower) + var(--_neui-pad));
-  --_align: top;
-  --_outer-y: 100%;
-  --_row-y: -1px;
-  --_inset-y: var(--_inner-arc);
-  bottom: calc(var(--neui-pin-bottom, 8px) - var(--_cover-end));
-  height: calc(var(--_neui-lower) + var(--_cover-end));
-  margin-block: calc(var(--_neui-before, var(--_neui-upper)) - var(--_inner-arc)) calc(-1 * var(--_cover-end));
-}
-
-/* An optional, explicitly authored support receives the section's computed
-   values. Registered Landscape properties do not inherit by default. */
-.neui-ridge:has(> .neui-contour) { --ls-enabled: off }
-.neui-ridge > .neui-contour {
-  @apply absolute pointer-events-none;
-  inset: var(--_neui-top, 0px) 0 var(--_neui-bottom, 0px);
-  border-radius: inherit;
-  --ls-enabled: on;
-  --ls-bevel: inherit;
-  --ls-edge: inherit;
-  --ls-elevation: inherit;
-  --ls-gap-at: inherit;
-  --ls-gap-len: inherit;
-  --ls-lamp-1-at: inherit;
-  --ls-lamp-1-color: inherit;
-  --ls-lamp-1-in: inherit;
-  --ls-lamp-1-len: inherit;
-  --ls-lamp-1-offset: inherit;
-  --ls-lamp-1-out: inherit;
-  --ls-lamp-1-power: inherit;
-  --ls-lamp-1-r: inherit;
-  --ls-lamp-1-soft: inherit;
-  --ls-lamp-1-w: inherit;
-  --ls-lamp-2-at: inherit;
-  --ls-lamp-2-color: inherit;
-  --ls-lamp-2-in: inherit;
-  --ls-lamp-2-len: inherit;
-  --ls-lamp-2-offset: inherit;
-  --ls-lamp-2-out: inherit;
-  --ls-lamp-2-power: inherit;
-  --ls-lamp-2-r: inherit;
-  --ls-lamp-2-soft: inherit;
-  --ls-lamp-2-w: inherit;
-  --ls-width: inherit;
-}
-.neui-ridge[data-neui-outside] > .neui-contour { --ls-enabled: off }

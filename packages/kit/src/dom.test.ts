@@ -8,8 +8,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('both lamps follow the nearest trackable across focus, resize and pinned layout changes', () => {
-  const { field, clear, save, editor, pinned, dispose } = fixture()
+test('both lamps follow the nearest trackable across focus, resize and footer resizing', () => {
+  const { field, clear, save, editor, footerRect, dispose } = fixture()
   const lengths = () => {
     window.dispatchEvent(new Event('resize'))
     vi.advanceTimersByTime(20)
@@ -38,8 +38,9 @@ test('both lamps follow the nearest trackable across focus, resize and pinned la
     save.focus()
     vi.advanceTimersByTime(20)
     expect(lengths()).toEqual([44, 44])
-    // Layout can advance before the tracker receives its ResizeObserver callback.
-    pinned.mockReturnValue(new DOMRect(180, 246, 120, 48))
+    footerRect.mockReturnValue(new DOMRect(180, 246, 120, 48))
+    window.dispatchEvent(new Event('resize'))
+    vi.advanceTimersByTime(20)
     expect(lengths()).toEqual([48, 48])
   } finally {
     dispose()
@@ -86,12 +87,12 @@ function fixture() {
   const editor = vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 60, 300, 96))
   vi.spyOn(clear, 'getBoundingClientRect').mockReturnValue(new DOMRect(250, 90, 36, 36))
   vi.spyOn(field.querySelector('footer')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 246, 300, 54))
-  const pinned = vi.spyOn(save, 'getBoundingClientRect').mockReturnValue(new DOMRect(180, 246, 120, 44))
+  const footerRect = vi.spyOn(save, 'getBoundingClientRect').mockReturnValue(new DOMRect(180, 246, 120, 44))
   const unmount = mountKit()
   function dispose() {
     unmount()
     if (original) Element.prototype.getAnimations = original
     else Reflect.deleteProperty(Element.prototype, 'getAnimations')
   }
-  return { field, clear, save, editor, pinned, dispose }
+  return { field, clear, save, editor, footerRect, dispose }
 }

@@ -25,11 +25,10 @@ Expand the first field and scroll through 144 projects. Select another project, 
 
 ## Native Ridge
 
-The form supplies one canvas to Landscape. The extra contour is optional. Include it when the visible outline should follow the sticky header and footer. Without it the section itself supplies the full outline.
+The form supplies one canvas to Landscape. The section supplies one full-height contour. The header and footer scroll with the rows. The caption baseline sits on the top edge of the opening.
 
 ```html
 <section class="neui-ridge" aria-labelledby="projects-label">
-  <span class="neui-contour ls ls-gap" aria-hidden="true"></span>
   <header><span class="neui-caption" id="projects-label">Проекты в сводке</span></header>
   <label class="neui-row neui-focus-trackable"><input type="checkbox" name="project" value="a">Атлас</label>
   <label class="neui-row neui-focus-trackable"><input type="checkbox" name="project" value="b">Вектор</label>
@@ -58,7 +57,7 @@ const { selection, choose } = useChoice({
 
 The example uses a fixed viewport canvas at top zero outside the observed root. Reserve its CSS `translate` for the plugin. The browser moves the last submitted image by the difference between the measured and current document offsets. The buffer stays viewport-sized. A fast swipe can expose an unpainted strip until the next submission.
 
-A visible pinned edge holds the entire layer still. During mixed motion, neighbouring fields can still lag. Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
+Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
 
 ## Existing renderers
 

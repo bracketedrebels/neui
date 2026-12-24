@@ -1,10 +1,9 @@
 import { expect, test, vi } from 'vitest'
 import type { FrameContext } from '@neui-tools/landscape'
-import { markPinned, scrollTimeline } from './timeline.js'
+import { scrollTimeline } from './timeline.js'
 
 test('anchors each submission to its own sample and updates the scroll range without a new animation', () => {
   const root = document.createElement('main')
-  const field = root.appendChild(document.createElement('section'))
   const source = { scrollTop: 80, scrollHeight: 1600, clientHeight: 600 }
   const canvas = document.createElement('canvas')
   const cancel = vi.fn()
@@ -29,10 +28,10 @@ test('anchors each submission to its own sample and updates the scroll range wit
     sample()()
     sample()()
     expect(setKeyframes).toHaveBeenCalledExactlyOnceWith([{ translate: '0 140px' }, { translate: '0 -980px' }])
-    markPinned(field, true)
+    source.scrollHeight = source.clientHeight
     sample()()
     expect(cancel).toHaveBeenCalledTimes(1)
-    markPinned(field, false)
+    source.scrollHeight = 1720
     sample()()
     const pending = sample()
     plugin.dispose()
@@ -40,7 +39,6 @@ test('anchors each submission to its own sample and updates the scroll range wit
     expect(animate).toHaveBeenCalledTimes(2)
     expect(cancel).toHaveBeenCalledTimes(2)
   } finally {
-    markPinned(field, false)
     Reflect.deleteProperty(document, 'scrollingElement')
     vi.unstubAllGlobals()
   }

@@ -27,13 +27,7 @@ The installer registers CSS, icon animation, focus tracking, swipe and a Landsca
 </main>
 ```
 
-The section itself is the default material surface. Direct header and footer children stick within the surrounding scrollport. A caption marks a measured gap. For a contour that tracks the caption baseline and footer while scrolling, add this explicit child before the header.
-
-```html
-<span class="neui-contour ls ls-gap" aria-hidden="true"></span>
-```
-
-The binding writes offsets to CSS custom properties. The renderer samples that rectangle on the next scene update. Native scrolling can advance between updates. Set `--neui-pin-top` and `--neui-pin-bottom` for safe areas. Each focus light follows the measured height of the nearest trackable. Set `--neui-band` for a fixed length.
+The section supplies one full-height contour. The header and footer scroll with the rows. The caption baseline sits on the top edge of the opening. Each focus light follows the measured height of the nearest trackable. Set `--neui-band` for a fixed length.
 
 ## Document scroll compensation
 
@@ -52,7 +46,7 @@ release()
 
 Use a fixed viewport canvas at top zero outside the observed root. Reserve its CSS `translate` for the plugin. The browser moves the last submitted image by the difference between the measured and current document offsets. The buffer stays viewport-sized. A fast swipe can expose an unpainted strip until the next submission.
 
-A visible pinned edge holds the entire layer still. During mixed motion, neighbouring fields can still lag. Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
+Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
 
 ## Controlled behavior
 

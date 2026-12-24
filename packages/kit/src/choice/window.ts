@@ -82,13 +82,10 @@ export function useVirtualWindow<List extends HTMLElement = HTMLDivElement, Prob
 /** Internal layout effect with an SSR-safe fallback. */
 export const useLayout = typeof document === 'undefined' ? useEffect : useLayoutEffect
 
-/** Bring a target into the unobscured region without moving either sticky edge. */
+/** Bring a row into its native viewport. */
 export function revealRow(target: HTMLElement) {
-  const field = target.closest('.neui-ridge')
   const container = scrollContainer(target)
-  const bounds = viewport(container)
-  const top = Math.max(bounds.top, field?.querySelector(':scope > header')?.getBoundingClientRect().bottom ?? bounds.top)
-  const bottom = Math.min(bounds.bottom, field?.querySelector(':scope > footer')?.getBoundingClientRect().top ?? bounds.bottom)
+  const { top, bottom } = viewport(container)
   const rect = (target.closest('.neui-choice') ?? target).getBoundingClientRect()
   const shift = rect.top < top ? rect.top - top : Math.max(0, rect.bottom - bottom)
   if (shift) move(container, shift)
@@ -99,7 +96,7 @@ export function returnToStart(list: HTMLElement | null) {
   const field = list?.closest<HTMLElement>('.neui-ridge')
   if (!field) return
   const container = scrollContainer(field)
-  const shift = field.getBoundingClientRect().top - viewport(container).top - inset(field, 'top')
+  const shift = fieldTop(field) - viewport(container).top
   if (shift < 0) move(container, shift)
 }
 
@@ -108,13 +105,11 @@ export function followExpansion(list: HTMLElement) {
   const field = list.closest<HTMLElement>('.neui-ridge')
   if (!field) return
   const container = scrollContainer(field)
-  const top = inset(field, 'top')
-  const bottom = inset(field, 'bottom')
   const follow = () => {
     const bounds = viewport(container)
     const rect = field.getBoundingClientRect()
     // A growing search header can shift the browser's scroll anchor above the first row.
-    const delta = Math.min(rect.top - bounds.top - top, Math.max(0, rect.bottom - bounds.bottom + bottom))
+    const delta = Math.min(fieldTop(field) - bounds.top, Math.max(0, rect.bottom - bounds.bottom))
     if (Math.abs(delta) >= 0.5) move(container, delta)
   }
   follow()
@@ -136,9 +131,8 @@ export function followExpansion(list: HTMLElement) {
   return stop
 }
 
-function inset(field: Element, edge: 'top' | 'bottom') {
-  const cap = field.querySelector(edge === 'top' ? ':scope > header' : ':scope > footer')
-  return cap ? parseFloat(getComputedStyle(cap)[edge]) || 0 : 0
+function fieldTop(field: HTMLElement) {
+  return (field.querySelector(':scope > header') ?? field).getBoundingClientRect().top
 }
 
 function scrollContainer(host: Element) {

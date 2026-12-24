@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 const url = './iframe.html?id=utilities-kit--form&viewMode=story'
 test.use({ viewport: { width: 390, height: 844 } })
 
-test('pinned ends bound a virtual form list and keyboard selection survives filtering', async ({ page }) => {
+test('in-flow ends bound a virtual form list and keyboard selection survives filtering', async ({ page }) => {
   await page.goto(url)
   const field = page.locator('#projects')
   const trigger = field.locator('footer button')
@@ -13,17 +13,17 @@ test('pinned ends bound a virtual form list and keyboard selection survives filt
   await expect.poll(() => field.evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--ls-gap-len')))).toBeGreaterThan(0)
   await trigger.press('Enter')
   await expect(search).toBeFocused()
-  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '9216px')
+  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
   expect(await field.getByRole('checkbox').count()).toBeLessThan(40)
   await expect(field.locator('.neui-choice-chevron')).toHaveCSS('--icon-progress', '1')
   await expect(field).toHaveCSS('--neui-focus-active', '1')
   await page.evaluate(() => window.scrollTo(0, 3600))
   await expect.poll(() => field.evaluate(node => {
-    const section = node.querySelector('.neui-contour')!.getBoundingClientRect()
+    const section = node.getBoundingClientRect()
     const head = node.querySelector('header')!.getBoundingClientRect()
     const foot = node.querySelector('footer')!.getBoundingClientRect()
     const label = node.querySelector('.neui-caption')!.getBoundingClientRect()
-    return Math.max(Math.abs(head.top - 14), Math.abs(foot.bottom - innerHeight + 14),
+    return Math.max(head.bottom, innerHeight - foot.top,
       Math.abs(section.top - label.bottom),
       Math.abs(section.bottom - foot.bottom))
   })).toBeLessThan(1)
@@ -65,7 +65,7 @@ test('a notched caption ends on the baseline and its three rounded corners follo
     const action = parseFloat(style.borderBottomRightRadius)
     return {
       left: left - rect.left,
-      top: Math.round(node.querySelector('.neui-contour')!.getBoundingClientRect().top - baseline),
+      top: Math.round(node.getBoundingClientRect().top - baseline),
       square: parseFloat(style.borderTopLeftRadius),
       notch: parseFloat(style.getPropertyValue('--ls-gap-at')) + parseFloat(style.getPropertyValue('--ls-gap-len')) > 100,
       row: radius - parseFloat(getComputedStyle(row).borderTopRightRadius),
@@ -192,7 +192,7 @@ test('calendar, theme and the conditional address keep controlled drafts across 
 })
 
 for (const backend of ['WebGL 2', 'CPU']) {
-  test(`scroll keeps the gap and both sticky edges aligned after layout on ${backend}`, async ({ page }) => {
+  test(`scroll keeps the gap and both ends aligned after layout on ${backend}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     if (backend === 'CPU') await page.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext
@@ -208,16 +208,16 @@ for (const backend of ['WebGL 2', 'CPU']) {
 
 
     const { field } = await focusProject(page, false)
-    for (const y of [2690, 2620, 2650]) {
+    for (const y of [2340, 2270, 2300]) {
       await page.evaluate(y => window.scrollTo(0, y), y)
       await expect.poll(() => field.evaluate(node => {
-        const rect = node.querySelector('.neui-contour')!.getBoundingClientRect()
+        const rect = node.getBoundingClientRect()
         const caption = node.querySelector('.neui-caption')!.getBoundingClientRect()
         const footer = node.querySelector('footer')!.getBoundingClientRect()
         return Math.max(Math.abs(rect.top - caption.bottom), Math.abs(rect.bottom - footer.bottom))
       })).toBeLessThan(1)
       await expect.poll(() => field.evaluate(node => {
-        const rect = node.querySelector('.neui-contour')!.getBoundingClientRect()
+        const rect = node.getBoundingClientRect()
         const row = node.querySelector('[data-choice-index="44"]')!.getBoundingClientRect()
         const copy = document.createElement('canvas')
         copy.width = innerWidth
@@ -233,20 +233,20 @@ for (const backend of ['WebGL 2', 'CPU']) {
   })
 }
 
-test('the application supplies one contour and 144 direct rows at fractional DPR', async ({ browser }) => {
+test('one native section contains 144 direct rows at fractional DPR', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.25 })
   try {
     await page.goto('./iframe.html?id=utilities-kit--frame&viewMode=story')
     const field = page.locator('.neui-ridge')
     await expectNativeFrame(field)
     await expect(field.locator(':scope > label')).toHaveCount(144)
-    await expect(field.locator(':scope > :not(label)')).toHaveCount(1)
+    await expect(field.locator(':scope > :not(label)')).toHaveCount(0)
     await page.evaluate(() => window.scrollTo(0, 3200))
     for (const height of [844, 706, 790]) {
       await page.setViewportSize({ width: 390, height })
       await expect.poll(() => field.evaluate(node => {
-        const rect = node.querySelector('.neui-contour')!.getBoundingClientRect()
-        return Math.max(Math.abs(rect.top - 14), Math.abs(rect.bottom - innerHeight + 14))
+        const rect = node.getBoundingClientRect()
+        return Math.max(rect.top, innerHeight - rect.bottom)
       })).toBeLessThan(1)
     }
   } finally {
@@ -255,7 +255,11 @@ test('the application supplies one contour and 144 direct rows at fractional DPR
 })
 
 async function expectNativeFrame(field: Locator) {
-  await expect(field.locator(':scope > .neui-contour.ls.ls-gap')).toHaveCount(1)
+  await expect(field).toHaveClass(/ls-gap/)
+  await expect(field.locator(':scope > .neui-contour')).toHaveCount(0)
+  for (const pseudo of ['::before', '::after']) {
+    expect(await field.evaluate((node, part) => getComputedStyle(node, part).content, pseudo)).toBe('none')
+  }
   await expect(field.page().locator('canvas.digest-material')).toHaveCount(1)
 }
 
@@ -272,7 +276,7 @@ test('both lamps fit the actual trackable in either theme and allow a fixed leng
     return [target.getBoundingClientRect().height, value('--neui-focus-height'),
       ...[1, 2].map(n => Math.round(length * value('--ls-lamp-' + n + '-len') / 100))]
   })
-  await expect.poll(lengths).toEqual([64, 64, 64, 64])
+  await expect.poll(lengths).toEqual([56, 56, 56, 56])
   const transitions = await field.evaluateHandle(node => {
     const properties: string[] = []
     node.addEventListener('transitionrun', event => {
@@ -283,17 +287,17 @@ test('both lamps fit the actual trackable in either theme and allow a fixed leng
     return properties
   })
   const start = await page.evaluate(() => scrollY)
-  await field.locator('footer button').focus()
+  await field.locator('footer button').evaluate((node: HTMLElement) => node.focus({ preventScroll: true }))
   await expect.poll(lengths).toEqual([44, 44, 44, 44])
   expect(await page.evaluate(() => scrollY)).toBe(start)
   expect((await transitions.jsonValue()).sort()).toEqual(['--ls-lamp-1-len', '--ls-lamp-2-len'])
   await page.locator('.digest').evaluate(el => el.setAttribute('data-theme', 'light'))
-  await field.getByRole('searchbox').focus()
+  await field.getByRole('searchbox').evaluate((node: HTMLElement) => node.focus({ preventScroll: true }))
   await expect.poll(lengths).toEqual([48, 48, 48, 48])
   await row.focus()
-  await expect.poll(lengths).toEqual([64, 64, 64, 64])
+  await expect.poll(lengths).toEqual([56, 56, 56, 56])
   await field.evaluate(node => node.style.setProperty('--neui-band', '22px'))
-  await expect.poll(lengths).toEqual([64, 64, 22, 22])
+  await expect.poll(lengths).toEqual([56, 56, 22, 22])
 })
 
 async function focusProject(page: Page, navigate = true) {
@@ -301,8 +305,8 @@ async function focusProject(page: Page, navigate = true) {
   const field = page.locator('#projects')
   await field.locator('footer button').press('Enter')
   await expect(field.getByRole('searchbox')).toBeFocused()
-  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '9216px')
-  await page.evaluate(() => window.scrollTo(0, 2650))
+  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+  await page.evaluate(() => window.scrollTo(0, 2300))
   const row = field.locator('[data-choice-index="44"] input')
   await row.evaluate((node: HTMLInputElement) => node.focus({ preventScroll: true }))
   await expect(row).toBeFocused()

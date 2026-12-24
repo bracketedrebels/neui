@@ -13,7 +13,7 @@
   --neui-ridge-light-fill:var(--neui-copper); --neui-core: #b64c10; --neui-halo: #b64c10;
   --neui-focus-fill: rgb(255 255 255 / .62);
   --neui-wave: #ffffffba; --neui-wave-highlight: #fff7e496; --neui-wave-shadow: #40546628; --neui-pill-bg: #72869816; --neui-danger: #a2352a;
-  --neui-pin-top: calc(8px + env(safe-area-inset-top)); --neui-pin-bottom: calc(8px + env(safe-area-inset-bottom));
+
   color-scheme: light; color: var(--neui-text); background: var(--neui-bg);
   font: 400 1rem/1.5 var(--neui-font);
 }

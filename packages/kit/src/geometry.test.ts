@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { contour } from './geometry.js'
 
-test('label and lamps share the uncut perimeter even when the pinned area shrinks', () => {
+test('label and lamps share the uncut perimeter even when the field shrinks', () => {
   const width = 300, height = 220, radius = 24
   const path = contour({ width, height, radius })
   const length = 2 * (width + height - 4 * radius) + 2 * Math.PI * radius

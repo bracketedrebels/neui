@@ -1,6 +1,6 @@
 {
   "name": "@neui-tools/kit",
-  "description": "Sticky field contours, inline pickers, swipe actions and calendar controls for DOM and React.",
+  "description": "In-flow field contours, inline pickers, swipe actions and calendar controls for DOM and React.",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",

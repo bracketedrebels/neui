@@ -2,8 +2,6 @@
   min-height: 100dvh;
   --ls-sun: 1.65;
   --ls-sag: 3;
-  --neui-pin-top: max(14px, env(safe-area-inset-top));
-  --neui-pin-bottom: max(14px, env(safe-area-inset-bottom));
   --neui-bg: #e6ecf1;
   --neui-accent: #99441a;
   --neui-text: #283945;
@@ -32,7 +30,7 @@
 .digest-top .neui-icon { width: 21px; height: 21px }
 .digest-logo { font-size: 21px; letter-spacing: -.7px; gap: 9px; font-weight: 500 }
 .digest-logo svg { color: var(--neui-accent) }
-.digest-nav { position: sticky; top: 32px; align-self: start }
+.digest-nav { align-self: start }
 .digest-nav h1 {
   margin: 45px 0 36px;
   font: 500 clamp(36px, 3.4vw, 46px)/1.08 Ubuntu, system-ui, sans-serif;
@@ -54,7 +52,6 @@
 .digest-form .neui-choice-chevron { color: var(--neui-accent) }
 @media (max-width: 760px) {
   .digest-layout { display: block; padding: 18px clamp(16px, 4vw, 32px) 72px }
-  .digest-nav { position: static }
   .digest-nav h1 { font-size: clamp(26px, 7vw, 36px); margin: 22px 0 18px }
   .digest-nav nav { flex-direction: row; gap: 16px; overflow-x: auto; scrollbar-width: none }
   .digest-nav nav a { min-height: 40px; font-size: .9rem; gap: 0; flex: none }
@@ -69,3 +66,9 @@
 .digest-projects h1 { margin: 0 0 22px; font-size: 26px; font-weight: 500; letter-spacing: -.025em }
 
 .digest-material { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none }
+
+/* Keep the 144-row demo within the current renderer's contour length limit. */
+.digest :is(#projects, .digest-projects) {
+  --neui-choice-height: 56px;
+  --neui-choice-radius: 28px;
+}

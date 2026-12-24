@@ -105,7 +105,6 @@ export function ChoicePicker<Key extends string>({
   const nativeRadio = !multiple && open && selectedIndex !== undefined && !matches[selectedIndex][3]
 
   return <section id={id} className="neui-ridge" aria-labelledby={id + '-label'}>
-    <span aria-hidden="true" className="neui-contour ls ls-gap" />
     <header>
       <span className="neui-caption" id={id + '-label'}>{label}</span>
       {searchable && <Reveal open={open}>

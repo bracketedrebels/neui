@@ -134,7 +134,6 @@ export function Bare() {
     <div className="digest-projects">
       <h1 id="project-title">Проекты в сводке</h1>
       <section className="neui-ridge" aria-labelledby="project-title">
-        <span aria-hidden="true" className="neui-contour ls ls-gap" />
         {projects.map(option => <OptionRow key={option[0]} option={option} multiple
           selected={selected.includes(option[0])} onChoose={toggle} />)}
       </section>

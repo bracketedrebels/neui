@@ -1,7 +1,5 @@
 import { mountFocusTracker } from '@neui-tools/focus-tracker'
 import { listenForSwipe } from './entry/swipe.js'
-import { frameLayout, scrollport } from './frame.js'
-import { markPinned } from './timeline.js'
 import { contour } from './geometry.js'
 
 /** Optional frame compensation for a document-aligned material layer. */
@@ -11,7 +9,7 @@ export { scrollTimeline } from './timeline.js'
 export { listenForSwipe }
 
 /**
- * Attach native sticky edges, measured gap and focus lamps to current and future fields.
+ * Attach measured gap and focus lamps to current and future fields.
  * One Landscape scene can serve the entire page. Its lifetime belongs to the calling application.
  */
 export function mountKit(doc: Document = document) {
@@ -42,27 +40,6 @@ function install(doc: Document) {
   const records = new Map<HTMLElement, ReturnType<typeof observeRidge>>()
   const visible = new Set<HTMLElement>()
   let frame = 0
-  let scrolling: Element | null = null
-  let release = 0
-
-  function stopScroll() {
-    win.clearTimeout(release)
-    scrolling?.removeAttribute('data-neui-scrolling')
-    scrolling = null
-  }
-  function scroll() {
-    const active = doc.activeElement?.closest(selector) ?? null
-    if (active !== scrolling) {
-      stopScroll()
-      scrolling = active
-      active?.setAttribute('data-neui-scrolling', '')
-    }
-    if (scrolling) {
-      win.clearTimeout(release)
-      release = win.setTimeout(stopScroll, 100)
-    }
-    flush()
-  }
 
   function flush() {
     // A CSS transition may have advanced since the last ResizeObserver
@@ -80,10 +57,7 @@ function install(doc: Document) {
       const node = target as HTMLElement
       if (!records.has(node)) continue
       if (isIntersecting) visible.add(node)
-      else {
-        visible.delete(node)
-        markPinned(node, false)
-      }
+      else visible.delete(node)
       node.toggleAttribute('data-neui-outside', !isIntersecting)
     }
     schedule()
@@ -127,16 +101,11 @@ function install(doc: Document) {
     schedule()
   })
   changes.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-theme'] })
-  win.addEventListener('scroll', scroll, { capture: true, passive: true })
-  doc.addEventListener('focusin', stopScroll)
   win.addEventListener('resize', schedule)
   flush()
   return () => {
     changes.disconnect()
     intersection.disconnect()
-    win.removeEventListener('scroll', scroll, true)
-    doc.removeEventListener('focusin', stopScroll)
-    stopScroll()
     win.removeEventListener('resize', schedule)
     win.cancelAnimationFrame(frame)
     for (const record of records.values()) record.dispose()
@@ -149,7 +118,6 @@ function install(doc: Document) {
 
 function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedule: () => void) {
   const trim = win.CSS?.supports('text-box', 'trim-end cap alphabetic')
-  let port = scrollport(node)
   const added = markers.filter(marker => !node.classList.contains(marker))
   const previous = new Map<string, string>()
   const put = (key: string, value: string) => {
@@ -158,10 +126,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
     if (!previous.has(key)) previous.set(key, current)
     node.style.setProperty(key, value)
   }
-  const size = new win.ResizeObserver(() => {
-    port = scrollport(node)
-    schedule()
-  })
+  const size = new win.ResizeObserver(schedule)
   const focus = new win.MutationObserver(schedule)
   focus.observe(node, { attributes: true, attributeFilter: ['style'] })
   let watched: Element[] = []
@@ -169,18 +134,16 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
   return {
     measure() {
       const head = node.querySelector<HTMLElement>(':scope > header')
-      const foot = node.querySelector<HTMLElement>(':scope > footer')
       const caption = head?.querySelector<HTMLElement>('.neui-caption')
-      const next = [node, head, foot, caption, port].filter((el): el is HTMLElement => !!el)
+      const next = [node, head, caption].filter((el): el is HTMLElement => !!el)
       if (next.length !== watched.length || next.some((el, i) => watched[i] !== el)) {
         size.disconnect()
         next.forEach(el => size.observe(el))
         watched = next
       }
       const root = node.getBoundingClientRect()
-      if (!root.height || !root.width) return markPinned(node, false)
+      if (!root.height || !root.width) return
       const top = head?.getBoundingClientRect()
-      const bottom = foot?.getBoundingClientRect()
       const label = caption?.getBoundingClientRect()
       // With text-box trimming the last line ends at its alphabetic baseline.
       // Older engines retain half the leading and a font-dependent descent.
@@ -189,29 +152,8 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const tip = label && top ? label.bottom - top.top - descent : 0
       const css = win.getComputedStyle(node)
       const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
-      const radius = Math.max(0, Math.min(px('border-top-right-radius'), root.width / 2, (root.height - tip) / 2))
-      const header = top?.height ?? radius
-      const footer = bottom?.height ?? radius
-      const style = port && win.getComputedStyle(port)
-      const above = style ? parseFloat(style.paddingTop) : 0
-      const below = style ? parseFloat(style.paddingBottom) : 0
-      // Missing controls have CSS caps only. Project those edges into the
-      // lamp contour without introducing a measuring element into the section.
-      const bounds = port?.getBoundingClientRect()
-      const start = bounds && port ? bounds.top + port.clientTop + above : 0
-      const end = bounds && port ? bounds.top + port.clientTop + port.clientHeight - below : win.innerHeight
-      const { minimum, upper, lower } = frameLayout({
-        height: root.height, header, footer, tip, radius,
-        start: (top?.top ?? start + px('--neui-pin-top')) - root.top,
-        end: root.bottom - (bottom?.bottom ?? end - px('--neui-pin-bottom')),
-      })
-      const pad = Math.max(4, Math.ceil(px('--ls-width') / 2 + Math.max(2, px('--ls-bevel')) + 1))
-      // An application may supply a separate DOM support for the visible
-      // rectangle. Otherwise the native section itself is the support.
-      const separate = node.querySelector(':scope > .neui-contour') !== null
-      const inset = separate ? upper + tip : 0
-      const height = root.height - inset - (separate ? lower : 0)
-      if (height <= 0) return
+      const height = root.height
+      const radius = px('border-top-right-radius')
       const padding = px('--neui-gap-padding')
       const path = contour({
         width: root.width, height, radius,
@@ -219,40 +161,18 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         caption: label ? { right: label.right - root.left + padding, drop: padding } : undefined,
       })
       const active = px('--neui-focus-active') > 0
-      // The tracker's local coordinates for a sticky control are updated in
-      // its own animation callback. Project pinned controls from this read pass.
-      const nearest = active && node.ownerDocument.activeElement?.closest('.neui-focus-trackable')
-      const target = nearest && nearest.closest(selector) === node ? nearest : null
-      const pinned = target && (head?.contains(target) || foot?.contains(target)) && target.getBoundingClientRect()
-      const measured = pinned ? pinned.height : px('--neui-focus-height')
-      const center = (pinned ? pinned.top - root.top : px('--neui-focus-y')) + measured / 2
+      const measured = px('--neui-focus-height')
+      const center = px('--neui-focus-y') + measured / 2
       const band = parseFloat(css.getPropertyValue('--neui-band'))
       // A fixed band can follow the caret. The automatic band already covers the whole editor.
       const fixed = Number.isFinite(band)
-      const y = center - inset + (fixed ? px('--neui-caret-y') : 0)
+      const y = center + (fixed ? px('--neui-caret-y') : 0)
       const span = fixed ? Math.max(0, band) : measured
       const lights = active && path.lights(y, span)
       return () => {
-        // At the minimum height the two ends move together with the section again.
-        const clipped = upper + lower
-        markPinned(node, separate && root.bottom > 0 && root.top < win.innerHeight &&
-          clipped > 0.5 && clipped < root.height - minimum - 0.5)
-        // Pinned controls follow a changing perimeter during disclosure, but
-        // moving focus to the very same controls at rest should still ease.
-        node.toggleAttribute('data-neui-resizing', !!pinned && height !== lastHeight)
+        node.toggleAttribute('data-neui-resizing', lastHeight > 0 && height !== lastHeight)
         lastHeight = height
-        put('--_neui-scroll-padding-top', above + 'px')
-        put('--_neui-scroll-padding-bottom', below + 'px')
-        put('--neui-head-size', header + 'px')
-        put('--neui-foot-size', footer + 'px')
-        put('--_neui-before', minimum - footer + 'px')
-        put('--_neui-after', minimum - header + 'px')
         put('--_neui-tip', tip + 'px')
-        put('--_neui-upper', tip + radius + 'px')
-        put('--_neui-lower', radius + 'px')
-        put('--_neui-pad', pad + 'px')
-        put('--_neui-top', inset + 'px')
-        put('--_neui-bottom', lower + 'px')
         put('--ls-gap-at', path.gapAt)
         put('--ls-gap-len', path.gapLength)
         if (lights) {
@@ -266,7 +186,6 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       }
     },
     dispose() {
-      markPinned(node, false)
       size.disconnect()
       focus.disconnect()
       node.classList.remove(...added)
