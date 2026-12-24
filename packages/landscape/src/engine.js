@@ -5,6 +5,7 @@ import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
 import { paint } from './paint.js'
 import { renderer } from './gpu.js'
+import { frameCache } from './slices.js'
 const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),
   colors = new Map()
 function rgb(css) {
@@ -123,6 +124,7 @@ export function reader(el) {
   }
 }
 export function mount(root, report, exec = executor(), supplied) {
+  const frames = frameCache()
   let gpu = null,
     previousKey,
     presented
@@ -150,6 +152,7 @@ export function mount(root, report, exec = executor(), supplied) {
     invalidate()
   }
   function release() {
+    frames.clear()
     target.removeEventListener('webglcontextlost', lost)
     target.removeEventListener('webglcontextrestored', restore)
     if (gpu?.context) {
@@ -318,17 +321,25 @@ export function mount(root, report, exec = executor(), supplied) {
         bounce: +scene('bounce'),
         filter: +scene('blur'),
       }
-      // Two sticky ends can hold a contour perfectly still while its content
-      // scrolls. Only our private, retained canvas is safe to leave untouched.
-      const presentation = canvas === auto && JSON.stringify([
-        w, h, settings, debug, items.map((g) => [g.bevel, g.edge, g.lamps]),
-      ])
-      if (!reused || !presentation || presentation !== presented) {
-        if (gpu?.context) gpu(ctx, fields, items, settings, W, H)
+      function draw(shapes, light) {
+        if (gpu?.context) gpu(ctx, fields, shapes, light, W, H)
         else {
           ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
-          paint(ctx, fields, items, settings, debug, gpu, W, H)
+          paint(ctx, fields, shapes, light, debug, gpu, W, H)
         }
+      }
+      const local = canvas === auto && !fields.length && !debug
+        ? frames.prepare(items, settings, canvas, W, H, sample => draw([sample], settings))
+        : frames.clear()
+      // The unlit material moves natively with its owners. Only emission
+      // needs the live scene when a local box has a powered lamp.
+      const shapes = local ? items.filter(g => g.lamps.some(l => l.power)) : items
+      const light = local ? { ...settings, sun: 0 } : settings
+      const presentation = canvas === auto && JSON.stringify([
+        w, h, light, debug, !!local, shapes.map((g) => [g.bevel, g.edge, g.lamps]),
+      ])
+      if ((!reused && (!local || shapes.length)) || local?.painted || !presentation || presentation !== presented) {
+        draw(shapes, light)
         presented = presentation
       }
       previousKey = key

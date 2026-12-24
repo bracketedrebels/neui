@@ -1,5 +1,6 @@
 import { mountFocusTracker } from '@neui-tools/focus-tracker'
 import { listenForSwipe } from './entry/swipe.js'
+import { frameParts, scrollport } from './frame.js'
 import { contour } from './geometry.js'
 
 /** Document-scoped swipe handling for native actions. */
@@ -87,7 +88,7 @@ function install(doc: Document) {
       node.toggleAttribute('data-neui-outside', !isIntersecting)
     }
     schedule()
-  }, { rootMargin: '64px' })
+  }, { rootMargin: '100% 0px' })
 
   function sync(node: HTMLElement) {
     const record = records.get(node)
@@ -150,6 +151,8 @@ function install(doc: Document) {
 }
 
 function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedule: () => void) {
+  const parts = frameParts(node)
+  let port = scrollport(node)
   const added = markers.filter(marker => !node.classList.contains(marker))
   const previous = new Map<string, string>()
   const put = (key: string, value: string) => {
@@ -158,7 +161,10 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
     if (!previous.has(key)) previous.set(key, current)
     node.style.setProperty(key, value)
   }
-  const size = new win.ResizeObserver(schedule)
+  const size = new win.ResizeObserver(() => {
+    port = scrollport(node)
+    schedule()
+  })
   const focus = new win.MutationObserver(schedule)
   focus.observe(node, { attributes: true, attributeFilter: ['style'] })
   let watched: Element[] = []
@@ -173,7 +179,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const head = node.querySelector<HTMLElement>(':scope > header')
       const foot = node.querySelector<HTMLElement>(':scope > footer')
       const caption = head?.querySelector<HTMLElement>('.neui-caption')
-      const next = [node, head, foot, caption].filter((el): el is HTMLElement => !!el)
+      const next = [node, head, foot, caption, port].filter((el): el is HTMLElement => !!el)
       if (next.length !== watched.length || next.some((el, i) => watched[i] !== el)) {
         size.disconnect()
         next.forEach(el => size.observe(el))
@@ -186,13 +192,23 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const label = caption?.getBoundingClientRect()
       const header = top?.height ?? 0
       const footer = bottom?.height ?? 0
-      const room = Math.max(0, root.height - header - footer)
+      const tip = (label?.height ?? 0) / 2
+      const css = win.getComputedStyle(node)
+      const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
+      const radius = Math.max(0, Math.min(px('border-top-left-radius'), root.width / 2, (root.height - tip) / 2))
+      // Allow the corners to meet without crossing as the field leaves the
+      // scrollport. Both sticky constraints have exactly the same travel.
+      const minimum = head && foot ? Math.max(header + footer, tip + 2 * radius) : header + footer
+      const joint = Math.max(tip + radius, Math.min(header, minimum - radius))
+      const pad = Math.max(4, Math.ceil(px('--ls-width') / 2 + Math.max(2, px('--ls-bevel')) + 1))
+      const portSize = port ? port.clientHeight + 'px' : '100dvh'
+      const room = Math.max(0, root.height - minimum)
       const upper = Math.min(room, Math.max(0, (top?.top ?? root.top) - root.top))
       const lower = Math.min(room - upper, Math.max(0, root.bottom - (bottom?.bottom ?? root.bottom)))
       // A single fieldset uses the section's clip distances directly. For bare rows
       // the same two clipping planes must be expressed in each row's local box.
-      const body = node.children.length > Number(!!head) + Number(!!foot) + 1
-        ? [...node.children].filter((el): el is HTMLElement => el instanceof win.HTMLElement && el !== head && el !== foot)
+      const body = node.children.length > Number(!!head) + Number(!!foot) + Number(parts.rails.parentElement === node) + 1
+        ? [...node.children].filter((el): el is HTMLElement => el instanceof win.HTMLElement && el !== head && el !== foot && el !== parts.rails)
         : []
       const cuts = new Map(body.map(el => {
         const rect = el.getBoundingClientRect()
@@ -200,14 +216,12 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         const b = Math.min(rect.height, Math.max(0, rect.bottom - root.bottom + lower + footer))
         return [el, [a + 'px', b + 'px']]
       }))
-      const inset = upper + (label?.height ?? 0) / 2
+      const inset = upper + tip
       const height = root.height - inset - lower
       if (height <= 0) return
-      const css = win.getComputedStyle(node)
-      const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
       const padding = px('--neui-gap-padding')
       const path = contour({
-        width: root.width, height, radius: px('border-top-left-radius'),
+        width: root.width, height, radius,
         labelStart: label ? label.left - root.left - padding : 0,
         labelWidth: label ? label.width + padding * 2 : 0,
       })
@@ -227,6 +241,15 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         }
         put('--neui-head-size', header + 'px')
         put('--neui-foot-size', footer + 'px')
+        put('--_neui-before', minimum - footer + 'px')
+        put('--_neui-after', minimum - header + 'px')
+        put('--_neui-tip', tip + 'px')
+        put('--_neui-upper', joint + 'px')
+        put('--_neui-lower', minimum - joint + 'px')
+        put('--_neui-pad', pad + 'px')
+        put('--_neui-port', portSize)
+        if (head && foot) parts.attach(head, foot, joint - tip, minimum - joint, pad)
+        else parts.remove()
         put('--neui-clip-top', upper + 'px')
         put('--neui-clip-bottom', lower + 'px')
         put('--ls-inset-top', inset + 'px')
@@ -246,6 +269,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
     dispose() {
       size.disconnect()
       focus.disconnect()
+      parts.remove()
       for (const el of clipped) resetChild(el)
       node.classList.remove(...added)
       node.removeAttribute('data-neui-outside')

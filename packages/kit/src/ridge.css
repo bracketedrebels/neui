@@ -41,7 +41,7 @@
 }
 .neui-ridge > header {
   top: var(--neui-pin-top, 8px);
-  margin-bottom: var(--neui-foot-size);
+  margin-bottom: var(--_neui-after, var(--neui-foot-size));
   padding-bottom: 4px;
 }
 .neui-caption {
@@ -56,7 +56,7 @@
 }
 .neui-ridge > footer {
   bottom: var(--neui-pin-bottom, 8px);
-  margin-top: var(--neui-head-size);
+  margin-top: var(--_neui-before, var(--neui-head-size));
   display: flex;
   flex-flow: row-reverse wrap-reverse;
   align-items: end;
@@ -65,15 +65,15 @@
   min-height: 12px;
 }
 /* Give each sticky cap room for its opposite number, without adding wrappers or scroll boxes. */
-.neui-ridge > :not(header, footer) {
+.neui-ridge > :not(header, footer, [data-neui-rails]) {
   min-width: 0;
   --_neui-child-top: var(--neui-clip-top);
   --_neui-child-bottom: var(--neui-clip-bottom);
   padding-inline: var(--neui-inset, 11px);
   clip-path: inset(var(--_neui-child-top) 0 var(--_neui-child-bottom));
 }
-.neui-ridge > header + :not(footer) { margin-top: calc(-1 * var(--neui-foot-size)) }
-.neui-ridge > :not(header):has(+ footer) { margin-bottom: calc(-1 * var(--neui-head-size)) }
+.neui-ridge > header + :not(footer) { margin-top: calc(-1 * var(--_neui-after, var(--neui-foot-size))) }
+.neui-ridge > :not(header):has(+ footer) { margin-bottom: calc(-1 * var(--_neui-before, var(--neui-head-size))) }
 .neui-ridge[data-neui-outside] { --ls-enabled: off }
 .neui-ridge :is(input,textarea,button) {
   scroll-margin-block: calc(var(--neui-head-size) + var(--neui-pin-top, 8px) + 12px) calc(var(--neui-foot-size) + var(--neui-pin-bottom, 8px) + 12px);
@@ -84,4 +84,55 @@
 @media (forced-colors: active) {
   .neui-ridge { outline: 1px solid CanvasText; --ls-elevation: 0 }
   .neui-caption { background: Canvas }
+}
+
+/* The end caps share the scroll layers of the caption and footer. The centre
+   is a single strip, clipped once by the field and once by the scrollport. */
+.neui-ridge [data-ls-slice], .neui-ridge > [data-neui-rails] {
+  pointer-events: none;
+  user-select: none;
+  position: absolute;
+  display: block;
+  max-width: none;
+  left: calc(-1 * var(--_neui-pad));
+  width: calc(100% + 2 * var(--_neui-pad));
+}
+/* A supplied scene or a nonuniform outline leaves the local canvases empty. */
+.neui-ridge [data-ls-slice][width="0"],
+.neui-ridge > [data-neui-rails]:has(canvas[width="0"]) { display: none }
+
+/* Hide rows under a pinned edge even between a compositor scroll and the
+   next main-thread clip update. Leave both side grooves unobstructed. */
+.neui-ridge > :is(header, footer)::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--_neui-pad, 4px);
+  background: var(--neui-bg, transparent);
+  z-index: -1;
+  pointer-events: none;
+}
+.neui-ridge > header > [data-ls-slice] {
+  top: calc(var(--_neui-tip) - var(--_neui-pad));
+  height: calc(var(--_neui-upper) - var(--_neui-tip) + var(--_neui-pad));
+}
+.neui-ridge > footer > [data-ls-slice] {
+  bottom: calc(-1 * var(--_neui-pad));
+  height: calc(var(--_neui-lower) + var(--_neui-pad));
+}
+.neui-ridge > [data-neui-rails] {
+  --_port: var(--_neui-port, 100dvh);
+  top: var(--_neui-upper);
+  bottom: var(--_neui-lower);
+  overflow: clip;
+}
+.neui-ridge > [data-neui-rails] > div {
+  position: absolute;
+  inset: calc(-1 * var(--_port)) 0;
+}
+.neui-ridge > [data-neui-rails] [data-ls-slice] {
+  position: sticky;
+  top: calc(var(--neui-pin-top, 8px) + var(--_neui-upper));
+  left: auto;
+  width: 100%;
+  height: max(0px, calc(var(--_port) - var(--neui-pin-top, 8px) - var(--neui-pin-bottom, 8px) - var(--_neui-upper) - var(--_neui-lower)));
 }

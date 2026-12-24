@@ -25,7 +25,9 @@ The installer registers the combined Vite plugin and imports the Tailwind entry.
 
 Use a direct header, content and a direct footer. An empty footer still pins the bottom edge. Keep the section in the surrounding scroll flow. The measured caption cuts an interval along the original contour. Focus follows the nearest marked target. Use `data-theme="dark"` for luminous check marks. Defaults for the band are 24px in light mode and 64px in dark mode. Set `--neui-band`, `--neui-radius` (24px uniform), `--neui-gap-padding` (9px), `--neui-width` (2px) and `--neui-light-width` (1.5px) as lengths. Top and bottom offsets use `--neui-pin-top` and `--neui-pin-bottom` (8px plus safe areas). Supply controls with native labels and actions. Reduced motion disables animated disclosure.
 
-The contour and side lights follow sticky edges immediately during scroll. Keyboard focus changes still animate. When both edges stay pinned, scrolling through options can reuse the existing drawing until the contour or lighting changes.
+The binding adds three decorative canvases without wrapping your controls. In the automatic scene, independent rounded grooves travel with the page. The header carries the caption gap, the footer carries the lower corners and a clipped strip connects them. The browser moves these pieces even while JavaScript is busy. Keep `--neui-bg` in sync with the surface colour so text stays hidden under pinned controls.
+
+Focus lights still use the live scene and animate on keyboard focus changes. Overlapping shapes, other kinds of relief and a supplied scene canvas use the shared renderer for the entire outline.
 
 ## Controlled compositions
 

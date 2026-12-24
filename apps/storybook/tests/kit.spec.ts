@@ -90,6 +90,7 @@ test('new native sections support direct rows, autofocus, varying labels and an 
   await expect.poll(gap).toBeGreaterThan(before)
   await field.evaluate(node => node.classList.remove('neui-ridge'))
   await expect(field).not.toHaveClass(/ls-gap/)
+  await expect(field.locator('[data-ls-slice], [data-neui-rails]')).toHaveCount(0)
   await expect(field).toHaveCSS('--ls-enabled', 'off')
 })
 
@@ -126,43 +127,128 @@ for (const backend of ['WebGL 2', 'CPU']) {
     await page.goto(url)
     await page.locator('#projects.ls-gap').waitFor()
     await page.evaluate(() => document.fonts.ready)
-    const layer = page.locator('canvas[data-neui-landscape-auto]')
-    await expect.poll(() => layer.evaluate(node => (node as HTMLCanvasElement).width)).toBe(390)
-    const samples = await layer.evaluate(async (node) => {
-      const canvas = node as HTMLCanvasElement
-      const copy = document.createElement('canvas')
-      copy.width = canvas.width
-      copy.height = canvas.height
-      const ctx = copy.getContext('2d')!
-      ctx.globalCompositeOperation = 'copy'
-      const ridge = document.getElementById('projects')!
-      const results = []
-      const step = (y: number) => new Promise<void>(resolve => {
-        window.addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
-        window.scrollTo(0, y)
-      })
-      // Cross the sticky threshold without waiting for the geometry to catch up.
-      for (const y of [64, 170, 212, 242, 260, 145]) {
-        await step(y)
-        const label = ridge.querySelector('.neui-caption')!.getBoundingClientRect()
-        const foot = ridge.querySelector('footer')!.getBoundingClientRect()
-        ctx.drawImage(canvas, 0, 0)
-        const alpha = (x: number, y: number) => {
-          const strip = ctx.getImageData(Math.floor(x), Math.floor(y) - 1, 1, 3).data
-          return Math.max(strip[3], strip[7], strip[11])
+    const overlay = page.locator('canvas[data-neui-landscape-auto]')
+    await expect.poll(() => overlay.evaluate(node => (node as HTMLCanvasElement).width)).toBe(390)
+
+    // Cross both sticky thresholds in both directions. Read the first frame after each scroll.
+    for (const [id, start, steps] of [
+      ['projects', 0, [64, 170, 212, 242, 260, 145]],
+      ['channels', 750, [790, 840, 880, 910, 780]],
+    ] as const) {
+      await page.evaluate(y => window.scrollTo(0, y), start)
+      const field = page.locator('#' + id)
+      await field.locator('header canvas[data-ls-slice=top]').waitFor()
+      await field.locator('footer canvas[data-ls-slice=bottom]').waitFor()
+      await field.locator(':scope > [data-neui-rails] canvas[data-ls-slice=sides]').waitFor()
+      const samples = await field.evaluate(async (ridge, positions) => {
+        const overlay = document.querySelector<HTMLCanvasElement>('canvas[data-neui-landscape-auto]')!
+        const clip = ridge.querySelector(':scope > [data-neui-rails]')!
+        const sides = clip.querySelector<HTMLCanvasElement>('canvas[data-ls-slice=sides]')!
+        const top = ridge.querySelector<HTMLCanvasElement>('header canvas[data-ls-slice=top]')!
+        const bottom = ridge.querySelector<HTMLCanvasElement>('footer canvas[data-ls-slice=bottom]')!
+        const copy = document.createElement('canvas')
+        copy.width = copy.height = 5
+        const ctx = copy.getContext('2d')!
+        ctx.globalCompositeOperation = 'copy'
+        const alpha = (canvas: HTMLCanvasElement, x: number, y: number) => {
+          const box = canvas.getBoundingClientRect()
+          ctx.drawImage(canvas, box.left - x + 2.5, box.top - y + 2.5, box.width, box.height)
+          const data = ctx.getImageData(0, 0, 5, 5).data
+          let peak = 0
+          for (let i = 3; i < data.length; i += 4) peak = Math.max(peak, data[i])
+          return peak
         }
-        const top = label.top + label.height / 2
-        results.push([alpha(label.left + label.width / 2, top), alpha(label.right + 18, top), alpha(195, foot.bottom)])
+        const samples = []
+        for (const y of positions) {
+          await new Promise<void>(resolve => {
+            window.addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
+            window.scrollTo(0, y)
+          })
+          const root = ridge.getBoundingClientRect()
+          const label = ridge.querySelector('.neui-caption')!.getBoundingClientRect()
+          const headY = label.top + label.height / 2
+          const footY = ridge.querySelector('footer')!.getBoundingClientRect().bottom
+          const rail = sides.getBoundingClientRect()
+          const bounds = clip.getBoundingClientRect()
+          const from = Math.max(bounds.top, rail.top)
+          const to = Math.min(bounds.bottom, rail.bottom)
+          const a = top.getBoundingClientRect().bottom
+          const b = bottom.getBoundingClientRect().top
+          const seam = to > from ? Math.max(Math.abs(a - from), Math.abs(b - to)) : Math.abs(a - b)
+          const gap = alpha(top, label.left + label.width / 2, headY)
+          const probes: [HTMLCanvasElement, number, number][] = [
+            [top, label.right + 18, headY], [bottom, root.left + root.width / 2, footY],
+          ]
+          if (to > from + 1) {
+            probes.push([sides, root.left, (from + to) / 2], [sides, root.right, (from + to) / 2])
+          }
+          const edges = probes.map(([canvas, x, y]) => alpha(canvas, x, y))
+          const duplicate = Math.max(...probes.map(([, x, y]) => alpha(overlay, x, y)))
+          samples.push({ y, gap, seam, edges, duplicate })
+        }
+        return samples
+      }, steps)
+      for (const { y, gap, seam, edges, duplicate } of samples) {
+        const where = id + ' at scrollY=' + y
+        expect(gap, where).toBe(0)
+        expect(seam, where).toBeLessThanOrEqual(1)
+        expect(Math.min(...edges), where).toBeGreaterThan(50)
+        expect(duplicate, where).toBe(0)
       }
-      return results
-    })
-    for (const [gap, top, bottom] of samples) {
-      expect(gap).toBe(0)
-      expect(top).toBeGreaterThan(50)
-      expect(bottom).toBeGreaterThan(50)
     }
   })
 }
+
+test('the browser carries a Ridge with the page without delivering scroll events to JS', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.addEventListener('scroll', event => event.stopImmediatePropagation(), true)
+  })
+  await page.goto(url)
+  const field = page.locator('#priority')
+  await field.locator('header canvas[data-ls-slice=top]').waitFor()
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    // A pending frame or an intersection observer could otherwise redraw the
+    // overlay even with no scroll listener. Drain startup and freeze JS frames.
+    const frame = window.requestAnimationFrame.bind(window)
+    await new Promise(frame)
+    await new Promise(frame)
+    window.requestAnimationFrame = () => 0
+    await new Promise(frame)
+  })
+
+  // Inspect the composited page at the actual caption and footer coordinates.
+  const scan = async (scrollY: number) => {
+    const target = await field.evaluate((node, y) => {
+      window.scrollTo(0, y)
+      const label = node.querySelector('.neui-caption')!.getBoundingClientRect()
+      const foot = node.querySelector('footer')!.getBoundingClientRect()
+      return [label.top + label.height / 2, foot.bottom]
+    }, scrollY)
+    const png = await page.screenshot()
+    return page.evaluate(async ({ pixels, target }) => {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + pixels
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      // Between the label and corner, both lips contrast with the flat background.
+      return target.map(y => {
+        const band = ctx.getImageData(265, Math.round(y) - 3, 32, 6).data
+        const rows = Array.from({ length: 6 }, (_, row) => {
+          let sum = 0
+          for (let i = 0; i < 32; i++) sum += band[(row * 32 + i) * 4 + 1]
+          return sum / 32
+        })
+        return Math.max(...rows) - Math.min(...rows)
+      })
+    }, { pixels: png.toString('base64'), target })
+  }
+  for (const y of [0, 87, 190, 43]) expect(Math.min(...await scan(y)), 'scrollY=' + y).toBeGreaterThan(45)
+})
 
 test('both focus lamps follow the field as its header sticks', async ({ page }) => {
   await page.goto(url)
@@ -185,9 +271,24 @@ test('both focus lamps follow the field as its header sticks', async ({ page }) 
     ctx.drawImage(canvas, 0, 0)
     const rect = entry.getBoundingClientRect()
     const center = rect.top + rect.height / 2
-    // Sample the emitted warm filaments independently on the two sides.
+    // Measure the exact lamp centres on the uncut path. The emission-only
+    // overlay has a diffuse fringe that bends around the top corners.
+    const ridge = entry.closest('.neui-ridge')!
+    const style = getComputedStyle(ridge)
+    const value = (key: string) => parseFloat(style.getPropertyValue('--ls-' + key))
+    const bounds = ridge.getBoundingClientRect()
+    const top = bounds.top + value('inset-top')
+    const bottom = bounds.bottom - value('inset-bottom')
+    const radius = parseFloat(style.borderTopLeftRadius)
+    const straight = bounds.width - 2 * radius
+    const arc = Math.PI * radius / 2
+    const length = 2 * (straight + bottom - top - 2 * radius + 2 * arc)
+    const middle = (n: number) => length * (value('lamp-' + n + '-at') + value('lamp-' + n + '-len') / 2) / 100
+    const targets = [middle(1) - straight, length - middle(2)].map(d => top + radius + d - arc - center)
+
+    // Check both rendered filaments too, in the first frame after the scroll.
     const width = 32
-    return [0, copy.width - width].map(x => {
+    const emitted = [0, copy.width - width].map(x => {
       const pixels = ctx.getImageData(x, 0, width, copy.height).data
       let total = 0, count = 0
       for (let i = 0; i < pixels.length; i += 4) {
@@ -197,14 +298,13 @@ test('both focus lamps follow the field as its header sticks', async ({ page }) 
       }
       return count ? total / count - center : copy.height
     })
+    return { targets, emitted }
   }, scroll)
-  // The two wall normals give the glow an asymmetric fringe. Check each
-  // side to two pixels and the centre of the pair to one pixel.
-  await expect.poll(async () => Math.max(...(await offsets(0)).map(Math.abs))).toBeLessThan(2)
+  await expect.poll(async () => Math.max(...(await offsets(0)).emitted.map(Math.abs))).toBeLessThan(2)
   for (const y of [326, 570, 326]) {
-    const [left, right] = await offsets(y)
-    expect(Math.max(Math.abs(left), Math.abs(right))).toBeLessThan(2)
-    expect(Math.abs((left + right) / 2)).toBeLessThan(1)
+    const { targets, emitted } = await offsets(y)
+    expect(Math.max(...targets.map(Math.abs))).toBeLessThan(0.1)
+    expect(Math.max(...emitted.map(Math.abs))).toBeLessThan(2)
   }
 })
 

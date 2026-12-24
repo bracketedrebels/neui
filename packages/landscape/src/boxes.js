@@ -3,6 +3,7 @@
  * A seam is not a gap. Keep curved cuts, multiple runs and tapers on the sampled path.
  */
 export function grooveBox(g) {
+  if (g.slice) return g.slice
   if (g.z >= 0 || g.end) return null
   if (g.box && g.closed) return [...g.box, 0, 0]
   const box = g.source?.box
