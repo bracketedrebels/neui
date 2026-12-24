@@ -5,6 +5,10 @@ export type Draft7Schema = boolean | (CommonKeywords & (
   | MultipleTypeSchema
 ))
 
+/** Narrows the items keyword to positional schemas. */
+export const isTuple = (items: Draft7Schema | readonly Draft7Schema[] | undefined): items is readonly Draft7Schema[] =>
+  Array.isArray(items)
+
 type JSONValue =
   | null
   | boolean

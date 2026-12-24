@@ -1,7 +1,7 @@
 import Ajv from 'ajv'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { traversal } from '@neui-tools/json-schema'
+import { hoist, traversal } from '@neui-tools/json-schema'
 
 test('define checks candidates and preserves valid falsy values', () => {
   const { define } = traversal((schema) => (value) => (schema === false || value !== 0 ? ['rejected'] : []))
@@ -182,4 +182,60 @@ test('redefine handles conditionals, tuples and final validation, and propagates
   assert.equal(operations.redefine({ type: 'array', uniqueItems: true })([1, 1]), undefined)
   const broken = traversal(() => () => { throw new Error('validator failed') })
   assert.throws(() => broken.redefine(true)(1), /validator failed/)
+})
+
+test('hoist preserves primitive tags, metadata and original constraints without rewriting the schema', () => {
+  const values = [false, 0, '0', null, '']
+  const schema = {
+    type: 'object',
+    title: 'Delivery',
+    description: 'Choose a destination',
+    properties: { mode: { title: 'Mode', enum: [...values, 'other'] } },
+    required: ['mode'],
+    oneOf: values.map((value, index) => ({
+      type: 'object',
+      title: 'Option ' + index,
+      properties: { fixed: { const: 'same' }, mode: { const: value } },
+      required: ['fixed'],
+    })),
+  }
+  const original = structuredClone(schema)
+  const lookup = hoist({ type: 'array', items: [schema], additionalItems: schema })
+  const tag = lookup(schema)
+  assert.equal(tag.key, 'mode')
+  assert.deepEqual(tag.field, { title: 'Mode', description: schema.description, enum: values })
+  assert.equal(lookup(schema), tag)
+  assert.notEqual(hoist()(schema), tag)
+  for (const [index, value] of values.entries()) {
+    const target = tag.targets.get(value)
+    assert.equal(target.oneOf.length, 1)
+    assert.equal(target.oneOf[0], schema.oneOf[index])
+    assert.equal(target.properties, schema.properties)
+    assert.equal(tag.titles.get(value), 'Option ' + index)
+    const accepts = ajv.compile(target)
+    assert.equal(accepts({ mode: value, fixed: 'same' }), true)
+    assert.equal(accepts({ mode: values[(index + 1) % values.length], fixed: 'same' }), false)
+    assert.equal(accepts({ mode: value }), false)
+  }
+  assert.deepEqual(schema, original)
+})
+
+test('hoist rejects ambiguous, optional, read-only and incompatible properties', () => {
+  const lookup = hoist()
+  const variant = (value) => ({
+    type: 'object', required: ['mode'], properties: { mode: { const: value } },
+  })
+  const a = variant('a')
+  const b = variant('b')
+  const closed = mode => ({ type: 'object', properties: { mode }, oneOf: [a, b] })
+  for (const schema of [
+    false, true, {}, { anyOf: [a, b] }, { oneOf: [a] }, { oneOf: [a, a] },
+    { oneOf: [true, b] }, { oneOf: [a, false] }, { oneOf: [a, variant({})] },
+    { oneOf: [a, { ...b, required: [] }] },
+    { oneOf: [a, { ...b, properties: { mode: { const: 'b', readOnly: true } } }] },
+    closed(false), closed({ const: 'a' }), closed({ readOnly: true }), closed({ enum: ['a'] }),
+  ]) assert.equal(lookup(schema), undefined)
+  const lazy = lookup({ oneOf: [a, b] })
+  assert.deepEqual(lazy.field, { enum: ['a', 'b'] })
+  assert.equal(lazy.titles.size, 0)
 })

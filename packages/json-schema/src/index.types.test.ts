@@ -1,4 +1,4 @@
-import { traversal } from '@neui-tools/json-schema'
+import { hoist, traversal } from '@neui-tools/json-schema'
 import type { Draft7Schema, ResolvedSchema, Validator } from '@neui-tools/json-schema'
 
 declare const validate: Validator<readonly { message: string }[]>
@@ -37,4 +37,15 @@ if (repaired) {
   const number: number = repaired.value
   // @ts-expect-error Branch decisions are immutable.
   repaired.branches[0].decisions.push('else')
+}
+
+const discriminator = hoist()({ oneOf: [true, false] })
+if (discriminator) {
+  const field: Draft7Schema = discriminator.field
+  const tag: string | number | boolean | null = discriminator.field.enum[0]
+  const target: Draft7Schema | undefined = discriminator.targets.get(tag)
+  // @ts-expect-error The cached target table is read-only.
+  discriminator.targets.set(false, true)
+  // @ts-expect-error Only scalar tags can select a target.
+  discriminator.targets.get({})
 }

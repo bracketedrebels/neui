@@ -1,6 +1,12 @@
+import { isTuple } from './schema.js'
 import merge from 'json-schema-merge-allof'
 import type { Draft7Schema } from './schema.js'
 import type { Satisfies } from './infer.js'
+
+/** Creates a cached lookup for shared object oneOf tags. */
+export { hoist } from './hoist.js'
+/** Describes the projected enumeration, titles and branch targets. */
+export type { Discriminator } from './hoist.js'
 
 /** Draft-07 schema with keyword groups determined by the declared type. */
 export type { Draft7Schema }
@@ -213,9 +219,6 @@ type Active<T> = {
 
 const combine = (parts: readonly Draft7Schema[]) =>
   merge({ allOf: parts.filter((part) => part !== true) }, { ignoreAdditionalProperties: true })
-
-const isTuple = (items: Draft7Schema | readonly Draft7Schema[] | undefined): items is readonly Draft7Schema[] =>
-  Array.isArray(items)
 
 function createDebranch(resolve: Traversal['resolve']): Traversal['debranch'] {
   // Cache only schema structure. Branch choices always depend on the current value.
