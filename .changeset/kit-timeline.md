@@ -9,3 +9,5 @@ Use a pixel-based scroll range to keep the canvas aligned when mobile browser co
 Support symmetric canvas margins and limit scroll compensation to the available pixels during fast flings.
 
 Document top anchoring and large viewport sizing to preserve the lower margin as mobile browser controls hide.
+
+Allow document-positioned canvases to scroll natively within their rendered margins during mobile toolbar transitions.

@@ -15,7 +15,7 @@ test('anchors each submission to its own sample and updates the scroll range wit
   Object.defineProperty(document, 'scrollingElement', { value: source, configurable: true })
   vi.stubGlobal('ScrollTimeline', class {})
   try {
-    const plugin = scrollTimeline(root)
+    let plugin = scrollTimeline(root)
     const sample = () => {
       const frame: FrameContext = { canvas, bounds: new DOMRect(8, -20, 300, 600), start: performance.now() }
       const origin = plugin.beforeMeasure!(frame, frame.bounds)!
@@ -49,6 +49,15 @@ test('anchors each submission to its own sample and updates the scroll range wit
     pending()
     expect(animate).toHaveBeenCalledTimes(2)
     expect(cancel).toHaveBeenCalledTimes(2)
+    plugin = scrollTimeline(root, 'document')
+    sample()()
+    expect(animate).toHaveBeenLastCalledWith([
+      { offset: 0, translate: '0 96px' },
+      { offset: 44 / 1720, translate: '0 140px' },
+      { offset: 236 / 1720, translate: '0 140px' },
+      { offset: 1, translate: '0 1624px' },
+    ], expect.objectContaining({ rangeEnd: '1720px' }))
+    plugin.dispose()
   } finally {
     Reflect.deleteProperty(document, 'scrollingElement')
     vi.unstubAllGlobals()

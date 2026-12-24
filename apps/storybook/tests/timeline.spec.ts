@@ -14,6 +14,11 @@ test('the last submitted canvas follows the document while the next animation ca
     const next = () => new Promise((resolve) => raf.call(window, resolve))
     await next()
     await next()
+    // Freeze the timeline independently from document scroll, as during a
+    // browser toolbar transition. Native movement should still carry the bitmap.
+    const animation = el.getAnimations()[0]
+    animation.pause()
+    await animation.ready
     const first = field.getBoundingClientRect().top
     const held: FrameRequestCallback[] = []
     window.requestAnimationFrame = (cb) => held.push(cb)
@@ -27,6 +32,7 @@ test('the last submitted canvas follows the document while the next animation ca
       }
       return errors
     } finally {
+      animation.play()
       window.requestAnimationFrame = raf
       held.forEach((cb) => raf.call(window, cb))
     }
@@ -43,43 +49,45 @@ test('the last submitted canvas follows the document while the next animation ca
   await expect.poll(() => canvas.evaluate((el) => el.getAnimations().length)).toBe(1)
 })
 
-test('a held frame covers both viewport edges through fast flings and reversals', async ({ page }) => {
-  await page.goto('./iframe.html?id=utilities-kit--frame&viewMode=story')
-  const canvas = page.locator('canvas.digest-material')
-  await expect(page.locator('.neui-ridge > label')).toHaveCount(144)
-  await page.evaluate(() => scrollTo(0, 3200))
-  await expect.poll(() => canvas.evaluate(el =>
-    (el.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes().length)).toBe(4)
-  // Simulate a fixed containing block still sized for a visible 56px toolbar
-  // while the browser is already displaying the full viewport.
-  await canvas.evaluate(el => {
-    const block = document.createElement('div')
-    block.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:calc(100% - 56px);transform:translateZ(0)'
-    el.before(block)
-    block.append(el)
-  })
-  const positions = await canvas.evaluate(async el => {
-    const raf = window.requestAnimationFrame
-    const next = () => new Promise(resolve => raf.call(window, resolve))
-    const held: FrameRequestCallback[] = []
-    window.requestAnimationFrame = cb => held.push(cb)
-    try {
-      const results = []
-      for (const delta of [72, 350, -350, -72, 0]) {
-        scrollTo(0, 3200 + delta)
-        // Let the compositor sample the new scroll position while rendering is held.
-        for (let i = 0; i < 4; i++) await next()
-        const rect = el.getBoundingClientRect()
-        results.push([Math.round(rect.top), Math.round(rect.bottom - innerHeight)])
+for (const mode of ['document', 'fixed']) {
+  test(`a held ${mode} frame covers both viewport edges through fast flings and reversals`, async ({ page }) => {
+    await page.goto('./iframe.html?id=utilities-kit--frame&viewMode=story&timeline=' + mode)
+    const canvas = page.locator('canvas.digest-material')
+    await expect(page.locator('.neui-ridge > label')).toHaveCount(144)
+    await page.evaluate(() => scrollTo(0, 3200))
+    await expect.poll(() => canvas.evaluate(el =>
+      (el.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes().length)).toBe(4)
+    // Simulate a containing block still sized for a visible 56px toolbar
+    // while the browser is already displaying the full viewport.
+    await canvas.evaluate(el => {
+      const block = document.createElement('div')
+      block.style.cssText = 'position:' + getComputedStyle(el).position + ';top:0;left:0;width:100%;height:calc(100% - 56px);transform:translateZ(0)'
+      el.before(block)
+      block.append(el)
+    })
+    const positions = await canvas.evaluate(async el => {
+      const raf = window.requestAnimationFrame
+      const next = () => new Promise(resolve => raf.call(window, resolve))
+      const held: FrameRequestCallback[] = []
+      window.requestAnimationFrame = cb => held.push(cb)
+      try {
+        const results = []
+        for (const delta of [72, 350, -350, -72, 0]) {
+          scrollTo(0, 3200 + delta)
+          // Let the compositor sample the new scroll position while rendering is held.
+          for (let i = 0; i < 4; i++) await next()
+          const rect = el.getBoundingClientRect()
+          results.push([Math.round(rect.top), Math.round(rect.bottom - innerHeight)])
+        }
+        return results
+      } finally {
+        window.requestAnimationFrame = raf
+        held.forEach(cb => raf.call(window, cb))
       }
-      return results
-    } finally {
-      window.requestAnimationFrame = raf
-      held.forEach(cb => raf.call(window, cb))
-    }
+    })
+    expect(positions).toEqual([[-168, 24], [-192, 0], [0, 192], [-24, 168], [-96, 96]])
   })
-  expect(positions).toEqual([[-168, 24], [-192, 0], [0, 192], [-24, 168], [-96, 96]])
-})
+}
 
 test('browsers without ScrollTimeline retain the fixed canvas', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, 'ScrollTimeline', { value: undefined }))
@@ -110,6 +118,10 @@ test('a changing mobile scrollport preserves the caption baseline throughout the
     const canvas = page.locator('canvas.digest-material')
     await expect.poll(() => canvas.evaluate(el => el.getAnimations().length)).toBe(1)
     await page.evaluate(() => document.fonts.ready)
+    await expect(canvas).toHaveCSS('position', 'absolute')
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await expect.poll(() => page.evaluate(() =>
+      Math.abs(document.querySelector('main')!.getBoundingClientRect().bottom - innerHeight))).toBeLessThan(1)
     for (const [height, y] of [[758, 800], [825, 1350], [758, 2000], [825, 800], [758, 0]]) {
       await page.setViewportSize({ width: 390, height })
       await page.evaluate(y => scrollTo(0, y), y)
@@ -117,8 +129,7 @@ test('a changing mobile scrollport preserves the caption baseline throughout the
         const animation = el.getAnimations()[0]
         const effect = animation.effect as KeyframeEffect
         const first = effect.getKeyframes().find(k => k.computedOffset > 0)!
-        const anchor = first.computedOffset * document.scrollingElement!.scrollHeight +
-          parseFloat(String(first.translate).split(' ').at(-1)!)
+        const anchor = parseFloat(String(first.translate).split(' ').at(-1)!)
         const label = [...document.querySelectorAll('.neui-caption')].find(node => {
           const top = node.getBoundingClientRect().top
           return top > 0 && top < innerHeight

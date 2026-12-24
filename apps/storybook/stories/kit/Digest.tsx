@@ -149,14 +149,16 @@ function useScene() {
     const host = root.current!
     const unbind = mountKit(host.ownerDocument)
     const mode = new URLSearchParams(location.search).get('timeline')
-    const binding = mode === 'off' ? null : scrollTimeline(host)
+    const nativeScroll = mode !== 'fixed' && mode !== 'bare'
+    const binding = mode === 'off' ? null : scrollTimeline(host, nativeScroll ? 'document' : 'fixed')
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
+    layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
     const scene = mountLandscape(host, { canvas: layer, plugins: binding ? [binding] : [] })
     return () => {
       scene.dispose()
       binding?.dispose()
-      layer.classList.remove('digest-bleed')
+      layer.classList.remove('digest-bleed', 'digest-document')
       unbind()
     }
   }, [])

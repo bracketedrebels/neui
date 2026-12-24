@@ -79,3 +79,7 @@
   height: calc(100vh + 2 * var(--bleed));
   height: calc(100lvh + 2 * var(--bleed));
 }
+
+/* Contain the translated bitmap without extending the document's scroll range. */
+:where(:has(> .digest-document)) { position: relative; overflow: clip }
+.digest-material.digest-document { position: absolute }

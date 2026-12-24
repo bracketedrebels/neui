@@ -35,24 +35,26 @@ With automatic mounting disabled, pass one binding per scene through the rendere
 
 ```ts
 const release = mountKit(document)
-const scroll = scrollTimeline(root)
+const scroll = scrollTimeline(root, 'document')
+canvas.classList.toggle('document-layer', !!scroll.beforeMeasure)
 const scene = mountLandscape(root, { canvas, plugins: [scroll] })
 
 // On teardown
 scene.dispose()
 scroll.dispose()
+canvas.classList.remove('document-layer')
 release()
 ```
 
-Place one fixed canvas outside the observed root and reserve its CSS `translate` for the plugin. Within the available margins, each pixel of document scroll moves the last image one pixel. Anchor the canvas at the top only. Size it for the large viewport so hiding the mobile browser toolbar can reveal already rendered pixels without resizing the bitmap.
-
-For fast flings, extend the canvas equally above and below the viewport. The plugin reads the fixed canvas's untransformed top offset. Once the image has moved by that distance, it waits for the next submission. This keeps both edges covered but can briefly leave the image behind the content. Larger margins cost more pixels per frame.
+The default `scrollTimeline(root)` translates a fixed canvas. For mobile browser toolbars, use `scrollTimeline(root, 'document')` with an absolute canvas outside the observed root. Its existing parent must start at the document origin and clip overflow so the canvas cannot lengthen the page. Reserve CSS `translate` for the plugin.
 
 ```css
-canvas.material { position: fixed; left: 0; width: 100%; top: -96px; height: calc(100lvh + 192px); pointer-events: none }
+canvas.material { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none }
+.page:has(> .document-layer) { position: relative; overflow: clip }
+canvas.material.document-layer { position: absolute; top: -96px; height: calc(100lvh + 192px) }
 ```
 
-With `top: 0; height: 100%`, translation remains unrestricted and a fast swipe can expose an unpainted strip.
+With symmetric margins, the browser scrolls the image with the content. The timeline holds its document position constant within 96px of the last submission, even if the toolbar changes while scrolling. Beyond that distance the timeline keeps the viewport covered, so the image can briefly lag. Larger margins cost more pixels per frame. With zero margins a fast swipe can expose an unpainted strip.
 
 Nested scrolling and browsers without ScrollTimeline or pixel animation ranges use regular scene updates. The plugin targets vertical document scrolling only.
 

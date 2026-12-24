@@ -1,9 +1,10 @@
 import type { FrameContext, LandscapePlugin } from '@neui-tools/landscape'
 
-/** Follow vertical document scroll between submissions of one fixed canvas with optional symmetric vertical bleed.
+/** Follow vertical document scroll between submissions of one canvas with optional symmetric vertical bleed.
+ * Use 'document' for an absolute canvas in a clipped, document-aligned parent.
  * Mount the canvas outside the observed root and dispose this binding with its scene.
  */
-export function scrollTimeline(root: HTMLElement): LandscapePlugin & { dispose(): void } {
+export function scrollTimeline(root: HTMLElement, placement: 'fixed' | 'document' = 'fixed'): LandscapePlugin & { dispose(): void } {
   const doc = root.ownerDocument
   const source = doc.scrollingElement
   const Timeline = (doc.defaultView as TimelineWindow | null)?.ScrollTimeline
@@ -29,7 +30,7 @@ export function scrollTimeline(root: HTMLElement): LandscapePlugin & { dispose()
     beforeMeasure(frame, origin) {
       if (disposed) return origin
       // getBoundingClientRect includes the compensation for the previous frame.
-      // A fixed canvas has an untransformed offsetTop even during inertia.
+      // The canvas has an untransformed offsetTop even during inertia.
       // Do not infer the browser's timeline range from clientHeight. Mobile
       // chrome can change the scrollport without changing the layout viewport.
       // The document height is an upper bound, not a progress denominator.
@@ -48,17 +49,18 @@ export function scrollTimeline(root: HTMLElement): LandscapePlugin & { dispose()
       if (target !== frame.canvas) reset()
       const { offset, extent, bleed } = sample
       if (anchor === offset && range === extent && margin === bleed) return
-      // At scrollTop = y the previous image moves by measuredY - y.
-      // Extend the two ends as plateaus so even a stalled renderer cannot
-      // translate the edge of a padded bitmap into the viewport.
-      const key = (y: number) => ({ offset: y / extent, translate: '0 ' + (offset - y) + 'px' })
+      // The document already moves an absolute canvas by -y. Keep its placement
+      // constant inside the painted margin, even if the compositor samples a
+      // different scroll position while the browser toolbar is moving.
+      const key = (y: number, shift: number) => ({
+        offset: y / extent,
+        translate: '0 ' + (placement === 'document' ? y + shift : shift) + 'px',
+      })
       const start = bleed > 0 ? Math.max(0, offset - bleed) : 0
       const end = bleed > 0 ? Math.min(extent, offset + bleed) : extent
-      const first = key(start)
-      const last = key(end)
-      const frames = [first, last]
-      if (start > 0) frames.unshift({ ...first, offset: 0 })
-      if (end < extent) frames.push({ ...last, offset: 1 })
+      const frames = [key(start, offset - start), key(end, offset - end)]
+      if (start > 0) frames.unshift(key(0, bleed))
+      if (end < extent) frames.push(key(extent, -bleed))
       // Explicitly map one scroll pixel to one translation pixel, including
       // while the viewport changes between measurement and presentation.
       const rangeEnd = extent + 'px'
