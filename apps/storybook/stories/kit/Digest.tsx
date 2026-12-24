@@ -185,11 +185,12 @@ function useScene(sticky = false) {
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const plugins = sticky ? [stickyContour(host.querySelector<HTMLElement>('.digest-sticky')!)] : binding ? [binding] : []
-    const scene = mountLandscape(host, { canvas: layer, plugins })
+    const contour = sticky ? stickyContour(host.querySelector<HTMLElement>('.digest-sticky')!, () => scene.invalidate()) : null
+    const plugin = contour ?? binding
+    const scene = mountLandscape(host, { canvas: layer, plugins: plugin ? [plugin] : [] })
     return () => {
       scene.dispose()
-      binding?.dispose()
+      plugin?.dispose()
       layer.classList.remove('digest-bleed', 'digest-document')
       unbind()
     }

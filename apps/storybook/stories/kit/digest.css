@@ -84,9 +84,9 @@
 :where(:has(> .digest-document)) { position: relative; overflow: clip }
 .digest-material.digest-document { position: absolute }
 
-.digest-experiment { padding-bottom: 112px }
+.digest-experiment { --tail: 112px; padding-bottom: 0; overflow: clip }
 .digest-experiment h1 { margin-bottom: 44px }
-.digest-experiment .digest-sticky { border-radius: 0 }
+.digest-experiment .digest-sticky { border-radius: 0; padding-bottom: var(--tail) }
 .digest-sticky > :is(header, footer) {
   position: sticky;
   z-index: 1;
@@ -152,3 +152,11 @@
 }
 .digest-sticky > header::before { top: 100%; background: linear-gradient(var(--neui-bg), transparent) }
 .digest-sticky > footer::before { bottom: 100%; background: linear-gradient(transparent, var(--neui-bg)) }
+
+.digest-experiment .digest-sticky > footer[data-material] { z-index: 3 }
+.digest-sticky > footer[data-material]::after {
+  inset: 0 -8px calc(-1 * var(--tail));
+  pointer-events: none;
+  background: var(--footer-material) center top / 100% 64px no-repeat var(--neui-bg);
+}
+.digest:has(.digest-sticky) + .digest-material { height: 100lvh }
