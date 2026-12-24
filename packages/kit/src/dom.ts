@@ -154,7 +154,7 @@ function install(doc: Document) {
     tracker.dispose()
     swipe()
     ripple()
-    motion.clear()
+    motion.dispose()
     owners.delete(doc)
   }
 }
@@ -299,32 +299,56 @@ function lightMotion(win: Window & typeof globalThis, doc: Document) {
   const supported = win.CSS?.supports('animation-timeline', 'scroll(root y)') &&
     win.CSS.supports('animation-range', '0px 1px') && win.CSS.supports('position-anchor', '--ls-focus')
   let layer: HTMLElement | null = null
+  let idle = false
+  let release = 0
+  // When the scene covers the document, prime the timeline before the first
+  // scroll event. A tap without a scroll must also let the renderer go idle.
+  function prepare() {
+    if (!layer || !idle) return
+    win.clearTimeout(release)
+    release = win.setTimeout(() => {
+      release = 0
+      sync()
+    }, 300)
+    sync()
+  }
+  const options = { capture: true, passive: true }
+  win.addEventListener('pointerdown', prepare, options)
+  win.addEventListener('wheel', prepare, options)
   // The scene can attach or release its anchor after beforemeasure, even on
   // the last paint of a focus change. Only enable travel while it is attached.
   const anchor = new win.MutationObserver(sync)
   function sync() {
-    layer?.toggleAttribute('data-neui-light-travel', layer.style.getPropertyValue('position-anchor') === '--ls-focus')
+    const enabled = !idle || !!release
+    layer?.toggleAttribute('data-neui-light-travel', enabled && layer.style.getPropertyValue('position-anchor') === '--ls-focus')
   }
   function clear() {
     if (!layer) return
+    win.clearTimeout(release)
+    release = 0
     anchor.disconnect()
     layer.removeAttribute('data-neui-light-travel')
     for (const name of ['scroll', 'up', 'down']) layer.style.removeProperty('--_neui-light-' + name)
     layer = null
   }
   return {
-    clear,
+    dispose() {
+      win.removeEventListener('pointerdown', prepare, true)
+      win.removeEventListener('wheel', prepare, true)
+      clear()
+    },
     update(travel: ReturnType<typeof lightTravel>, root: Node, scrolling: boolean) {
       if (!supported || !travel || !root.contains(doc.activeElement)) return clear()
       const layers = doc.querySelectorAll<HTMLElement>('body > canvas[data-neui-landscape-auto]')
       const next = layers.length === 1 && layers[0]
-      if (!next || (!scrolling && root.contains(next))) return clear()
+      if (!next) return clear()
       if (layer !== next) {
         clear()
         layer = next
         anchor.observe(layer, { attributes: true, attributeFilter: ['style'] })
-        sync()
       }
+      idle = !scrolling && root.contains(next)
+      sync()
       for (const [key, value] of Object.entries({ scroll: win.scrollY, up: travel.up, down: travel.down })) {
         const name = '--_neui-light-' + key
         const length = value + 'px'
