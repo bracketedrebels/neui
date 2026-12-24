@@ -137,7 +137,10 @@
   --_neui-fabric: var(--neui-bg, Canvas);
   overflow: clip;
   overflow-clip-margin: var(--_neui-pad);
-  border-image: var(--ls-frame-sides, none) 0 fill / var(--_neui-upper) 0 var(--_neui-lower) / 0 var(--_neui-pad) stretch;
+  /* A border image and a clipped sticky layer can round in opposite
+     directions on fractional DPR screens. Underlap the opaque cap by 1px. */
+  border-image: var(--ls-frame-sides, none) 0 fill /
+    calc(var(--_neui-upper) - 1px) 0 calc(var(--_neui-lower) - 1px) / 0 var(--_neui-pad) stretch;
 }
 .neui-ridge.ls-freeze > :is(header, footer)::after {
   content: "";
@@ -213,7 +216,7 @@
   --_cap-height: calc(var(--_neui-upper) + var(--_neui-pad));
   --_align: bottom;
   --_outer-y: 0%;
-  --_row-y: 100%;
+  --_row-y: calc(100% + 1px);
   --_inset-y: calc(100% - var(--_inner-arc));
   top: calc(var(--neui-pin-top, 8px) - var(--_cover-start));
   height: calc(var(--_neui-upper) + var(--_cover-start));
@@ -224,7 +227,7 @@
   --_cap-height: calc(var(--_neui-lower) + var(--_neui-pad));
   --_align: top;
   --_outer-y: 100%;
-  --_row-y: 0%;
+  --_row-y: -1px;
   --_inset-y: var(--_inner-arc);
   bottom: calc(var(--neui-pin-bottom, 8px) - var(--_cover-end));
   height: calc(var(--_neui-lower) + var(--_cover-end));

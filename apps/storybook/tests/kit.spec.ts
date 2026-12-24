@@ -236,6 +236,38 @@ for (const backend of ['WebGL 2', 'CPU']) {
   })
 }
 
+test.describe('fractional device pixels', () => {
+  test.use({ deviceScaleFactor: 2.25 })
+
+  test('a generated cap meets the side without a translucent line', async ({ page }) => {
+    await page.goto(url)
+    const field = page.locator('#tags')
+    await page.evaluate(() => document.fonts.ready)
+    await expect(field).toHaveCSS('--ls-frame-bottom', /url\(.*data:image\/png/)
+    const png = await page.screenshot()
+    const ratio = await field.evaluate(async (node, pixels) => {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + pixels
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      const rect = node.getBoundingClientRect()
+      const join = rect.bottom - parseFloat(getComputedStyle(node).borderBottomLeftRadius)
+      const x = Math.round(rect.left * devicePixelRatio)
+      const y = Math.round(join * devicePixelRatio)
+      const contrast = (row: number) => {
+        const band = ctx.getImageData(x - 5, row, 12, 1).data.filter((_, i) => i % 4 === 1)
+        return Math.max(...band) - Math.min(...band)
+      }
+      return Math.min(...[-2, -1, 0, 1, 2].map(d => contrast(y + d))) / contrast(y - 8)
+    }, png.toString('base64'))
+    expect(ratio).toBeGreaterThan(0.75)
+  })
+})
+
 test('resizing a padded scrollport keeps the rails between the sticky corners', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(url)
