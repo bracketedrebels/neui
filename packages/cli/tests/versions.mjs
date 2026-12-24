@@ -13,12 +13,9 @@ export async function testVersions(cli) {
   const manifests = {}, archives = {}
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url)
-    if (path.startsWith('/-/v1/search?')) {
-      const query = new URL(req.url, 'http://localhost').searchParams
-      const names = query.get('from') === '0'
-        ? ['@other/unsafe', '@neui-tools/cli', '@neui-tools/new-one']
-        : ['@neui-tools/new-one', '@neui-tools/unsupported', name]
-      res.end(JSON.stringify({ total: 6, objects: names.map(name => ({ package: { name } })) }))
+    if (path === '/-/org/neui-tools/package') {
+      const names = ['@other/unsafe', '@neui-tools/cli', '@neui-tools/new-one', '@neui-tools/unsupported', name]
+      res.end(JSON.stringify(Object.fromEntries(names.map(name => [name, 'read-write']))))
     } else if (['/@neui-tools/new-one/latest', '/@neui-tools/cli/latest', '/' + name + '/latest'].includes(path)) {
       res.end(JSON.stringify({ ...manifests['2.0.0'], name: path.slice(1, -7) }))
     } else if (path === '/@neui-tools/unsupported/latest') {

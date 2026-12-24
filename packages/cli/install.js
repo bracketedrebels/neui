@@ -8,19 +8,10 @@ import { app, read } from './config.js'
 
 export async function list() {
   const registry = registryUrl()
-  const names = new Set()
-  for (let from = 0; ; ) {
-    const query = new URLSearchParams({ text: 'scope:neui-tools', size: '250', from: String(from) })
-    const { objects, total } = await request(registry, '-/v1/search?' + query)
-    if (!Array.isArray(objects) || !Number.isInteger(total)) throw Error('Invalid npm search response')
-    for (const { package: pkg } of objects) {
-      if (pkg?.name?.startsWith(scope) && validName(pkg.name.slice(scope.length))) names.add(pkg.name)
-    }
-    from += objects.length
-    if (!objects.length || from >= total) break
-  }
+  const catalog = await request(registry, '-/org/neui-tools/package')
+  if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw Error('Invalid npm organization response')
+  const pending = Object.keys(catalog).filter(name => name.startsWith(scope) && validName(name.slice(scope.length)))
   const available = []
-  const pending = [...names]
   async function check() {
     while (pending.length) {
       const name = pending.pop()
@@ -30,7 +21,7 @@ export async function list() {
       available.push(name.slice(scope.length))
     }
   }
-  await Promise.all(Array.from({ length: Math.min(6, names.size) }, check))
+  await Promise.all(Array.from({ length: Math.min(6, pending.length) }, check))
   return available.sort()
 }
 
