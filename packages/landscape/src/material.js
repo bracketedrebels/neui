@@ -32,7 +32,7 @@ export function distances(items, W, H, w, h, limit, cache) {
   atlas.tiles.forEach((entry, index) => {
     const g = items[index],
       { x, y, tw, th, pad } = entry
-    const key = JSON.stringify([g.geomKey, pix, tw, th, x, y, pad])
+    const key = JSON.stringify([pix, tileIdentity(g, entry, pix)])
     let tile = cache.get(g.el)
     if (tile?.key !== key) {
       const local = g.segments.map(([a, b, ...rest]) => [a - x * pix, b - y * pix, ...rest])
@@ -45,6 +45,12 @@ export function distances(items, W, H, w, h, limit, cache) {
   })
   return atlas
 }
+// A distance tile is reusable only at the identical subpixel phase and clip.
+// Position-dependent lighting and solver keys still use world coordinates.
+export function tileIdentity(g, { x, y, tw, th, pad }, pix) {
+  return [g.shapeKey ?? g.geomKey, (g.tx ?? 0) - x * pix, (g.ty ?? 0) - y * pix, tw, th, pad]
+}
+
 export function padding(g) {
   return Math.ceil(g.width / 2 + Math.max(10, g.bevel, ...g.lamps.map((a) => Math.abs(a.offset) + 6)))
 }

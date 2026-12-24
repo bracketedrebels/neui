@@ -90,3 +90,38 @@ for (const renderer of ['WebGPU', 'WebGL 2', 'CPU']) {
     expect((await pixels()).sides).toEqual(linear.sides)
   })
 }
+
+test('WebGPU retains a translated distance tile until its pixel alignment changes', async ({ page }) => {
+  await page.setViewportSize({ width: 577, height: 860 })
+  await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
+  const layer = page.locator('canvas[data-renderer]')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGPU')
+  const uploads = await layer.evaluate(async (canvas) => {
+    const ring = document.querySelector<HTMLElement>('.ls-pane .ls-pair .ls')!
+    ring.nextElementSibling?.remove()
+    ring.style.cssText = 'width:120px;height:80px;border-radius:4px 20px;transition:none;--ls-width:4px;--ls-elevation:-2'
+    const queue = Reflect.get(window, 'GPUQueue').prototype
+    const write = queue.writeBuffer
+    let count = 0
+    queue.writeBuffer = function (buffer: { label: string }, ...args: unknown[]) {
+      if (buffer.label === 'segments') count++
+      return write.call(this, buffer, ...args)
+    }
+    const move = (offset: number) => new Promise<number>(resolve => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        resolve(count)
+      })
+      observer.observe(canvas, { attributes: true, attributeFilter: ['data-renderer'] })
+      ring.style.translate = offset + 'px 0'
+    })
+    try {
+      await move(0)
+      count = 0
+      return [await move(4), await move(12), await move(12.5), await move(13.5)]
+    } finally {
+      queue.writeBuffer = write
+    }
+  })
+  expect(uploads).toEqual([0, 0, 1, 1])
+})

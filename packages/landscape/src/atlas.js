@@ -1,4 +1,4 @@
-import { padding } from './material.js'
+import { padding, tileIdentity } from './material.js'
 
 /** Pack the same contour, light, stroke and spatial records for both GPU APIs. */
 export function metadata(items, atlas, grid, limit) {
@@ -52,6 +52,12 @@ export function needsAtlas(g) {
 // Round the margin up so small changes in offset and width reuse the same GPU atlas.
 export function margin(g) {
   return Math.ceil(padding(g) / 8) * 8
+}
+
+/** Compare packed tile contents independently of their destination on screen. */
+export function rasterKey(items, atlas, pix) {
+  return JSON.stringify([pix, atlas.aw, atlas.ah, atlas.tiles.map((tile, i) =>
+    [tile.u, tile.v, ...tileIdentity(items[i], tile, pix)])])
 }
 
 const emptyBox = Array(20).fill(0)
