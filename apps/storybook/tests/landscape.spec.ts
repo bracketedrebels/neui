@@ -576,3 +576,49 @@ function trackLandscapeUploads() {
     }
   }
 }
+
+test('SVG transforms reuse local samples while attribute and CSS path edits resample', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-landscape--duet&viewMode=story')
+  const layer = page.locator('.ls-pane canvas')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  const result = await layer.evaluate(async (canvas: HTMLCanvasElement) => {
+    const path = document.querySelector<SVGPathElement>('.ls-pane path')!
+    const sample = SVGGeometryElement.prototype.getPointAtLength
+    let calls = 0
+    SVGGeometryElement.prototype.getPointAtLength = function (distance) {
+      calls++
+      return sample.call(this, distance)
+    }
+    const draw = (change: () => void) => new Promise<string>(resolve => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        resolve(canvas.toDataURL())
+      })
+      observer.observe(canvas, { attributes: true, attributeFilter: ['data-renderer'] })
+      change()
+    })
+    try {
+      const original = await draw(() => path.setAttribute('d', 'M40 100 Q180 10 330 110'))
+      const initial = calls
+      const moved = await draw(() => path.setAttribute('transform', 'translate(13.137 4.875)'))
+      const scaled = await draw(() => path.setAttribute('transform', 'scale(0.82 1.14)'))
+      const restored = await draw(() => path.removeAttribute('transform'))
+      const transformed = calls
+      const edited = await draw(() => path.setAttribute('d', 'M40 100 Q180 170 330 110'))
+      const attribute = calls
+      const styled = await draw(() => path.style.setProperty('d', 'path("M40 100 Q180 10 330 110")'))
+      return {
+        initial, transformed, attribute, css: calls,
+        moved: moved !== original, scaled: scaled !== moved, restored: restored === original,
+        edited: edited !== original, styled: styled === original,
+      }
+    } finally {
+      SVGGeometryElement.prototype.getPointAtLength = sample
+    }
+  })
+  expect(result.initial).toBeGreaterThan(0)
+  expect(result.transformed).toBe(result.initial)
+  expect(result.attribute).toBeGreaterThan(result.transformed)
+  expect(result.css).toBeGreaterThan(result.attribute)
+  expect(result).toMatchObject({ moved: true, scaled: true, restored: true, edited: true, styled: true })
+})

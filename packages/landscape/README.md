@@ -55,7 +55,7 @@ Test after the service worker takes control. Load a scene online, switch to offl
 
 [Open the motion benchmark](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Five switches isolate different workloads.
 
-- **Travel** moves the figures. Even a translation changes the field and the positions in the distance atlas.
+- **Travel** moves the figures. A translation changes the field and the positions in the distance atlas. SVG contours reuse local samples across transforms until the effective path data changes.
 - **Shape** stretches and compresses the contours around their centres.
 - **Elevation** changes the height or depth of each figure.
 - **Orbit** moves the lamps along the contours.
