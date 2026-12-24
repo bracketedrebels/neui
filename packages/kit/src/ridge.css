@@ -1,0 +1,100 @@
+@property --neui-gap-padding { syntax: "<length>"; inherits: true; initial-value: 9px }
+@property --neui-band { syntax: "<length> | auto"; inherits: true; initial-value: auto }
+@property --neui-caret-y { syntax: "<length>"; inherits: false; initial-value: 0px }
+
+.neui-ridge {
+  @apply relative flex flex-col;
+  min-width: 0;
+  --_inner: var(--neui-row-radius, 24px);
+  --_radius: var(--neui-radius, calc(var(--_inner) + var(--neui-inset, 11px)));
+  border-radius: var(--_radius);
+  --ls-elevation: var(--neui-depth, -0.8);
+  --ls-width: var(--neui-width, 2px);
+  --ls-edge: var(--neui-edge, 48%);
+  --ls-bevel: 1px;
+}
+.neui-ridge:has(.neui-choice, .neui-choice-search) { --_inner: var(--neui-choice-radius, 32px) }
+.neui-ridge:has(> header .neui-caption) { border-top-left-radius: 0 }
+.neui-ridge:has(> header .neui-caption):has(> footer .neui-pill) {
+  border-bottom-right-radius: min(var(--_radius), calc(var(--neui-pill-radius, 12px) + var(--neui-inset, 11px)));
+}
+
+.neui-ridge {
+  --ls-lamp-1-w: var(--neui-light-width, 1.5px);
+  --ls-lamp-2-w: var(--neui-light-width, 1.5px);
+  --ls-lamp-1-offset: calc(var(--neui-light-width, 1.5px) - var(--neui-width, 2px));
+  --ls-lamp-1-color: var(--neui-core, #ffca8a);
+  --ls-lamp-2-color: var(--neui-core, #ffca8a);
+  --ls-lamp-1-r: var(--neui-light-radius, 24px);
+  --ls-lamp-2-r: var(--neui-light-radius, 24px);
+  --ls-lamp-1-power: calc(var(--neui-focus-active, 0) * var(--neui-focus-strength, 1.6));
+  --ls-lamp-2-power: calc(var(--neui-focus-active, 0) * var(--neui-focus-strength, 1.6));
+  transition-property: --ls-lamp-1-at, --ls-lamp-2-at, --ls-lamp-1-len, --ls-lamp-2-len, --ls-lamp-1-power, --ls-lamp-2-power;
+  transition-duration: var(--neui-focus-duration, 180ms);
+  transition-timing-function: ease-out;
+}
+/* The positive normal of a clockwise box points into the field. */
+:where(.neui-surface[data-theme="dark"]) {
+  --ls-bounce: 0;
+  --neui-light-radius: 44px;
+}
+:where(.neui-surface[data-theme="dark"]) .neui-ridge {
+  --ls-lamp-1-in: 0%;
+  --ls-lamp-2-in: 0%;
+  --ls-lamp-1-out: 100%;
+  --ls-lamp-2-out: 100%;
+  --ls-lamp-1-soft: 0%;
+  --ls-lamp-2-soft: 0%;
+}
+
+.neui-ridge:has(> header .neui-caption) { margin-top: var(--_neui-tip, 0px) }
+.neui-ridge > header:has(.neui-caption) { margin-top: calc(-1 * var(--_neui-tip, 0px)) }
+.neui-ridge :is(input,textarea,button) { scroll-margin-block: 12px }
+
+/* Only focus changes should ease. Follow a moving contour immediately. */
+.neui-ridge[data-neui-resizing] {
+  transition-property: --ls-lamp-1-power, --ls-lamp-2-power;
+}
+.neui-ridge > :is(header, footer) {
+  flex: none;
+  padding-inline: var(--neui-inset, 11px);
+}
+.neui-ridge > header:not(:has(.neui-caption)) { padding-top: var(--neui-inset, 11px) }
+.neui-caption {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: fit-content;
+  margin-inline-start: calc(-1 * var(--neui-inset, 11px));
+  max-width: calc(100% + 2 * var(--neui-inset, 11px) - var(--_radius) - var(--neui-gap-padding) - 4px);
+  margin-bottom: var(--neui-inset, 11px);
+  text-box: trim-end cap alphabetic;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.neui-ridge > footer {
+  display: flex;
+  flex-flow: row-reverse wrap-reverse;
+  align-items: end;
+  gap: 0 var(--neui-inset, 11px);
+  padding-bottom: max(0px, var(--neui-inset, 11px) - var(--neui-pill-inset, 10px));
+  min-height: 12px;
+}
+.neui-ridge > :not(header, footer) {
+  min-width: 0;
+  padding-inline: var(--neui-inset, 11px);
+}
+.neui-ridge > .neui-row {
+  margin-inline: var(--neui-inset, 11px);
+  width: auto;
+}
+.neui-ridge[data-neui-outside] { --ls-enabled: off }
+.neui-ridge:not(.ls) { outline: 1px solid var(--neui-channel) }
+
+@media (prefers-reduced-motion: reduce) { .neui-ridge { transition: none } }
+@media (forced-colors: active) {
+  .neui-ridge { outline: 1px solid CanvasText; --ls-elevation: 0 }
+  .neui-caption { background: Canvas }
+}

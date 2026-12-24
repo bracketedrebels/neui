@@ -196,6 +196,17 @@ All keys below take the `--ls-` prefix. Set support and lamp values directly on 
 | end / shape | 0px / 0 | taper distance and profile from −3 to 3, positive reaches the plateau sooner |
 | end-scope | path | path uses the outermost tips, stroke uses each free tip and skips joins and loops |
 
+With `--ls-width: auto`, each side follows its own CSS border width. Each corner follows its horizontal and vertical radii, scaled together when they overlap. Width interpolates clockwise along the rounded corner by arc length. The existing `--ls-shape` controls both free ends and corner transitions. Zero is linear, positive approaches the next side sooner and negative holds the previous width longer. A square corner has no transition interval. An explicit `--ls-width` sets one band width for the entire path.
+
+```css
+.sample {
+  border: solid transparent;
+  border-width: 4px 16px 8px 0;
+  border-radius: 0 48px 24px 12px / 0 32px 16px 12px;
+  --ls-shape: 1;
+}
+```
+
 Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path length. Moves add no distance. A closed track wraps and an open track clips.
 
 | Lamp key | First / second | Effect |

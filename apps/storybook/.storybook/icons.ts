@@ -1,3 +1,4 @@
+import { fieldIcons, fieldMotion } from '@neui-tools/kit/vite'
 import { icons as heroicons } from '@iconify-json/heroicons'
 import { icons as lucide } from '@iconify-json/lucide'
 import { iconify } from '@neui-tools/icons-iconify'
@@ -9,10 +10,11 @@ import { neuiIcons } from '@neui-tools/icons/vite'
 
 /** Configure the preview using only public package entry points. */
 export function previewIcons() {
-  return neuiIcons({ icons, presets: { default: { fallback: crossfade }, navigation, quiet: { fallback: shift } } })
+  return neuiIcons({ icons, presets: { default: { fallback: crossfade }, fields: fieldMotion, navigation, quiet: { fallback: shift } } })
 }
 
 const icons = defineIcons({
+  ...fieldIcons,
   ...iconify(heroicons, { prefix: 'heroicons', names: ['play-solid', 'home-solid'] }),
   ...iconify(lucide, { prefix: 'lucide', names: ['pause', 'camera', 'bike'] }),
   mark: svg('<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><rect x="4" y="15" width="16" height="6"/></svg>'),

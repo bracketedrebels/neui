@@ -1,0 +1,45 @@
+import { expect, test, vi } from 'vitest'
+import type { FrameContext } from '@neui-tools/landscape'
+import { scrollTimeline } from './timeline.js'
+
+test('anchors each submission to its own sample and updates the scroll range without a new animation', () => {
+  const root = document.createElement('main')
+  const source = { scrollTop: 80, scrollHeight: 1600, clientHeight: 600 }
+  const canvas = document.createElement('canvas')
+  const cancel = vi.fn()
+  const setKeyframes = vi.fn()
+  const animate = vi.fn(() => ({ cancel, effect: { setKeyframes } }))
+  Object.assign(canvas, { animate })
+  Object.defineProperty(document, 'scrollingElement', { value: source, configurable: true })
+  vi.stubGlobal('ScrollTimeline', class {})
+  try {
+    const plugin = scrollTimeline(root)
+    const sample = () => {
+      const frame: FrameContext = { canvas, bounds: new DOMRect(8, -20, 300, 600), start: performance.now() }
+      const origin = plugin.beforeMeasure!(frame, frame.bounds)!
+      expect(origin).toEqual({ left: 8, top: 0 })
+      return () => plugin.afterRender!({ frame, origin, renderer: 'CPU', boxes: 1, ms: 1, reused: false })
+    }
+    const first = sample()
+    source.scrollTop = 140
+    first()
+    expect(animate).toHaveBeenCalledWith([{ translate: '0 80px' }, { translate: '0 -920px' }], expect.anything())
+    source.scrollHeight += 120
+    sample()()
+    sample()()
+    expect(setKeyframes).toHaveBeenCalledExactlyOnceWith([{ translate: '0 140px' }, { translate: '0 -980px' }])
+    source.scrollHeight = source.clientHeight
+    sample()()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    source.scrollHeight = 1720
+    sample()()
+    const pending = sample()
+    plugin.dispose()
+    pending()
+    expect(animate).toHaveBeenCalledTimes(2)
+    expect(cancel).toHaveBeenCalledTimes(2)
+  } finally {
+    Reflect.deleteProperty(document, 'scrollingElement')
+    vi.unstubAllGlobals()
+  }
+})

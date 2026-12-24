@@ -3,6 +3,7 @@
 From a Vite application with a local package.json, using Node.js 24+ and npm:
 
 ```sh
+npx @neui-tools/cli add kit
 npx @neui-tools/cli add i18n
 npx @neui-tools/cli add leaving landscape focus-tracker
 npx @neui-tools/cli add icons
@@ -11,6 +12,8 @@ npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
 ```
 
 Names can be combined in any order. npm installs i18n as a development dependency and the other utilities as application dependencies. In an npm workspace, run the command in the application directory so npm updates its manifest and the root lockfile.
+
+For form controls, use `add kit` on its own. It registers the combined field plugin and imports its Tailwind stylesheet. For existing Icons or Landscape configurations use the [composition options](https://bracketedrebels.github.io/neui/?path=/docs/utilities-kit--docs) to keep one instance of each plugin.
 
 The installer registers the selected Vite plugins. For i18n it enables the TypeScript editor plugin and global marker. For Icons it seeds the local utility sheet, which Vite refreshes from your registry. The optional transition packages only add dependencies. For Leaving and Landscape it adds imports to the Tailwind v4 stylesheet. Shared and ambiguous configurations receive manual instructions. Run the command again to complete an interrupted installation.
 

@@ -176,7 +176,7 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
       g.z = elevation(el, g.z)
       g.whole = wholePath(read)
       g.end = Math.max(0, parseFloat(read('end')) || 0)
-      g.shape = g.end ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
+      g.shape = g.end || g.turns ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
       g.lamps = lamps(read, g.width)
       g.bevel = Math.max(0, parseFloat(read('bevel')))
       g.edge = Math.max(0, parseFloat(read('edge')) / 100)
@@ -193,7 +193,7 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
       if (!g) continue
       if (g.closed || (base.closed && g.whole)) {
         g.end = 0
-        g.shape = 0
+        if (!g.turns) g.shape = 0
       }
       items.push(g)
       snapshot.push({ el: g.el, g })
@@ -204,8 +204,9 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
     state.key = key
     state.reused = key === previousKey
     if (state.reused) return of({ ...state, fields: last, raw: last, fallback: false, elapsed: 0 })
-    const input = items.map(({ segments, width, z, end, shape, L, paths, whole }) => ({
+    const input = items.map(({ segments, width, turns, z, end, shape, L, paths, whole }) => ({
       segments,
+      turns,
       width,
       z,
       end,
@@ -337,7 +338,7 @@ function lamps(read, width) {
       r: Math.max(1, num('r')),
       in: pct('in'),
       out: pct('out'),
-      soft: Math.max(0.001, pct('soft')),
+      soft: pct('soft'),
       offset: (n === 1 ? -1 : 1) * ((width - w) / 2 + num('offset')),
     }
   })

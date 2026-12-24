@@ -80,6 +80,7 @@ uniform vec4 grid;
 uniform vec2 extent,texels;
 uniform vec4 lamp,lightColor;
 uniform float softness;
+uniform int lampIndex;
 out vec4 emitter,axis,flux,params;
 ${segmentLookup()}
 ${endProfile()}
@@ -108,18 +109,26 @@ void main(){
  vec2 center=line.xy+tangent*(s-arc.y);
  vec4 cfg=texelFetch(meta,ivec2(7,item),0);
  vec4 support=texelFetch(meta,ivec2(2,item),0);
+ float offset=lamp.w;
  int k=2*(int(cfg.z)+(visibleRun<0?int(arc.z):visibleRun));
  vec4 bounds=cfg.w<0.?vec4(0.,L,1.,1.):texelFetch(meta,ivec2(k%8,count+k/8),0);
+ if(support.x<0.){
+  float w=borderWidth(s,int(cfg.z),cfg.y);
+  float lw=texelFetch(meta,ivec2(3+2*lampIndex,item),0).z;
+  offset+=(lampIndex==0?-1.:1.)*(max(0.,w-lw)+support.x+lw)*.5;
+  support.x=w;
+  if(w<=0.)weight=0.;
+ }
  float fade=taper(s,bounds,cfg.xy);
  float z=support.y*fade,energy=weight*fade*lightColor.a;
  if(count>1&&support.y>0.){
   float height=(textureLod(field,(center/3.+.5)/vec2(textureSize(field,0)),0.).r-.5)*32.;
   energy*=1.-smoothstep(.025,.35,height-z);
  }
- emitter=vec4(center+lamp.w*normal,z,lamp.x);
+ emitter=vec4(center+offset*normal,z,lamp.x);
  axis=vec4(normal,lamp.yz);
  flux=vec4(lightColor.rgb,energy);
- params=vec4(softness,clamp(-z/max(1.,support.x*.5),0.,1.),support.x*.5,lamp.w);
+ params=vec4(softness,clamp(-z/max(1.,support.x*.5),0.,1.),support.x*.5,offset);
  vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
  gl_Position=vec4((emitter.xy+corner*emitter.w)/(extent*.5)-1.,0.,1.);
 }`
@@ -136,7 +145,7 @@ void main(){
  float r=length(d),t=r/emitter.w;
  if(t>=1.)discard;
  float dir=dot(d,axis.xy)/max(r,1.);
- float side=mix(axis.z,axis.w,smoothstep(-params.x,params.x,dir));
+ float side=mix(axis.z,axis.w,params.x>0.?smoothstep(-params.x,params.x,dir):step(0.,dir));
  float power=flux.a*side*(1.-t)*(1.-t)/(1.+2.*t*t);
  vec3 m=surface(p),N=normalize(vec3(-m.yz,1.));
  vec3 L=normalize(vec3(-d,emitter.z+response.y-m.x)+vec3(0.,0.,.001));
@@ -290,6 +299,30 @@ void main(){
   }
   float sd=q.x,s=q.y,w=support.x*.5,z=support.y,sharp=support.z,bevelWidth=support.w,L=tile.z;
 
+  if(w<0.){
+   w=borderWidth(s,base,profile.y)*.5;
+   // Same diagonal as borderSample. A cut at the vertex stays a free tip.
+   vec2 axis=vec2(0.,1.);
+   for(int i=0;i<4;i++){
+    vec4 turn=limits(2*base-4+i);
+    float at=i==3&&s<L*.5?0.:turn.x;
+    float delta=s-at;
+    if(turn.x==turn.y&&abs(delta)<=max(turn.z,turn.w)*.5+2.&&
+       at>=strokeData.x&&at<=strokeData.y&&
+       !(at==strokeData.x&&strokeData.z>0.)&&!(at==strokeData.y&&strokeData.w>0.)){
+     vec2 next=vec2(-axis.y,axis.x);
+     float a=dot(q.zw,axis)*sd+max(0.,delta);
+     float b=dot(q.zw,next)*sd+max(0.,-delta);
+     bool prev=a*turn.w<b*turn.z;
+     sd=prev?a:b;
+     q.zw=prev?axis:next;
+     w=(prev?turn.z:turn.w)*.5;
+     break;
+    }
+    axis=vec2(-axis.y,axis.x);
+   }
+  }
+  if(w<=0.)continue;
   float fade=taper(s,rangeData,profile);
   float d=abs(sd)-w;
   vec2 normal=q.zw*(sd<0.?-1.:1.);
@@ -363,7 +396,9 @@ void main(){
    float ds=max(max(0.,-u),u-lamp.y);
    if(tile.w>.5){u=fract(u);ds=min(max(0.,u-lamp.y),1.-u);}
    ds=ds*L+lampCoord.y;
-   float delta=lampCoord.x-rgb.w,lw=lamp.z;
+   float lw=min(lamp.z,2.*w);
+   if(support.x<0.)rgb.w+=(i==0?-1.:1.)*(2.*w-lw+support.x+lamp.z)*.5;
+   float delta=lampCoord.x-rgb.w;
    float dist=length(vec2(delta,ds));
    float coverageLight=smoothstep(-radius,radius,.5*lw-dist)
                       -smoothstep(-radius,radius,-.5*lw-dist);
@@ -430,12 +465,24 @@ function endProfile() {
  return min(rangeData.z!=0.?s-rangeData.x-min(0.,rangeData.z):1e20,
             rangeData.w!=0.?rangeData.y-s-min(0.,rangeData.w):1e20);
 }
-float taper(float s,vec4 rangeData,vec2 profile){
- if(profile.x<=0.)return 1.;
- float u=clamp(tipDistance(s,rangeData)/profile.x,0.,1.);
+float transitionAt(float u,vec2 profile){
  if(profile.y==0.||u<=0.||u>=1.)return u;
  float n=exp2(abs(profile.y));
  return profile.y>0.?pow(max(0.,1.-pow(1.-u,n)),1./n):1.-pow(max(0.,1.-pow(u,n)),1./n);
+}
+float taper(float s,vec4 rangeData,vec2 profile){
+ if(profile.x<=0.)return 1.;
+ return transitionAt(clamp(tipDistance(s,rangeData)/profile.x,0.,1.),profile);
+}
+float borderWidth(float s,int base,float shape){
+ vec4 turn=vec4(0.);
+ for(int i=0;i<4;i++){
+  int k=2*base-4+i;
+  turn=texelFetch(meta,ivec2(k%8,count+k/8),0);
+  if(s<turn.x)return turn.z;
+  if(s<turn.y)return mix(turn.z,turn.w,transitionAt((s-turn.x)/(turn.y-turn.x),vec2(0.,shape)));
+ }
+ return turn.w;
 }
 `
 }

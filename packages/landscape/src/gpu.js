@@ -148,7 +148,7 @@ function renderer(target, lock) {
   gl.vertexAttribDivisor(0, 1)
   gl.bindVertexArray(null)
   const depth = gl.createRenderbuffer()
-  let lastField, atlas, grid, atlasKey, lightKey, bounceKey, filterKey, segmentKey
+  let lastField, lastWidth, lastHeight, atlas, grid, atlasKey, lightKey, bounceKey, filterKey, segmentKey
   function draw(ctx, fields, items, scene, W, H) {
     const { sun, angle, sunColor, amp, spec, lift, filter } = scene
     const w = ctx.canvas.width,
@@ -174,7 +174,9 @@ function renderer(target, lock) {
       B = upload(4, bw, bh),
       tmp = upload(5, bw, bh),
       filtered = upload(6, bw, bh)
-    if (lastField !== fields) {
+    if (lastField !== fields || lastWidth !== W || lastHeight !== H) {
+      lastWidth = W
+      lastHeight = H
       const fw = Math.ceil(W / step) + 1,
         fh = Math.ceil(H / step) + 1
       const surface = upload(0, fw, fh)
@@ -302,8 +304,9 @@ function renderer(target, lock) {
         if (!needsAtlas(g)) return
         const { first } = atlas.tiles[index++]
         gl.uniform1i(loc.item, item)
-        for (const lamp of g.lamps) {
+        for (const [index, lamp] of g.lamps.entries()) {
           if (!lamp.power) continue
+          gl.uniform1i(loc.lampIndex, index)
           gl.uniform4f(loc.lamp, lamp.r, lamp.in, lamp.out, lamp.offset)
           gl.uniform4f(loc.lightColor, ...lamp.color, lamp.power)
           gl.uniform1f(loc.softness, lamp.soft)

@@ -1,0 +1,77 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import * as Stories from './Kit.stories'
+
+<Meta of={Stories} />
+
+<h1 className="guide-title">Kit</h1>
+
+The application owns all markup. CSS styles direct children. Hooks expose behavior and never add nodes.
+
+## Installation
+
+In an application with Vite and Tailwind CSS 4, run the following command next to package.json.
+
+```sh
+npx @neui-tools/cli add kit
+```
+
+## Notification preferences
+
+[Open the full form](./iframe.html?id=utilities-kit--form&viewMode=story)
+
+Expand the first field and scroll through 144 projects. Select another project, search for a different one and press Escape. Reopen to see selected items first. The next field can promote one of them to the top of the digest. The example uses Russian UI copy and keeps changes in memory.
+
+<iframe title="Interactive notification preferences" src="./iframe.html?id=utilities-kit--form&viewMode=story" style={{width: '100%', height: 'min(80dvh, 760px)', border: 0, borderRadius: 16}} />
+
+## Native Ridge
+
+The form supplies one canvas to Landscape. The section supplies one full-height contour. The header and footer scroll with the rows. The caption baseline sits on the top edge of the opening.
+
+```html
+<section class="neui-ridge" aria-labelledby="projects-label">
+  <header><span class="neui-caption" id="projects-label">Проекты в сводке</span></header>
+  <label class="neui-row neui-focus-trackable"><input type="checkbox" name="project" value="a">Атлас</label>
+  <label class="neui-row neui-focus-trackable"><input type="checkbox" name="project" value="b">Вектор</label>
+  <footer><button type="reset" class="neui-pill neui-focus-trackable">Сбросить</button></footer>
+</section>
+```
+
+[Open 144 direct rows](./iframe.html?id=utilities-kit--frame&viewMode=story)
+
+## Controlled choices
+
+The application renders the labels, search box, submit values and footer. Attach the returned refs to your own elements. Keep a sizing row for equal-height virtual choices and position rows by index.
+
+```tsx
+import { useChoice } from '@neui-tools/kit'
+
+const options = [['a', 'Атлас'], ['b', 'Вектор']] as const
+const { selection, choose } = useChoice({
+  options, selected, onChange, multiple: true, presentation: 'inline',
+})
+```
+
+## ScrollTimeline
+
+[Compare the same form without compensation](./iframe.html?id=utilities-kit--form&viewMode=story&timeline=off)
+
+The example uses a fixed viewport canvas at top zero outside the observed root. Reserve its CSS `translate` for the plugin. The browser moves the last submitted image by the difference between the measured and current document offsets. The buffer stays viewport-sized. A fast swipe can expose an unpainted strip until the next submission.
+
+Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
+
+## Existing renderers
+
+Configure the Vite plugin with `auto: false` for explicit mounting. Include `gap()` when configuring Landscape separately.
+
+```ts
+import { mountKit, scrollTimeline } from '@neui-tools/kit/dom'
+import { mountLandscape } from '@neui-tools/landscape'
+
+const release = mountKit(document)
+const scroll = scrollTimeline(root)
+const scene = mountLandscape(root, { canvas, plugins: [scroll] })
+// On teardown
+scene.dispose()
+scroll.dispose()
+release()
+```

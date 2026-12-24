@@ -10,7 +10,8 @@ export function geometry(el, read, origin) {
   const src = read('source'),
     kind = src === 'auto' ? (el instanceof SVGPathElement ? 'path' : 'shape') : src
   const method = read('text-method'),
-    border = Math.max(...['Top', 'Bottom', 'Left', 'Right'].map((s) => num(c['border' + s + 'Width'])))
+    borders = ['Top', 'Right', 'Bottom', 'Left'].map((s) => num(c['border' + s + 'Width'])),
+    border = Math.max(...borders)
   const width = read('width'),
     stroke = c.stroke !== 'none' ? num(c.strokeWidth) : 0
   const fallback = kind === 'shape' ? border : kind === 'path' ? stroke : 0
@@ -28,11 +29,11 @@ export function geometry(el, read, origin) {
         method,
         b.width,
         b.height,
-        border,
+        ...borders,
         ...corners,
         c.font,
         c.letterSpacing,
-        el.textContent,
+        kind === 'text' ? el.textContent : null,
         el.getAttribute('d'),
         c.d,
       ])
@@ -40,40 +41,39 @@ export function geometry(el, read, origin) {
   if (kind === 'shape' && shared.has(key)) local = shared.get(key)
   if (local?.key !== key) {
     const dots = new Set()
-    let d, box
+    let d, box, shape
     if (pathData !== null) d = pathData
     else if (kind === 'text') {
       if (el.children.length || !el.textContent.trim()) return
       d = text.textPath(el, method, dots)
     } else {
-      const inset = Math.min(border, b.width, b.height) / 2
-      const radii = normalizedRadii(b.width, b.height, corners, inset)
-      d = rounded(b.width, b.height, radii, inset)
-      const radius = radii[0][0]
-      if (radii.every(([x, y]) => x === radius && y === radius))
-        box = [b.width / 2 - inset, b.height / 2 - inset, radius]
+      shape = borderPath(b.width, b.height, corners, borders)
+      d = shape.d
+      box = shape.box
     }
-    const parts = []
-    // Prefix relative moves with the previous pen position. The synthetic M adds no length.
-    let pen = { x: 0, y: 0 }
-    for (const raw of d.split(/(?=[Mm])/)) {
-      const path = raw.trim()
-      if (!path) continue
-      probe.setAttribute('d', path[0] === 'm' ? 'M' + pen.x + ' ' + pen.y + ' ' + path : path)
-      const L = probe.getTotalLength(),
-        n = Math.ceil(L / 1.35)
-      if (!Number.isFinite(L)) continue
-      pen = probe.getPointAtLength(L)
-      if (!L || L > 18000) continue
-      if (kind === 'path' && sampleCubic(path, n, parts)) continue
-      let prev = probe.getPointAtLength(0)
-      for (let i = 1; i <= n; i++) {
-        const pt = probe.getPointAtLength((i * L) / n)
-        parts.push([prev.x, prev.y, pt.x, pt.y, dots.has(path)])
-        prev = pt
+    const parts = shape?.parts ?? []
+    if (!shape) {
+      // Prefix relative moves with the previous pen position. The synthetic M adds no length.
+      let pen = { x: 0, y: 0 }
+      for (const raw of d.split(/(?=[Mm])/)) {
+        const path = raw.trim()
+        if (!path) continue
+        probe.setAttribute('d', path[0] === 'm' ? 'M' + pen.x + ' ' + pen.y + ' ' + path : path)
+        const L = probe.getTotalLength(),
+          n = Math.ceil(L / 1.35)
+        if (!Number.isFinite(L)) continue
+        pen = probe.getPointAtLength(L)
+        if (!L || L > 18000) continue
+        if (kind === 'path' && sampleCubic(path, n, parts)) continue
+        let prev = probe.getPointAtLength(0)
+        for (let i = 1; i <= n; i++) {
+          const pt = probe.getPointAtLength((i * L) / n)
+          parts.push([prev.x, prev.y, pt.x, pt.y, dots.has(path)])
+          prev = pt
+        }
       }
     }
-    local = { key, d, parts, box }
+    local = { key, d, parts, box, turns: shape?.turns }
     cache.set(el, local)
     if (kind === 'shape') {
       if (shared.size >= 100) shared.delete(shared.keys().next().value)
@@ -83,7 +83,7 @@ export function geometry(el, read, origin) {
   let L = 0
   const m = kind === 'path' && el.getScreenCTM ? el.getScreenCTM() : new DOMMatrix().translate(b.left, b.top)
   if (!m) return
-  const geomKey = JSON.stringify([local.d, m.a, m.b, m.c, m.d, m.e - origin.left, m.f - origin.top])
+  const geomKey = JSON.stringify([kind, local.d, local.turns, !!(width && width !== 'auto'), m.a, m.b, m.c, m.d, m.e - origin.left, m.f - origin.top])
   const prior = transformed.get(el)
   const segments = prior?.geomKey === geomKey ? prior.segments : []
   if (segments.length) L = prior.L
@@ -112,6 +112,7 @@ export function geometry(el, read, origin) {
     segments,
     L,
     width: size,
+    turns: width && width !== 'auto' ? undefined : local.turns,
     z: num(read('elevation')),
     kind,
     from:
@@ -126,43 +127,71 @@ const cache = new WeakMap(),
   shared = new Map()
 const num = (x) => parseFloat(x) || 0
 const transformed = new WeakMap()
-function normalizedRadii(w, h, corners, inset) {
-  const rad = corners.map((v) => {
-    let [x, y = x] = v.split(' ')
-    return [num(x) * (x.endsWith('%') ? w / 100 : 1), num(y) * (y.endsWith('%') ? h / 100 : 1)]
+// Use the four CSS border centrelines. The exposed path and the sampled
+// segments share their tangent points, including corners with zero radius.
+export function borderPath(w, h, corners, widths) {
+  const [top, right, bottom, left] = widths.map(v => v / 2)
+  const l = left, r = w - right, t = top, b = h - bottom
+  const rad = corners.map(value => {
+    const [x, y = x] = value.trim().split(/\s+(?![^()]*\))/)
+    return [length(x, w), length(y, h)]
   })
-  const [a, b, c, d] = rad,
-    k = Math.min(1, w / (a[0] + b[0]), w / (c[0] + d[0]), h / (a[1] + d[1]), h / (b[1] + c[1]))
-  for (const p of rad) {
-    for (let i = 0; i < 2; i++) p[i] = Math.max(0, p[i] * k - inset)
-    if (!p[0] || !p[1]) p.fill(0)
+  // CSS scales all radii by a common factor when any edge overflows.
+  const scale = Math.min(1, w / (rad[0][0] + rad[1][0]), w / (rad[2][0] + rad[3][0]),
+    h / (rad[0][1] + rad[3][1]), h / (rad[1][1] + rad[2][1]))
+  rad.forEach((v, i) => {
+    v[0] = Math.max(0, v[0] * scale - (i === 0 || i === 3 ? left : right))
+    v[1] = Math.max(0, v[1] * scale - (i < 2 ? top : bottom))
+    if (!v[0] || !v[1]) v.fill(0)
+  })
+  // A small radius may have collapsed after the independent insets.
+  const fit = Math.min(1, (r-l) / (rad[0][0]+rad[1][0]), (r-l) / (rad[2][0]+rad[3][0]),
+    (b-t) / (rad[0][1]+rad[3][1]), (b-t) / (rad[1][1]+rad[2][1]))
+  if (fit < 1) for (const v of rad) { v[0] *= fit; v[1] *= fit }
+  const uniform = widths.every(n => n === widths[0])
+  const radius = rad[0][0]
+  const box = uniform && rad.every(([x,y]) => x === radius && y === radius)
+    ? [(r-l)/2, (b-t)/2, radius] : undefined
+  let x = l + rad[0][0], y = t, total = 0
+  let d = 'M' + x + ' ' + y
+  const parts = [], turns = []
+  function line(X, Y) {
+    const len = Math.hypot(X - x, Y - y)
+    if (len > 1e-5) {
+      parts.push([x, y, X, Y, false])
+      total += len
+    }
+    x = X
+    y = Y
   }
-  return rad
+  function corner(i, cx, cy, dx, dy) {
+    const [rx, ry] = rad[i]
+    line(cx + dx * rx, cy + dy * ry)
+    d += (dx ? 'V' + y : 'H' + x)
+    const start = total
+    if (rx && ry) {
+      const radius = Math.max(rx, ry)
+      const n = Math.min(18000, Math.ceil(Math.max(Math.PI * radius / 2.7, Math.sqrt(Math.PI ** 3 * radius / 0.48))))
+      for (let j = 1; j < n; j++) {
+        const a = j * Math.PI / (2 * n)
+        line(cx + rx * (dx * Math.cos(a) - dy * Math.sin(a)), cy + ry * (dy * Math.cos(a) + dx * Math.sin(a)))
+      }
+      line(cx - dy * rx, cy + dx * ry)
+      d += 'A' + rx + ' ' + ry + ' 0 0 1 ' + x + ' ' + y
+    }
+    turns.push([start, total, widths[(i+3)%4], widths[i]])
+  }
+  corner(1, r-rad[1][0], t+rad[1][1], 0, -1)
+  corner(2, r-rad[2][0], b-rad[2][1], 1, 0)
+  corner(3, l+rad[3][0], b-rad[3][1], 0, 1)
+  corner(0, l+rad[0][0], t+rad[0][1], -1, 0)
+  return { d: d + 'Z', parts: total > 18000 ? [] : parts, box, turns: uniform ? undefined : turns }
 }
 
-function rounded(w, h, [a, b, c, d], inset) {
-  const l = inset,
-    r = w - l,
-    t = l,
-    B = h - l
-  const arc = (p, x, y) => (p[0] ? 'A' + p.join(' ') + ' 0 0 1 ' + x + ' ' + y : 'L' + x + ' ' + y)
-  return (
-    'M' +
-    (l + a[0]) +
-    ' ' +
-    t +
-    'H' +
-    (r - b[0]) +
-    arc(b, r, t + b[1]) +
-    'V' +
-    (B - c[1]) +
-    arc(c, r - c[0], B) +
-    'H' +
-    (l + d[0]) +
-    arc(d, l, B - d[1]) +
-    'V' +
-    (t + a[1]) +
-    arc(a, l + a[0], t) +
-    'Z'
-  )
+// Computed lengths may retain a percentage and an absolute term in calc().
+function length(value, size) {
+  let result = 0
+  for (const [, sign, n, unit] of value.matchAll(/([+-]?)\s*([\d.]+)(px|%)/g))
+    result += (sign === '-' ? -1 : 1) * Number(n) * (unit === '%' ? size / 100 : 1)
+  return Math.max(0, result)
 }
