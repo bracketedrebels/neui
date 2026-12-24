@@ -25,7 +25,14 @@ try {
     const [{ filename }] = JSON.parse(run(new URL('../../../', import.meta.url), 'npm', 'pack',
       '--workspace', '@neui-tools/' + name, '--json', '--silent', '--pack-destination', root))
     run(dir, 'tar', '-xf', join(root, filename), '--strip-components=1')
-    assert.equal(json('packages/' + name + '/package.json').neui?.install?.version, 1, name)
+    const path = 'packages/' + name + '/package.json'
+    const packed = json(path)
+    assert.equal(packed.neui?.install?.version, 1, name)
+    // npm runs prepare on linked workspaces, unlike registry tarballs which already contain the build.
+    if (packed.scripts?.prepare) {
+      delete packed.scripts.prepare
+      write(path, JSON.stringify(packed))
+    }
     rmSync(join(root, filename))
   }
   write('package.json', JSON.stringify({ private: true, workspaces: ['apps/*', 'packages/*'], devDependencies: { '@neui-tools/cli': 'file:' + archive } }))
