@@ -11,7 +11,7 @@ A border, a word or an SVG path can push a surface up or carve a groove into it.
 
 <LandscapeShowcase />
 
-Two lamps trace the same lettering. White light spills outward while a deep green light faces inward. Open **Tailwind classes** to copy the lighting and lettering settings. The outer element is the mounted scene root. The text uses Ubuntu Sans Thin with transparent ink.
+The label below the lettering shows which renderer drew the first frame on this device. Two lamps trace the same lettering. White light spills outward while a deep green light faces inward. Open **Tailwind classes** to copy the lighting and lettering settings. The outer element is the mounted scene root. The text uses Ubuntu Sans Thin with transparent ink.
 
 ## Installation
 
@@ -30,6 +30,29 @@ The CLI installs the dependency, registers `neuiLandscape()` in Vite and imports
 ```
 
 The default canvas follows the viewport. Supply a canvas with id `neui-landscape` to choose its position, size, stacking order and pointer behaviour in CSS. The examples below use manual mounting for independent scenes.
+
+## Renderer selection and loading
+
+The Vite client and manual mounts use the same checks. The first usable option wins. The `renderer` value in `onFrame` identifies the active renderer.
+
+1. **WebGPU** requires a secure context, an adapter and a device. Compute passes smooth the surface and calculate slopes. The GPU draws contours, direct light and reflections.
+2. **WebGL 2** keeps GPU relief and lighting when WebGPU is unavailable. It requires floating-point render targets (`EXT_color_buffer_float`).
+3. **Canvas 2D** draws relief in software with simpler lighting. Frame observers receive `CPU`.
+
+Vite builds separate chunks. A successful WebGPU start skips both fallback downloads. If the browser denies a device, the client can skip the WebGPU chunk entirely. A failed import or pipeline setup can trigger another download before the canvas acquires its context. After device loss, a WebGPU canvas needs a replacement device. Switching APIs requires a fresh canvas.
+
+Scenes share a WebGPU device and compiled pipelines. The membrane solver uses up to two workers per scene and can run locally if workers fail. When only the light moves, the renderer reuses the solved surface. Text loads its font and shaping code on demand.
+
+To check a production build, clear site data, disable the browser cache and reload with the Network panel open. Compare the requested scripts with the Vite build output. Shared modules can load alongside the selected renderer.
+
+### Offline use in a PWA
+
+The application owns the service worker. Precaching every JavaScript file downloads all three renderers during installation, even when the page requests only one.
+
+- **Minimise downloads.** Exclude renderer chunks from the precache and cache their versioned URLs on first use. A fallback that has never been cached may be unavailable offline.
+- **Guarantee a specific offline path.** Precache its renderer and shared dependencies with the app shell. Include the font and shaping assets for text scenes. Cache all renderers if the app must survive a change in GPU availability offline.
+
+Test after the service worker takes control. Load a scene online, switch to offline mode and reload. Repeat after an update to catch missing chunks. See [Workbox precaching](https://developer.chrome.com/docs/workbox/modules/workbox-precaching) and [runtime caching](https://developer.chrome.com/docs/workbox/caching-resources-during-runtime).
 
 ## Geometry from the DOM
 
@@ -163,8 +186,6 @@ Use `tw:ls tw:ls-elevation-vm4` for the groove and `tw:ls tw:ls-elevation-v3` fo
 
 Set `auto: false` on the Vite plugin. Keep the canvas outside the observed root and align their CSS rectangles. Dispose each scene when it leaves the page.
 
-Vite splits the renderers into asynchronous modules. The injected client and manual mounts use the same selection logic. On a secure origin, the client requests a WebGPU adapter and device before importing the WebGPU renderer. If unavailable, it checks WebGL 2 with floating-point render targets, then falls back to Canvas 2D with simpler lighting. A failed initialization can load a fallback chunk. Scenes share a device and compiled pipelines. The membrane solver still runs in workers.
-
 Mounting returns immediately. To show a loading indicator, set `auto: false`, supply your own status element and hide it in the first `onFrame` callback. Keep the content accessible if initialization fails. The reported renderer is `WebGPU`, `WebGL 2` or `CPU`.
 
 For direct GPU rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
@@ -174,6 +195,7 @@ import { mountLandscape } from '@neui-tools/landscape'
 
 const scene = mountLandscape(document.querySelector('.scene'), {
   canvas: document.querySelector('#overlay'),
+  onFrame: ({ renderer, reused }) => console.log(renderer, reused),
 })
 // After a layout change that does not resize a tracked element
 scene.invalidate()

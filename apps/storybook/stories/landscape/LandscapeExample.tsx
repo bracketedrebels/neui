@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
+import type { Frame } from '@neui-tools/landscape'
 import { mountLandscape } from '@neui-tools/landscape'
 import { scenes, choices, globalKeys, limits } from './scenes'
 import type { Example, Scene } from './scenes'
@@ -244,7 +245,8 @@ export function LandscapeExample({ example }: { example: Example }) {
 export function LandscapeShowcase() {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => observeScene(host.current!, canvas.current!), [])
+  const [renderer, setRenderer] = useState<Frame['renderer']>()
+  useEffect(() => observeScene(host.current!, canvas.current!, setRenderer), [])
   return (
     <section className="ls-lesson" aria-label="Writing with light" data-example="ink">
       <div className="ls-views ls-showcase">
@@ -261,6 +263,7 @@ export function LandscapeShowcase() {
   <span class="${lettering}">landscape</span>
 </div>`}</code></pre>
         </details>
+        <output aria-label="Active renderer">{renderer === 'CPU' ? 'Canvas 2D · CPU' : renderer}</output>
       </div>
     </section>
   )
@@ -278,7 +281,7 @@ const lettering = `ls ls-source-text ls-text-method-skeleton
     ls-lamp-2-span-full ls-lamp-2-power-[1.55] ls-lamp-2-color-[#000a01]
     ls-lamp-2-offset-[-2px] ls-lamp-2-in-[100%] ls-lamp-2-out-[0%] ls-lamp-2-soft-[1%]`
 
-function observeScene(root: HTMLElement, layer: HTMLCanvasElement, schedule?: () => void) {
+function observeScene(root: HTMLElement, layer: HTMLCanvasElement, schedule?: (renderer: Frame['renderer']) => void) {
   let sceneHandle: ReturnType<typeof mountLandscape> | undefined
   const observer = new IntersectionObserver(
     ([entry]) => {
@@ -287,7 +290,7 @@ function observeScene(root: HTMLElement, layer: HTMLCanvasElement, schedule?: ()
           canvas: layer,
           onFrame: ({ renderer }) => {
             layer.dataset.renderer = renderer
-            schedule?.()
+            schedule?.(renderer)
           },
         })
       } else if (sceneHandle) {

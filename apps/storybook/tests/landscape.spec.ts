@@ -13,6 +13,8 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   await expect(cards).toHaveCount(13)
   const ink = cards.first()
   await expect(ink.locator('[data-renderer]')).toBeAttached({ timeout: 15000 })
+  await expect(ink.getByLabel('Active renderer')).toHaveText('WebGL 2')
+  await expect(page.getByRole('heading', { name: 'Offline use in a PWA' })).toBeAttached()
   const word = ink.locator('.ls')
   await expect(word).toHaveText('landscape')
   await expect(ink.locator('input, select, button, .ls-lens')).toHaveCount(0)
