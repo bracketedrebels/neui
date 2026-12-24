@@ -35,37 +35,6 @@ The default canvas follows the viewport. Supply a canvas with id `neui-landscape
 
 The `ls` marker opts an element into tracking. The default source follows the element box or an SVG path. Set `--ls-source: text` on a single line of direct text. For outlines use `surface`. For a single stroke use `skeleton`. Text uses the bundled Ubuntu Sans Thin face. Match it in CSS and set text colour to transparent if only the relief should show.
 
-Scrolling forms can render recessed frames in narrow strips along their outlines. The automatic canvas retains identical frames, including a stationary outline around scrolling content. Supplied canvases repaint on invalidation.
-
-### Freeze a frame for native scrolling
-
-Register `freeze()` alongside `gap()` in the Vite modifier list. The modifier reads cap sizes from CSS before lighting and solving. It leaves the path and its arc distances intact. A layout binding can still shorten the visible contour with `--ls-inset-top` and `--ls-inset-bottom` before resolving the gap and lamps.
-
-Mark the shape with `ls ls-freeze` and set `--ls-freeze-top` and `--ls-freeze-bottom` to lengths that include the corner radii. The default for each is 0px, which leaves the shared renderer active. Reserve room for the wall and bevel with `--ls-freeze-pad` (4px by default). For example, a 26px corner and a 38px lower control can use the following style.
-
-```css
-.panel {
-  --ls-freeze-top: 26px;
-  --ls-freeze-bottom: 38px;
-  --ls-freeze-pad: 4px;
-  border-image: var(--ls-frame-sides, none) 0 fill / 26px 0 38px / 0 4px stretch;
-}
-```
-
-The automatic scene exposes three cached PNG images as CSS properties. Stretch the two-pixel `--ls-frame-sides` strip across the section. Place `--ls-frame-top` and `--ls-frame-bottom` on opaque sticky ends using background images, including the outer padding in their sizes. The application supplies this layout and can use pseudo-elements. No child canvases are required. The image policy must allow `data:`. The renderer reuses the images when only the scroll position or length of the straight sides changes.
-
-For inward light on a clockwise box, give both lamps `in: 0%`, `out: 100%` and `soft: 0%` using the numbered properties, for example `--ls-lamp-1-soft: 0%`. Here the positive path normal points into the box. A single lit analytic frame clips the combined halo at the outer lip so a curved lamp cannot spill around its corner. Set `--ls-bounce: 0` on the scene to disable the reflected pass.
-
-Lights stay on the scene canvas. Set `anchor-name: --ls-focus` on the focused control to carry its glow through native scrolling between renders. This requires CSS anchor positioning and a single illuminated shape. For a control pinned to an end, set `--ls-freeze-anchor: top` or `bottom` on the focus target. The overlay holds its pixel scale and reuses the glow when only the other end moves.
-
-All shapes must opt in and be disjoint recessed frames. Use equal circular radii with at most one gap on the top straight, or set a square top-left corner and wrap one gap across it. For example, `border-radius: 0 43px 23px 43px` lets the bottom-right follow a smaller control. Start the gap on the left straight and end it on the top straight. Keep both slices at least as tall as the larger radius, with the left cut and bevel inside the top slice.
-
-The last set of images stays associated with its element while it is off screen. Returning to the viewport reuses that material if the dimensions, cuts and lighting still match. Supplied canvases, unsupported shapes, samples larger than the drawing buffer and scenes requiring a joint pass use the shared renderer. Leaving this mode restores the previous image properties.
-
-The scene root dispatches `landscape:beforemeasure` just before reading layout. A binding can update stale insets here if a script scrolled the page in an earlier animation callback. Write only changed values to avoid scheduling redundant frames.
-
-Use `--ls-inset-top` and `--ls-inset-bottom` (both default to `0px`) to move the edges of a DOM contour inside its box. The browser keeps the original layout. Landscape measures the shorter perimeter before positioning cuts and lamps. Insets that consume the entire height hide the shape. SVG and text keep their own geometry.
-
 **Inspect a detail.** In the interactive examples below, tap anywhere in a scene or focus it and use the arrow keys. The green rectangle marks the region enlarged four times beside it. Use **Controls** to combine support, lamp and scene settings without losing your edits. Open **Live CSS** to see your changes. Each interactive example has its own canvas and reset button.
 
 <LandscapeExample example="support" />
@@ -84,6 +53,17 @@ The angle points toward the light source, clockwise from the top. At 315 degrees
 
 ## How a stroke ends
 
+With `--ls-width: auto`, each side follows its own CSS border width. Each corner follows its horizontal and vertical radii, scaled together when they overlap. Width interpolates clockwise along the rounded corner by arc length. The existing `--ls-shape` controls both free ends and corner transitions. Zero is linear, positive approaches the next side sooner and negative holds the previous width longer. A square corner has no transition interval. An explicit `--ls-width` sets one band width for the entire path.
+
+```css
+.sample {
+  border: solid transparent;
+  border-width: 4px 16px 8px 0;
+  border-radius: 0 48px 24px 12px / 0 32px 16px 12px;
+  --ls-shape: 1;
+}
+```
+
 End measures distance along the curve from its tips. Zero disables tapering. At shape zero the profile is linear. Positive values reach the plateau sooner. Negative values ease in slowly. Overlapping ends lower the peak. The filament stops at its own wall. Compare end at 0px, 6px and 76px. At zero the groove has a hard stop. On a ramp, the filament fades with the relief. Vary shape to see how quickly it fades.
 
 <LandscapeExample example="ends" />
@@ -101,11 +81,11 @@ Choose **Interval** to move a cut without changing the SVG. Try **Three gaps** a
 Register interval modifiers in your existing Vite plugin. Each name enables one independent cut per support.
 
 ```ts
-import { freeze, gap, neuiLandscape } from '@neui-tools/landscape/vite'
+import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
 
 neuiLandscape({
   entry: 'src/style.css',
-  modifiers: [freeze(), gap(), gap('gap-2'), gap('gap-3')],
+  modifiers: [gap(), gap('gap-2'), gap('gap-3')],
 })
 ```
 

@@ -45,35 +45,6 @@ const scene = mountLandscape(document.querySelector('.scene'), {
 })
 ```
 
-Scrolling forms can render recessed frames in narrow strips along their outlines. The automatic canvas retains identical frames, including a stationary outline around scrolling content. Supplied canvases repaint on invalidation.
-
-### Freeze a frame for native scrolling
-
-Register `freeze()` alongside `gap()` in the Vite modifier list. The modifier reads cap sizes from CSS before lighting and solving. It leaves the path and its arc distances intact. A layout binding can still shorten the visible contour with `--ls-inset-top` and `--ls-inset-bottom` before resolving the gap and lamps.
-
-Mark the shape with `ls ls-freeze` and set `--ls-freeze-top` and `--ls-freeze-bottom` to lengths that include the corner radii. The default for each is 0px, which leaves the shared renderer active. Reserve room for the wall and bevel with `--ls-freeze-pad` (4px by default). For example, a 26px corner and a 38px lower control can use the following style.
-
-```css
-.panel {
-  --ls-freeze-top: 26px;
-  --ls-freeze-bottom: 38px;
-  --ls-freeze-pad: 4px;
-  border-image: var(--ls-frame-sides, none) 0 fill / 26px 0 38px / 0 4px stretch;
-}
-```
-
-The automatic scene exposes three cached PNG images as CSS properties. Stretch the two-pixel `--ls-frame-sides` strip across the section. Place `--ls-frame-top` and `--ls-frame-bottom` on opaque sticky ends using background images, including the outer padding in their sizes. The application supplies this layout and can use pseudo-elements. No child canvases are required. The image policy must allow `data:`. The renderer reuses the images when only the scroll position or length of the straight sides changes.
-
-For inward light on a clockwise box, give both lamps `in: 0%`, `out: 100%` and `soft: 0%` using the numbered properties, for example `--ls-lamp-1-soft: 0%`. Here the positive path normal points into the box. A single lit analytic frame clips the combined halo at the outer lip so a curved lamp cannot spill around its corner. Set `--ls-bounce: 0` on the scene to disable the reflected pass.
-
-Lights stay on the scene canvas. Set `anchor-name: --ls-focus` on the focused control to carry its glow through native scrolling between renders. This requires CSS anchor positioning and a single illuminated shape. For a control pinned to an end, set `--ls-freeze-anchor: top` or `bottom` on the focus target. The overlay holds its pixel scale and reuses the glow when only the other end moves.
-
-All shapes must opt in and be disjoint recessed frames. Use equal circular radii with at most one gap on the top straight, or set a square top-left corner and wrap one gap across it. For example, `border-radius: 0 43px 23px 43px` lets the bottom-right follow a smaller control. Start the gap on the left straight and end it on the top straight. Keep both slices at least as tall as the larger radius, with the left cut and bevel inside the top slice.
-
-The last set of images stays associated with its element while it is off screen. Returning to the viewport reuses that material if the dimensions, cuts and lighting still match. Supplied canvases, unsupported shapes, samples larger than the drawing buffer and scenes requiring a joint pass use the shared renderer. Leaving this mode restores the previous image properties.
-
-The scene root dispatches `landscape:beforemeasure` just before reading layout. A binding can update stale insets here if a script scrolled the page in an earlier animation callback. Write only changed values to avoid scheduling redundant frames.
-
 ## Tailwind lamp utilities
 
 Use square brackets for a literal value such as `ls-lamp-2-at-[25%]` and parentheses for a CSS variable such as `ls-lamp-2-at-(--start)`. The same syntax works for other unrestricted numeric and colour utilities.
@@ -85,11 +56,11 @@ For either lamp, `ls-lamp-2-span-[25%_50%]` starts at 25% and illuminates the ne
 Register interval modifiers in your existing Vite plugin. Each name enables one independent cut per support.
 
 ```ts
-import { freeze, gap, neuiLandscape } from '@neui-tools/landscape/vite'
+import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
 
 neuiLandscape({
   entry: 'src/style.css',
-  modifiers: [freeze(), gap(), gap('gap-2'), gap('gap-3')],
+  modifiers: [gap(), gap('gap-2'), gap('gap-3')],
 })
 ```
 
@@ -145,10 +116,20 @@ All keys below take the `--ls-` prefix. Set support and lamp values directly on 
 | text-method | surface | outline or skeleton centre line |
 | elevation | 3 | signed displacement. Negative values cut grooves that merge on overlap. Deeper floors receive less light |
 | width | auto | explicit px, otherwise border width or SVG stroke width, then 1px |
-| inset-top / inset-bottom | 0px / 0px | shorten a DOM shape from either edge before measuring the path, without changing layout. An empty shape disappears |
 | bevel / edge | 1.5px / 85% | rim extent and highlight strength |
 | end / shape | 0px / 0 | taper distance and profile from −3 to 3, positive reaches the plateau sooner |
 | end-scope | path | path uses the outermost tips, stroke uses each free tip and skips joins and loops |
+
+With `--ls-width: auto`, each side follows its own CSS border width. Each corner follows its horizontal and vertical radii, scaled together when they overlap. Width interpolates clockwise along the rounded corner by arc length. The existing `--ls-shape` controls both free ends and corner transitions. Zero is linear, positive approaches the next side sooner and negative holds the previous width longer. A square corner has no transition interval. An explicit `--ls-width` sets one band width for the entire path.
+
+```css
+.sample {
+  border: solid transparent;
+  border-width: 4px 16px 8px 0;
+  border-radius: 0 48px 24px 12px / 0 32px 16px 12px;
+  --ls-shape: 1;
+}
+```
 
 Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path length. Moves add no distance. A closed track wraps and an open track clips.
 

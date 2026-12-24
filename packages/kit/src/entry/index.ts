@@ -1,22 +1,14 @@
 /** Delegated right-swipe gestures for native actions. */
 export { listenForSwipe } from './swipe.js'
-/** Ordered string editing with reversible deletion. */
-export { TagField } from './tags.js'
-/** Controlled tag and draft properties. */
-export type { TagFieldProps } from './tags.js'
-/** Growing and single-line editors. */
-export { TextField } from './text.js'
-/** Text editor properties. */
-export type { TextFieldProps } from './text.js'
-/** Native email editor with last valid address. */
-export { EmailField } from './text.js'
-/** Email draft and applied address properties. */
-export type { EmailFieldProps } from './text.js'
-/** Numeric text and range editor. */
-export { NumberField } from './number.js'
-/** Scale and draft properties. */
-export type { NumberFieldProps } from './number.js'
-/** Ordered, repeatable options. */
-export { SequenceField } from './sequence.js'
-/** Stable step identities and controlled sequence properties. */
-export type { SequenceStep, SequenceFieldProps } from './sequence.js'
+/** Tag insertion, keyboard focus and undo. */
+export { useTags } from './tags.js'
+/** Tag state and change handler. */
+export type { TagOptions } from './tags.js'
+/** Reorderable choices with stable identities. */
+export { useSequence } from './sequence.js'
+/** Repeated choice state and occurrence identity. */
+export type { SequenceOptions, SequenceStep } from './sequence.js'
+/** Native email validity and caret tracking. */
+export { useEmail, useCaret } from './text.js'
+/** Constrained decimal draft parser. */
+export { parseScale } from './scale.js'

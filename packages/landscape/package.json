@@ -14,7 +14,7 @@
       }
     }
   },
-  "version": "2.3.0",
+  "version": "2.0.0",
   "description": "DOM, SVG and text relief with two independent lights per support, CSS controls and Vite integration.",
   "type": "module",
   "license": "ISC",

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
 import { mountKit } from '@neui-tools/kit/dom'
-import {
-  CalendarField, CalendarRangeField, ChoicePicker, EmailField, Icon, NumberField, OptionRow, Pill,
-  RadioField, Reveal, SequenceField, TagField, TextField, calendarDraft,
-} from '@neui-tools/kit'
-import type { CalendarRangeDraft, Option, SequenceStep } from '@neui-tools/kit'
+import { calendarDraft } from '@neui-tools/kit'
+import type { CalendarRangeDraft, Option } from '@neui-tools/kit'
+import { Icon, Pill, Reveal } from './primitives.js'
+import { CalendarField, CalendarRangeField } from './calendar/fields.js'
+import { ChoicePicker, OptionRow, RadioField } from './choice/picker.js'
+import { EmailField, NumberField, SequenceField, TagField, TextField } from './entry/index.js'
+import type { SequenceStep } from './entry/index.js'
 import '@fontsource/ubuntu/cyrillic-400.css'
 import '@fontsource/ubuntu/cyrillic-500.css'
 import '@fontsource/ubuntu/latin-400.css'
@@ -15,7 +17,7 @@ import './digest.css'
 
 /** Interactive local example. Values stay in the mounted form. */
 export function Digest() {
-  const root = useScene()
+  const { root, canvas } = useScene()
   const [dark, setDark] = useState(true)
   const [active, setActive] = useState('catalog')
   const [selected, setSelected] = useState(['0-0', '1-1'])
@@ -119,37 +121,41 @@ export function Digest() {
         </section>
       </form>
     </div>
+    <canvas className="digest-material" ref={canvas} aria-hidden="true" />
   </main>
 }
 
 /** All 144 choices are direct children, with no sticky controls or virtual spacers. */
 export function Bare() {
-  const root = useScene()
+  const { root, canvas } = useScene()
   const [selected, setSelected] = useState(['0-0', '1-1'])
   const toggle = (id: string) => setSelected(keys => keys.includes(id) ? keys.filter(k => k !== id) : [...keys, id])
   return <main className="neui-surface digest" ref={root} lang="ru" data-theme="dark">
     <div className="digest-projects">
       <h1 id="project-title">Проекты в сводке</h1>
       <section className="neui-ridge" aria-labelledby="project-title">
+        <span aria-hidden="true" className="neui-contour ls ls-gap" />
         {projects.map(option => <OptionRow key={option[0]} option={option} multiple
           selected={selected.includes(option[0])} onChoose={toggle} />)}
       </section>
     </div>
+    <canvas className="digest-material" ref={canvas} aria-hidden="true" />
   </main>
 }
 
 function useScene() {
   const root = useRef<HTMLElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const host = root.current!
     const unbind = mountKit(host.ownerDocument)
-    const scene = mountLandscape(host)
+    const scene = mountLandscape(host, { canvas: canvas.current! })
     return () => {
       scene.dispose()
       unbind()
     }
   }, [])
-  return root
+  return { root, canvas }
 }
 
 const sections = [

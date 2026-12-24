@@ -1,5 +1,5 @@
 import { createRef } from 'react'
-import { Field, Pill, Reveal, Row } from './index.js'
+import { Field, Pill, Reveal, Row } from './primitives.js'
 
 const button = createRef<HTMLButtonElement>()
 ;<Field label="Language" meta={<Pill.Action ref={button}>Edit</Pill.Action>}>

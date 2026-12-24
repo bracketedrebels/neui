@@ -3,11 +3,11 @@ import { Field, Icon, Pill, Reveal } from '../primitives.js'
 import { CalendarPanel } from './CalendarPanel.js'
 import { DateSegments, segmentValidation } from './DateSegments.js'
 import { calendarLabels } from './labels.js'
-import type { CalendarPart, RangeEndpoint } from './model.js'
-import { useCalendar } from './useCalendar.js'
-import type { CalendarOptions } from './useCalendar.js'
-import { useCalendarRange } from './useCalendarRange.js'
-import type { CalendarRangeOptions } from './useCalendarRange.js'
+import type { CalendarPart, RangeEndpoint } from '@neui-tools/kit'
+import { useCalendar } from '@neui-tools/kit'
+import type { CalendarOptions } from '@neui-tools/kit'
+import { useCalendarRange } from '@neui-tools/kit'
+import type { CalendarRangeOptions } from '@neui-tools/kit'
 
 /** One civil date. A fully valid draft is submitted as YYYY-MM-DD. */
 export interface CalendarFieldProps extends CalendarOptions, FieldIdentity {}

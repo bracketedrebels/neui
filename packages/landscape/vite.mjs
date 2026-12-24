@@ -26,18 +26,9 @@ export function gap(name = 'gap') {
   return { marker: 'ls-' + name, at: '--ls-' + name + '-at', len: '--ls-' + name + '-len' }
 }
 
-export function freeze() {
-  return { marker: 'ls-freeze', kind: 'freeze' }
-}
-
 export function neuiLandscape({ modifiers = [], canvasId = 'neui-landscape', entry, auto = true } = {}) {
   const used = new Set()
-  for (const { marker, at, len, kind } of modifiers) {
-    if (kind === 'freeze') {
-      if (marker !== 'ls-freeze' || used.has(marker)) throw Error('Invalid or duplicate freeze modifier')
-      used.add(marker)
-      continue
-    }
+  for (const { marker, at, len } of modifiers) {
     if (
       typeof marker !== 'string' ||
       !/^[a-z][a-z0-9-]*$/.test(marker) ||
@@ -86,9 +77,10 @@ export function neuiLandscape({ modifiers = [], canvasId = 'neui-landscape', ent
         'export const modifiers=' +
         JSON.stringify(
           modifiers.length
-            ? modifiers.map(({ marker, at, len, kind }) => ({
+            ? modifiers.map(({ marker, at, len }) => ({
                 marker: p.marker.slice(0, -2) + marker,
-                ...(kind === 'freeze' ? { kind } : { at: at.slice(5), len: len.slice(5) }),
+                at: at.slice(5),
+                len: len.slice(5),
               }))
             : null,
         ) +

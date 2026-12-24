@@ -1,7 +1,5 @@
-import { glowClip } from './boxes.js'
-import { rasterTaper } from './profile.js'
+import { rasterTaper, borderSample } from './profile.js'
 import { step } from './kernel.js'
-import { paintStrips, shade, wallLight } from './strips.js'
 import { sunVector } from 'virtual:landscape'
 import { sources, heights, distances } from './material.js'
 
@@ -41,11 +39,8 @@ function fallback(ctx, fields, items, scene, W, H) {
   for (const f of fields) relief(ctx, f, sun, angle)
   const w = ctx.canvas.width,
     h = ctx.canvas.height
-  if (!fields.length && paintStrips(ctx, items, W / w, sx, sy, sun)) {
-    // Recesses have no displaced surface that could occlude a source.
-    return lights(ctx, items, scene, {})
-  }
   const { tiles } = distances(items, W, H, w, h, Infinity, maps)
+  const sample = {}
   const cuts = tiles.filter((_, i) => items[i].z < 0)
   for (const [j, g] of items.entries()) {
     if (g.z < 0) continue
@@ -54,11 +49,13 @@ function fallback(ctx, fields, items, scene, W, H) {
     tile.height = th
     const im = t.createImageData(tw, th)
     for (let i = 0; i < data.length; i += 4) {
-      const d = data[i],
-        edge = Math.abs(Math.abs(d) - g.width / 2)
+      const localWidth = borderSample(g, data, i, sample),
+        d = sample.d,
+        edge = Math.abs(Math.abs(d) - localWidth / 2)
+      if (!localWidth) continue
       const e = Math.max(0, 1 - edge / Math.max(W / w, g.bevel))
       const v =
-        (data[i + 2] * sx + data[i + 3] * sy) * Math.sign(d * g.z) * rasterTaper(g, data[i + 1]) * e * g.edge * sun
+        (sample.x * sx + sample.y * sy) * Math.sign(d * g.z) * rasterTaper(g, data[i + 1]) * e * g.edge * sun
       if (v > 0) im.data.fill(255, i, i + 3)
       im.data[i + 3] = Math.min(215, Math.abs(v) * 138)
     }
@@ -69,68 +66,45 @@ function fallback(ctx, fields, items, scene, W, H) {
     ctx.restore()
   }
   if (cuts.length && sun > 0) grooves(ctx, items, tiles, cuts, W / w, sx, sy, sun)
-  lights(ctx, items, scene, heights(fields, W, H))
-}
-
-function lights(ctx, items, scene, field) {
-  const samples = sources(items, field)
-  const clip = glowClip(items)
+  const samples = sources(items, heights(fields, W, H))
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  if (clip) {
-    ctx.save()
-    const [x, y, hx, hy] = clip.rect
-    const path = new Path2D()
-    path.roundRect(x - hx, y - hy, 2 * hx, 2 * hy, clip.radii)
-    ctx.clip(path)
-  }
   for (let i = 0; i < samples.length; i += 16) {
-    const [x, y, , r, nx, ny, back, front] = samples.subarray(i, i + 8)
-    // At zero softness the normal divides a sample into two half discs.
+    const [x, y, z, r] = samples.subarray(i, i + 4),
+      rgb = Array.from(samples.subarray(i + 8, i + 11), (v) => Math.round(v * 255)).join(',')
+    const energy = samples[i + 11]
     const hard = samples[i + 12] === 0
-    if (hard) {
-      ctx.save()
-      ctx.transform(nx, ny, -ny, nx, x, y)
-    }
     for (const [radius, strength] of [
       [r * 1.6, scene.bounce * 0.02],
       [r, scene.direct * 0.22],
+      [2, 1.8],
     ]) {
       if (!strength) continue
-      if (hard) {
-        disc(i, 0, 0, radius, strength)
+      // Hard lobes are painted in the local normal frame below.
+      const gradient = hard ? ctx.createRadialGradient(0, 0, 0, 0, 0, radius) : ctx.createRadialGradient(x, y, 0, x, y, radius)
+      gradient.addColorStop(0, 'rgba(' + rgb + ',' + Math.min(1, strength * energy) + ')')
+      gradient.addColorStop(1, 'rgba(' + rgb + ',0)')
+      ctx.fillStyle = gradient
+      if (!hard) ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+      else {
+        const [nx, ny, back, front] = samples.subarray(i + 4, i + 8)
+        ctx.save()
+        ctx.transform(nx, ny, -ny, nx, x, y)
         ctx.globalAlpha = back
-        if (back) ctx.fillRect(-radius, -radius, radius, 2 * radius)
+        ctx.fillRect(-radius, -radius, radius, 2 * radius)
         ctx.globalAlpha = front
-        if (front) ctx.fillRect(0, -radius, radius, 2 * radius)
-      } else {
-        disc(i, x, y, radius, strength)
-        ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+        ctx.fillRect(0, -radius, radius, 2 * radius)
+        ctx.restore()
       }
     }
-    if (hard) ctx.restore()
-  }
-  if (clip) ctx.restore()
-  // Keep the filament visible from either side, as in the GPU pass.
-  for (let i = 0; i < samples.length; i += 16) {
-    const x = samples[i], y = samples[i + 1]
-    disc(i, x, y, 2, 1.8)
-    ctx.fillRect(x - 2, y - 2, 4, 4)
   }
   ctx.restore()
-
-  function disc(i, x, y, radius, strength) {
-    const rgb = Array.from(samples.subarray(i + 8, i + 11), (v) => Math.round(v * 255)).join(',')
-    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
-    gradient.addColorStop(0, 'rgba(' + rgb + ',' + Math.min(1, strength * samples[i + 11]) + ')')
-    gradient.addColorStop(1, 'rgba(' + rgb + ',0)')
-    ctx.fillStyle = gradient
-  }
 }
 
 // Compose the signed union before painting any wall. Retain one row of
 // intermediate data so the software fallback needs no second full-size map.
 function grooves(ctx, items, tiles, cuts, pixel, sx, sy, sun) {
+  const sample = {}
   const x = Math.min(...cuts.map((a) => a.x)),
     y = Math.min(...cuts.map((a) => a.y))
   const w = Math.max(...cuts.map((a) => a.x + a.tw)) - x,
@@ -156,24 +130,42 @@ function grooves(ctx, items, tiles, cuts, pixel, sx, sy, sun) {
       for (let col = 0; col < a.tw; col++) {
         const i = col + a.x - x,
           k = 4 * (local * a.tw + col),
-          sd = a.data[k],
-          d = Math.abs(sd) - g.width / 2
+          localWidth = borderSample(g, a.data, k, sample),
+          sd = sample.d,
+          d = Math.abs(sd) - localWidth / 2
+        if (!localWidth) continue
         if (d > Math.max(aa, g.bevel)) continue
         const z = -g.z * rasterTaper(g, a.data[k + 1])
         if (!z) continue
         const floor = z * Math.min(1, Math.max(0, 0.5 - d / aa))
-        if (floor > depth[i] || (floor === depth[i] && g.width > width[i])) {
+        if (floor > depth[i] || (floor === depth[i] && localWidth > width[i])) {
           depth[i] = floor
-          width[i] = g.width
+          width[i] = localWidth
         }
         if (d > cut[i] || (d === cut[i] && z <= lip[i])) continue
         cut[i] = d
         lip[i] = z
-        const face = -(a.data[k + 2] * sx + a.data[k + 3] * sy) * Math.sign(sd)
-        wall[i] = wallLight(face, d, z, aa, g)
+        const face = -(sample.x * sx + sample.y * sy) * Math.sign(sd)
+        wall[i] =
+          face *
+          (Math.max(0, 1 - Math.abs(d) / aa) * Math.min(1, z * 0.6) +
+            g.edge * Math.max(0, 1 - Math.abs(d) / Math.max(aa, g.bevel)) * Math.min(1, z * 0.23))
       }
     }
-    for (let i = 0; i < w; i++) shade(im.data, 4 * (row * w + i), wall[i], sun, depth[i], width[i], cut[i])
+    for (let i = 0; i < w; i++) {
+      const k = 4 * (row * w + i),
+        z = depth[i],
+        b = width[i]
+      let alpha = Math.min(215, Math.abs(wall[i]) * 138 * sun)
+      if (wall[i] > 0) im.data.fill(255, k, k + 3)
+      else if (z > 0) {
+        const sky = b / (Math.sqrt(b * b + z * z) + z)
+        const u = Math.min(1, Math.max(0, -cut[i] / Math.min(b * 0.5, z)))
+        const contact = 1 - u * u * (3 - 2 * u)
+        alpha += ((255 - alpha) * (1 - sky * (1 - (contact * z) / (b + z))) * sun) / (1 + sun)
+      }
+      im.data[k + 3] = alpha
+    }
   }
   t.putImageData(im, 0, 0)
   ctx.save()

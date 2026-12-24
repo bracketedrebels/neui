@@ -1,21 +1,15 @@
-/** Resolve the requested cap sizes and exclusions before lighting and solving the complete contour. */
+/** Resolve all enabled exclusions against the same source arc, before solving. */
 export function modify(g, read, modifiers) {
   const ranges = []
-  let frozen
-  for (const { marker, at, len, kind } of modifiers) {
+  for (const { marker, at, len } of modifiers) {
     if (!g.el.classList.contains(marker)) continue
-    if (kind === 'freeze') {
-      frozen = ['freeze-top', 'freeze-bottom', 'freeze-pad'].map(key => parseFloat(read(key)))
-      continue
-    }
     const length = percentage(read(len))
     if (!length) continue
     const start = percentage(read(at))
     ranges.push([start, Math.min(1, start + length)])
     if (g.closed && start + length > 1) ranges.push([0, start + length - 1])
   }
-  const shape = exclude(g, ranges)
-  return shape && frozen ? { ...shape, frozen } : shape
+  return exclude(g, ranges)
 }
 
 /** Build the visible runs. Uncut segments and their source distances stay shared. */

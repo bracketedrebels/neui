@@ -1,6 +1,7 @@
 import { expectTypeOf } from 'vitest'
-import { CalendarField, CalendarRangeField, calendarDraft, calendarRangeValue, calendarValue } from './index.js'
-import type { CalendarDraft, CalendarRangeDraft } from './index.js'
+import { CalendarField, CalendarRangeField } from './fields.js'
+import { calendarDraft, calendarRangeValue, calendarValue } from '@neui-tools/kit'
+import type { CalendarDraft, CalendarRangeDraft } from '@neui-tools/kit'
 
 const draft = calendarDraft('2024-02-29')
 const range = { start: draft, end: {} }

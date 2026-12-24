@@ -1,42 +1,5 @@
 export const vs = `#version 300 es
 void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.);}`
-/** Draw the straight edges and corner squares instead of shading the entire viewport. */
-export const boxVS = `#version 300 es
-precision highp float;
-uniform highp sampler2D meta;
-uniform vec2 extent,texels;
-uniform bool bands;
-uniform highp int count;
-void main(){
- vec2 uv=vec2(gl_VertexID&1,gl_VertexID>>1);
- if(!bands){gl_Position=vec4(uv*4.-1.,0.,1.);return;}
- int extra=gl_InstanceID-8*count;
- if(extra>=0){
-  vec4 halo=texelFetch(meta,ivec2(extra%8,count+extra/8),0);
-  vec2 p=mix(halo.xy,halo.zw,uv);
-  gl_Position=vec4((p/extent*2.-1.)*vec2(1.,-1.),0.,1.);
-  return;
- }
- int index=gl_InstanceID/8,part=gl_InstanceID%8;
- vec4 rect=texelFetch(meta,ivec2(0,index),0);
- float radius=texelFetch(meta,ivec2(1,index),0).x;
- vec4 support=texelFetch(meta,ivec2(2,index),0);
- float pad=support.x*.5+max(1.12*extent.x/texels.x,support.w)+.5;
- vec2 center=rect.xy,halfSize=rect.zw;
- if(part<2){
-  center.y+=(part==0?-1.:1.)*halfSize.y;
-  halfSize=vec2(halfSize.x-radius,pad);
- }else if(part<4){
-  center.x+=(part==2?-1.:1.)*halfSize.x;
-  halfSize=vec2(pad,halfSize.y-radius);
- }else{
-  vec2 signs=vec2(part&1,(part>>1)&1)*2.-1.;
-  center+=signs*(halfSize-radius+(radius+pad)*.5);
-  halfSize=vec2((radius+pad)*.5);
- }
- vec2 p=center+(uv*2.-1.)*halfSize;
- gl_Position=vec4((p/extent*2.-1.)*vec2(1.,-1.),0.,1.);
-}`
 export const distanceVS = `#version 300 es
 uniform vec2 texels,translation;
 uniform float pixel,pad;
@@ -117,14 +80,13 @@ uniform vec4 grid;
 uniform vec2 extent,texels;
 uniform vec4 lamp,lightColor;
 uniform float softness;
+uniform int lampIndex;
 out vec4 emitter,axis,flux,params;
 ${segmentLookup()}
 ${endProfile()}
 void main(){
  vec4 tile=texelFetch(meta,ivec2(1,item),0);
- vec4 cfg=texelFetch(meta,ivec2(7,item),0);
- // Analytic boxes use tile.z for the far endpoint of the top cut.
- float L=tile.w< -1.5?cfg.z:tile.z;
+ float L=tile.z;
  int segment=int(interval.x);
  float s=interval.y,weight=interval.z;
  if(run.y>0){
@@ -145,19 +107,28 @@ void main(){
  vec4 line=coefficient(i),arc=coefficient(i+1);
  vec2 tangent=line.zw/arc.x,normal=vec2(-tangent.y,tangent.x);
  vec2 center=line.xy+tangent*(s-arc.y);
+ vec4 cfg=texelFetch(meta,ivec2(7,item),0);
  vec4 support=texelFetch(meta,ivec2(2,item),0);
+ float offset=lamp.w;
  int k=2*(int(cfg.z)+(visibleRun<0?int(arc.z):visibleRun));
  vec4 bounds=cfg.w<0.?vec4(0.,L,1.,1.):texelFetch(meta,ivec2(k%8,count+k/8),0);
- float fade=tile.w<0.?1.:taper(s,bounds,cfg.xy);
+ if(support.x<0.){
+  float w=borderWidth(s,int(cfg.z),cfg.y);
+  float lw=texelFetch(meta,ivec2(3+2*lampIndex,item),0).z;
+  offset+=(lampIndex==0?-1.:1.)*(max(0.,w-lw)+support.x+lw)*.5;
+  support.x=w;
+  if(w<=0.)weight=0.;
+ }
+ float fade=taper(s,bounds,cfg.xy);
  float z=support.y*fade,energy=weight*fade*lightColor.a;
  if(count>1&&support.y>0.){
   float height=(textureLod(field,(center/3.+.5)/vec2(textureSize(field,0)),0.).r-.5)*32.;
   energy*=1.-smoothstep(.025,.35,height-z);
  }
- emitter=vec4(center+lamp.w*normal,z,lamp.x);
+ emitter=vec4(center+offset*normal,z,lamp.x);
  axis=vec4(normal,lamp.yz);
  flux=vec4(lightColor.rgb,energy);
- params=vec4(softness,clamp(-z/max(1.,support.x*.5),0.,1.),support.x*.5,lamp.w);
+ params=vec4(softness,clamp(-z/max(1.,support.x*.5),0.,1.),support.x*.5,offset);
  vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
  gl_Position=vec4((emitter.xy+corner*emitter.w)/(extent*.5)-1.,0.,1.);
 }`
@@ -199,7 +170,6 @@ void main(){
 export const bounceFS = `#version 300 es
 precision highp float;
 uniform highp sampler2D field,directMap;
-uniform bool flatField;
 out vec4 col;
 vec3 surface(vec2 p){return (texture(field,(p/3.+.5)/vec2(textureSize(field,0))).rgb-.5)*vec3(32.,5.,5.);}
 uniform vec2 extent,texels;
@@ -212,8 +182,6 @@ void main(){
  ray=mat2(-.737369,.67549,-.67549,-.737369)*ray;
  if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,extent)))continue;
  vec2 uv=q/extent,a=vec2(3.,3.)/extent;vec3 src=.25*(texture(directMap,uv+a).rgb+texture(directMap,uv-a).rgb+texture(directMap,uv+vec2(a.x,-a.y)).rgb+texture(directMap,uv+vec2(-a.x,a.y)).rgb);
- // On a plane both cosines vanish and visibility is one.
- if(flatField){sum+=src*(.11*.11)*(1.-radius/90.);continue;}
  vec3 b=surface(q),toQ=normalize(vec3(q-p,b.x-m.x));
  float receive=max(0.,.11+dot(n,toQ)),send=max(0.,.11+dot(normalize(vec3(-b.yz,1.)),-toQ));
  float vis=1.-smoothstep(.2,2.,surface((q+p)*.5).x-(b.x+m.x)*.5);
@@ -244,7 +212,6 @@ precision highp int;
 uniform highp sampler2D field, curve, meta, directMap, bounceMap;
 uniform vec2 extent,texels,sunDir;
 uniform vec3 gain,sunColor;
-uniform vec4 glowBox,glowRadii;
 uniform float noiseLevel;
 uniform ivec3 gridInfo;
 uniform int count;
@@ -252,34 +219,6 @@ out vec4 color;
 vec3 surface(vec2 p){return (texture(field,(p/3.+.5)/vec2(textureSize(field,0))).rgb-.5)*vec3(32.,5.,5.);}
 vec4 limits(int i){return texelFetch(meta,ivec2(i%8,count+i/8),0);}
 ${endProfile()}
-// Clockwise distance from the left tangent of the top edge. Map the corner
-// angle onto the chord length used by the emitter grid, not a second perimeter.
-float arcAt(vec2 v,vec2 side,vec2 corner,vec2 flatSize,float L){
- float x=flatSize.x,y=flatSize.y,quarter=L*.25-x-y;
- if(min(corner.x,corner.y)>0.){
-  float t=atan(corner.x,corner.y)*.63661977237*quarter;
-  if(v.y<0.)return v.x>0.?2.*x+t:L-t;
-  return v.x>0.?L*.5-t:L*.5+2.*x+t;
- }
- if(side.x>side.y)return v.x>0.?2.*x+quarter+y+v.y:L-quarter-y-v.y;
- return v.y<0.?v.x+x:L*.5+x-v.x;
-}
-// With a square start the top and left distances begin at the seam.
-// Count clockwise on the right, and back from L on the bottom and left.
-float cornerArcAt(vec2 v,vec2 side,vec2 corner,vec2 size,float r,vec3 cfg){
- float br=cfg.x,quarter=cfg.y,L=cfg.z;
- float top=2.*size.x-r, left=2.*size.y-r;
- float end=L-left-quarter;
- if(min(corner.x,corner.y)>0.){
-  float t=atan(corner.x,corner.y)*.63661977237;
-  if(v.y<0.)return top+t*quarter;
-  if(v.x<0.)return end+t*quarter;
-  float start=top+quarter+left-br;
-  return mix(end-top+br,start,t);
- }
- if(side.x>side.y)return v.x>0.?top+quarter+size.y+v.y-r:L-size.y-v.y;
- return v.y<0.?size.x+v.x:end-size.x-v.x+r;
-}
 vec4 info(int j,int k){return texelFetch(meta,ivec2(k,j),0);}
 // Quadratic B-spline reconstruction of the half-resolution irradiance.
 // Split the centre weight between two bilinear reads per axis. The three
@@ -332,42 +271,13 @@ void main(){
    vec2 side=abs(v)-region.zw;
    float reach=support.x*.5+max(8.,support.w);
    if(max(side.x,side.y)>reach)continue;
-   bool cutCorner=tile.w< -2.5;
-   vec2 local=v+region.zw;
-   float radius=tile.x;
-   if(cutCorner){
-    tile.w+=2.;
-    if(v.x<0.&&v.y<0.)radius=0.;
-    else if(v.x>=0.&&v.y>=0.)radius=info(j,7).x;
-   }
-   vec2 corner=side+radius;
+   vec2 corner=side+tile.x;
    vec2 outer=max(corner,vec2(0.));
    float len=length(outer);
-   float dist=len+min(max(corner.x,corner.y),0.)-radius;
+   float dist=len+min(max(corner.x,corner.y),0.)-tile.x;
    if(abs(dist)>reach)continue;
    vec2 axis=len>0.?outer/len:(corner.x>corner.y?vec2(1.,0.):vec2(0.,1.));
    q=vec4(dist,0.,axis*sign(v));
-   // The top straight can have one removed interval. Its two round ends
-   // use the same radial normal as the distance pass on a clipped segment.
-   if(cutCorner?all(lessThan(local,tile.yz)):(p.x>tile.y&&p.x<tile.z&&v.y<0.)){
-    vec2 delta;
-    if(cutCorner){
-     vec2 top=local-vec2(tile.y,0.),left=local-vec2(0.,tile.z);
-     delta=dot(top,top)<dot(left,left)?top:left;
-    }else{
-     delta=vec2(p.x-(p.x<.5*(tile.y+tile.z)?tile.y:tile.z),local.y);
-    }
-    float d=length(delta);
-    if(d>reach)continue;
-    q=vec4(d,0.,delta/max(d,.00001));
-   }else if(tile.w< -1.5){
-    // Keep the wall normal unchanged even on the exact centreline.
-    vec3 cfg=info(j,7).xyz;
-    tile.z=cfg.z;
-    tile.w=1.;
-    q.y=cutCorner?cornerArcAt(v,side,corner,region.zw,tile.x,cfg):arcAt(v,side,corner,region.zw-tile.x,tile.z);
-    box=false;
-   }
   }else{
    vec2 local=floor(uv*texels)-region.xy;
    if(any(lessThan(local,vec2(0.)))||any(greaterThanEqual(local,region.zw)))continue;
@@ -389,6 +299,30 @@ void main(){
   }
   float sd=q.x,s=q.y,w=support.x*.5,z=support.y,sharp=support.z,bevelWidth=support.w,L=tile.z;
 
+  if(w<0.){
+   w=borderWidth(s,base,profile.y)*.5;
+   // Same diagonal as borderSample. A cut at the vertex stays a free tip.
+   vec2 axis=vec2(0.,1.);
+   for(int i=0;i<4;i++){
+    vec4 turn=limits(2*base-4+i);
+    float at=i==3&&s<L*.5?0.:turn.x;
+    float delta=s-at;
+    if(turn.x==turn.y&&abs(delta)<=max(turn.z,turn.w)*.5+2.&&
+       at>=strokeData.x&&at<=strokeData.y&&
+       !(at==strokeData.x&&strokeData.z>0.)&&!(at==strokeData.y&&strokeData.w>0.)){
+     vec2 next=vec2(-axis.y,axis.x);
+     float a=dot(q.zw,axis)*sd+max(0.,delta);
+     float b=dot(q.zw,next)*sd+max(0.,-delta);
+     bool prev=a*turn.w<b*turn.z;
+     sd=prev?a:b;
+     q.zw=prev?axis:next;
+     w=(prev?turn.z:turn.w)*.5;
+     break;
+    }
+    axis=vec2(-axis.y,axis.x);
+   }
+  }
+  if(w<=0.)continue;
   float fade=taper(s,rangeData,profile);
   float d=abs(sd)-w;
   vec2 normal=q.zw*(sd<0.?-1.:1.);
@@ -437,8 +371,7 @@ void main(){
   if(box)continue;
   // On a cap sd is radial. Project back onto the terminal segment so
   // each filament has its own round end instead of tracing half the cap.
-  // The box SDF points outwards. Lamp offsets use the inward path normal.
-  vec2 lampCoord=vec2(boxesOnly?-sd:sd,0.);
+  vec2 lampCoord=vec2(sd,0.);
   bool startCap=strokeData.z>.5 && s<=strokeData.x+.0001;
   bool endCap=strokeData.w>.5 && s>=strokeData.y-.0001;
   if(startCap||endCap){
@@ -463,7 +396,9 @@ void main(){
    float ds=max(max(0.,-u),u-lamp.y);
    if(tile.w>.5){u=fract(u);ds=min(max(0.,u-lamp.y),1.-u);}
    ds=ds*L+lampCoord.y;
-   float delta=lampCoord.x-rgb.w,lw=lamp.z;
+   float lw=min(lamp.z,2.*w);
+   if(support.x<0.)rgb.w+=(i==0?-1.:1.)*(2.*w-lw+support.x+lamp.z)*.5;
+   float delta=lampCoord.x-rgb.w;
    float dist=length(vec2(delta,ds));
    float coverageLight=smoothstep(-radius,radius,.5*lw-dist)
                       -smoothstep(-radius,radius,-.5*lw-dist);
@@ -500,18 +435,10 @@ void main(){
  h=mix(h,topHeight/max(topWeight,1e-8),coverage);
  if(depth>0.)h=-depth;
  float l=(dot(grad,-sunDir)+.8)*inversesqrt(1.+dot(grad,grad))-.8+wall;
- if(gain.x>0.){
+ if(!boxesOnly&&gain.x>0.){
   glow+=gain.x*directLight(uv);
  }
- if(gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y*(1.-occlusion);
- // Mask after the half-resolution light map is reconstructed. The
- // filament and sun-lit bevel keep their own subpixel coverage.
- if(glowBox.z>0.){
-  vec2 v=p-glowBox.xy;
-  float r=v.y<0.?(v.x<0.?glowRadii.x:glowRadii.y):(v.x<0.?glowRadii.w:glowRadii.z);
-  vec2 q=max(abs(v)-glowBox.zw+r,vec2(0.));
-  if(dot(q,q)>r*r)glow=vec3(0.);
- }
+ if(!boxesOnly&&gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y*(1.-occlusion);
  // Premultiplied transparent overlay. Neutral parts leave the DOM untouched.
  float shadow=clamp(-min(l,0.)*.65*gain.z,0.,.95);
  shadow+=(1.-shadow)*occlusion*gain.z/(1.+gain.z);
@@ -538,12 +465,24 @@ function endProfile() {
  return min(rangeData.z!=0.?s-rangeData.x-min(0.,rangeData.z):1e20,
             rangeData.w!=0.?rangeData.y-s-min(0.,rangeData.w):1e20);
 }
-float taper(float s,vec4 rangeData,vec2 profile){
- if(profile.x<=0.)return 1.;
- float u=clamp(tipDistance(s,rangeData)/profile.x,0.,1.);
+float transitionAt(float u,vec2 profile){
  if(profile.y==0.||u<=0.||u>=1.)return u;
  float n=exp2(abs(profile.y));
  return profile.y>0.?pow(max(0.,1.-pow(1.-u,n)),1./n):1.-pow(max(0.,1.-pow(u,n)),1./n);
+}
+float taper(float s,vec4 rangeData,vec2 profile){
+ if(profile.x<=0.)return 1.;
+ return transitionAt(clamp(tipDistance(s,rangeData)/profile.x,0.,1.),profile);
+}
+float borderWidth(float s,int base,float shape){
+ vec4 turn=vec4(0.);
+ for(int i=0;i<4;i++){
+  int k=2*base-4+i;
+  turn=texelFetch(meta,ivec2(k%8,count+k/8),0);
+  if(s<turn.x)return turn.z;
+  if(s<turn.y)return mix(turn.z,turn.w,transitionAt((s-turn.x)/(turn.y-turn.x),vec2(0.,shape)));
+ }
+ return turn.w;
 }
 `
 }

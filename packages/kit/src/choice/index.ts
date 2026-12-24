@@ -1,8 +1,8 @@
-/** Controlled choices, summary buttons and markers. */
-export { ChoicePicker, Mark, OptionRow, RadioField } from './picker.js'
-/** Public options and controlled component props. */
-export type { ChoicePickerProps, Option, OptionRowProps, RadioFieldProps } from './picker.js'
-/** The visible interval of a uniform list in its existing scrolling context. */
+/** Native selection state, search and keyboard navigation. */
+export { useChoice } from './choice.js'
+/** Controlled catalogue and row types. */
+export type { ChoiceOptions, Option } from './choice.js'
+/** Measure the visible range in an application-owned list. */
 export { useVirtualWindow } from './window.js'
-/** Configuration for virtual row measurement. */
+/** Virtualization settings. */
 export type { VirtualWindowOptions } from './window.js'

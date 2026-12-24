@@ -5,7 +5,6 @@ import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
 import { paint } from './paint.js'
 import { renderer } from './gpu.js'
-import { frameCache, pinnedLamps } from './slices.js'
 const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),
   colors = new Map()
 function rgb(css) {
@@ -46,19 +45,14 @@ import { executor } from './executor.js'
 import { observe } from './observer.js'
 const { marker, fixed, scales, canvasId } = config
 if (modifiers && CSS.registerProperty) {
-  for (const { at, len, kind } of modifiers) {
-    const length = kind === 'freeze'
-    for (const key of length ? ['freeze-top', 'freeze-bottom', 'freeze-pad'] : [at, len]) {
+  for (const { at, len } of modifiers)
+    for (const key of [at, len]) {
       try {
-        CSS.registerProperty({
-          name: '--ls-' + key, syntax: length ? '<length>' : '<percentage>', inherits: false,
-          initialValue: key === 'freeze-pad' ? '4px' : length ? '0px' : '0%',
-        })
+        CSS.registerProperty({ name: '--ls-' + key, syntax: '<percentage>', inherits: false, initialValue: '0%' })
       } catch (e) {
         if (e.name !== 'InvalidModificationError') throw e
       }
     }
-  }
 }
 for (const [k, list] of Object.entries(scales)) {
   const initial = token(list.includes(defaults[k]) ? defaults[k] : list[0])
@@ -116,24 +110,16 @@ export function reader(el) {
   const style = getComputedStyle(el)
   return (k) => {
     if (k in fixed) return fixed[k]
-    // Serialized pixel values lose precision on a long scroller. A fixed
-    // header must land at the same coordinate on either side of 1000px.
-    if ((k === 'inset-top' || k === 'inset-bottom') && !scales[k]) {
-      const length = el.computedStyleMap?.().get('--ls-' + k)
-      if (length?.unit === 'px') return length.value
-    }
     const v = style.getPropertyValue('--ls-' + k).trim()
     if (scales[k])
       return scales[k].find((n) => token(n) === v) ?? (scales[k].includes(defaults[k]) ? defaults[k] : scales[k][0])
     return v || defaults[k]
   }
 }
+const emptyFields = []
 export function mount(root, report, exec = executor(), supplied) {
-  const frames = frameCache(swatch)
   let gpu = null,
     previousKey,
-    anchor,
-    anchorTop,
     presented
   let motion = false,
     target,
@@ -152,14 +138,13 @@ export function mount(root, report, exec = executor(), supplied) {
     event.preventDefault()
   }
   function restore() {
-    presented = undefined
     // All GPU resources were invalidated, but the solved fields are still valid.
+    presented = undefined
     gpu = renderer(target)
     ctx = gpu?.context || target.getContext('2d')
     invalidate()
   }
   function release() {
-    frames.clear()
     target.removeEventListener('webglcontextlost', lost)
     target.removeEventListener('webglcontextrestored', restore)
     if (gpu?.context) {
@@ -194,10 +179,8 @@ export function mount(root, report, exec = executor(), supplied) {
       auto?.remove()
       auto = null
     }
-    target = el
-    anchor = undefined
-    anchorTop = undefined
     presented = undefined
+    target = el
     try {
       gpu = renderer(el)
     } catch (e) {
@@ -239,14 +222,6 @@ export function mount(root, report, exec = executor(), supplied) {
     if (a < 1) pending = true
     return (old.value = a === 1 ? z : old.from + (z - old.from) * a)
   }
-  function detachLight() {
-    target.style.positionAnchor = ''
-    target.style.positionVisibility = ''
-    target.style.top = '0px'
-    target.style.height = '100%'
-    anchor = undefined
-    anchorTop = undefined
-  }
   function invalidate() {
     if (dead) return
     pending = true
@@ -257,25 +232,12 @@ export function mount(root, report, exec = executor(), supplied) {
     busy = true
     pending = false
     try {
-      // Let layout bindings synchronise their CSS inputs with this snapshot.
-      root.dispatchEvent(new Event('landscape:beforemeasure'))
-      if (dead) return
-      if (anchor && (anchor.node !== document.activeElement || debug || getComputedStyle(anchor.node).anchorName !== '--ls-focus')) {
-        detachLight()
-      }
       const start = performance.now(),
         canvas = target,
         rect = canvas.getBoundingClientRect(),
         W = rect.width,
         H = rect.height
       if (!W || !H || !ctx || gpu?.context?.isContextLost()) return
-      // The positioned canvas can still report the preceding anchor offset
-      // during a viewport resize. Read the control in the same layout pass as
-      // the contour. Ordinary moving controls rebase each new snapshot.
-      const origin = anchor ? {
-        left: rect.left,
-        top: anchor.side ? anchor.node.getBoundingClientRect().top - anchorTop : 0,
-      } : rect
       const scene = reader(root),
         sag = +scene('sag'),
         sun = +scene('sun'),
@@ -287,22 +249,23 @@ export function mount(root, report, exec = executor(), supplied) {
         if (read('enabled') === 'off' || !el.getClientRects().length) continue
         if (read('source') === 'text') await prepareText()
         if (dead) return
-        const base = geometry(el, read, origin)
+        const base = geometry(el, read, rect)
         const g = base && modifiers ? modify(base, read, modifiers) : base
         if (!g) continue
         g.z = elevation(el, g.z)
         g.whole = wholePath(read)
         g.end = g.closed || (g.source?.closed && g.whole) ? 0 : Math.max(0, parseFloat(read('end')) || 0)
-        g.shape = g.end ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
+        g.shape = g.end || g.turns ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
         g.lamps = lamps(read, g.width)
         g.bevel = Math.max(0, parseFloat(read('bevel')))
         g.edge = Math.max(0, parseFloat(read('edge')) / 100)
         items.push(g)
         snapshot.push({ el, g })
       }
-      const input = items.map(({ segments, width, z, end, shape, L, paths, whole }) => ({
+      const input = items.map(({ segments, width, turns, z, end, shape, L, paths, whole }) => ({
         segments,
         width,
+        turns,
         z,
         end,
         shape,
@@ -323,7 +286,6 @@ export function mount(root, report, exec = executor(), supplied) {
         fallback = false
       if (!reused) {
         const boxes = zones(input, sag, W, H, full)
-        // Pure grooves have a flat field, independent of their scroll position.
         fields = boxes.length ? await Promise.all(boxes.map((b) => exec.run(b))) : emptyFields
         fallback = !full && sag > 0 && fields.some((f) => f.leak || f.err >= 0.0004)
         if (fallback) fields = await Promise.all(zones(input, sag, W, H, true).map((b) => exec.run(b)))
@@ -348,55 +310,16 @@ export function mount(root, report, exec = executor(), supplied) {
         bounce: +scene('bounce'),
         filter: +scene('blur'),
       }
-      function draw(shapes, light) {
-        if (gpu?.context) gpu(ctx, fields, shapes, light, W, H)
+      // A caller-supplied canvas can be cleared or reused by the application.
+      const frame = canvas === auto && JSON.stringify([w, h, settings, debug,
+        items.map(g => [g.bevel, g.edge, g.lamps])])
+      if (!reused || !frame || frame !== presented) {
+        if (gpu?.context) gpu(ctx, fields, items, settings, W, H)
         else {
           ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
-          paint(ctx, fields, shapes, light, debug, gpu, W, H)
+          paint(ctx, fields, items, settings, debug, gpu, W, H)
         }
-      }
-      const local = canvas === auto && !fields.length && !debug
-        ? frames.prepare(items, settings, canvas, W, H, sample => draw([sample], settings))
-        : frames.clear()
-      // The unlit material moves natively with its owners. Only emission
-      // needs the live scene when a local box has a powered lamp.
-      const shapes = local ? items.filter(g => g.lamps.some(l => l.power)) : items
-      const light = local ? { ...settings, sun: 0 } : settings
-      const focus = local && shapes.length === 1 && document.activeElement
-      const style = focus && shapes[0].el.contains(focus) && getComputedStyle(focus)
-      if (style && style.anchorName === '--ls-focus') {
-        const y = focus.getBoundingClientRect().top
-        if (!anchor) {
-          const side = style.getPropertyValue('--ls-freeze-anchor').trim()
-          const pinned = (side === 'top' || side === 'bottom') && y >= 0 && y < H
-          // Keep the original pixel scale. A percentage height would resize
-          // the old bitmap while the anchor also moves it with its control.
-          if (pinned) canvas.style.height = H + 'px'
-          canvas.style.positionAnchor = '--ls-focus'
-          canvas.style.positionVisibility = 'always'
-          anchor = { node: focus, side: pinned ? side : null }
-        }
-        if (anchorTop === undefined || (!anchor.side && anchorTop !== y)) {
-          canvas.style.top = `calc(anchor(top, ${y}px) - ${y}px)`
-          anchorTop = y
-        }
-      } else if (anchor) {
-        detachLight()
-        // The shared pass must measure all shapes in viewport coordinates.
-        // Discard any result computed in the previous light's coordinate system.
-        if (origin.top || H !== canvas.getBoundingClientRect().height) {
-          presented = undefined
-          invalidate()
-          return
-        }
-      }
-      const pinned = anchor?.side && pinnedLamps(shapes[0], anchor.side)
-      const presentation = canvas === auto && JSON.stringify([
-        w, h, light, debug, !!local, pinned || shapes.map((g) => [g.bevel, g.edge, g.lamps]),
-      ])
-      if ((!reused && !pinned && (!local || shapes.length)) || local?.painted || !presentation || presentation !== presented) {
-        draw(shapes, light)
-        presented = presentation
+        presented = frame
       }
       previousKey = key
       last = fields
@@ -459,5 +382,3 @@ export function mount(root, report, exec = executor(), supplied) {
     },
   }
 }
-
-const emptyFields = []

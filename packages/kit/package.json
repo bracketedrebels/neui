@@ -22,7 +22,7 @@
   },
   "files": ["dist", "src/**/*.css", "styles.css", "tailwind.css", "readme.md"],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node build.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node build.mjs",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "prepack": "npm run build"
   },
@@ -30,8 +30,7 @@
     "@date-fns/utc": "2.1.1",
     "@neui-tools/focus-tracker": "^0.1.0",
     "@neui-tools/icons": ">=0.1.0 <1",
-    "@neui-tools/landscape": "^2.3.0",
-    "@neui-tools/leaving": ">=0.1.0 <1",
+    "@neui-tools/landscape": "^2.0.0",
     "date-fns": "4.1.0"
   },
   "devDependencies": { "@types/react": "^18.3.0", "typescript": "~5.9.3" },

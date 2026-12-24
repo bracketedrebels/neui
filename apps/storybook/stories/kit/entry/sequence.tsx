@@ -1,14 +1,8 @@
 import { presence } from '@neui-tools/leaving/presence'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { Option } from '../choice/index.js'
+import { useId } from 'react'
+import type { Option, SequenceStep } from '@neui-tools/kit'
 import { Field, Icon, Pill, Reveal, Row } from '../primitives.js'
-import { listenForSwipe } from './swipe.js'
-
-/** One occurrence of a value. Keep the ID unique and stable across reorders. */
-export interface SequenceStep<Key extends string = string> {
-  id: string
-  value: Key
-}
+import { useSequence } from '@neui-tools/kit'
 
 /** Ordered steps may refer to the same option multiple times. */
 export interface SequenceFieldProps<Key extends string = string> {
@@ -28,63 +22,11 @@ export function SequenceField<Key extends string>({
   const key = useId()
   const id = suppliedId ?? key
   const titles = new Map(options.map(([value, title]) => [value, title]))
-  const [adding, setAdding] = useState(false)
-  const [active, setActive] = useState<string>()
-  const [undo, setUndo] = useState<{ index: number; step: SequenceStep<Key> }>()
-  const [status, setStatus] = useState('')
-  const addButton = useRef<HTMLButtonElement>(null)
-  const choices = useRef<HTMLDivElement>(null)
-  const buttons = useRef(new Map<string, HTMLButtonElement>())
-  const pending = useRef<string>()
-  const serial = useRef(0)
-  useEffect(() => {
-    const doc = addButton.current?.ownerDocument
-    if (doc) return listenForSwipe(doc)
-  }, [])
-  useCommit(() => {
-    if (adding) choices.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus()
-  }, [adding])
-  useCommit(() => {
-    if (pending.current !== undefined) buttons.current.get(pending.current)?.focus()
-    pending.current = undefined
-  }, [steps])
-
-  function move(index: number, offset: number) {
-    const target = index + offset
-    if (target < 0 || target >= steps.length) return
-    const next = [...steps]
-    const [step] = next.splice(index, 1)
-    next.splice(target, 0, step)
-    pending.current = step.id
-    setUndo(undefined)
-    onChange(next)
-    setStatus(`Шаг ${target + 1}. ${titles.get(step.value)}.`)
-  }
-  function remove(index: number) {
-    const step = steps[index]
-    setUndo({ step, index })
-    pending.current = steps[index + 1]?.id ?? steps[index - 1]?.id
-    if (pending.current === undefined) addButton.current?.focus()
-    setActive(undefined)
-    onChange(steps.filter(item => item.id !== step.id))
-    setStatus(`Удалён шаг ${index + 1}. ${titles.get(step.value)}.`)
-  }
-  function restore() {
-    if (!undo) return
-    const restored = [...steps]
-    restored.splice(undo.index, 0, undo.step)
-    pending.current = undo.step.id
-    onChange(restored)
-    setUndo(undefined)
-    setStatus('Шаг восстановлен.')
-  }
-  function append(value: Key) {
-    let nextId = key + '-' + serial.current++
-    while (steps.some(step => step.id === nextId)) nextId = key + '-' + serial.current++
-    setUndo(undefined)
-    onChange([...steps, { id: nextId, value }])
-    setStatus(`Добавлен шаг ${steps.length + 1}. ${titles.get(value)}.`)
-  }
+  const { adding, setAdding, active, setActive, undo, status, addButton, choices, buttons, move, remove, restore, append } =
+    useSequence<Key>({ steps, onChange })
+  const message = status && (status.action === 'restore' ? 'Шаг восстановлен.' :
+    ({ move: 'Шаг', append: 'Добавлен шаг', remove: 'Удалён шаг' })[status.action] +
+    ' ' + (status.index + 1) + '. ' + titles.get(status.value) + '.')
   function renderStep(step: SequenceStep<Key>, index: number) {
     const ordinal = index + 1
     const open = active === step.id
@@ -147,8 +89,6 @@ export function SequenceField<Key extends string>({
           disabled={disabled} description={detail} leading={<Icon name="plus" />} onClick={() => append(value)}>{title}</Row>)}
       </div>
     </Reveal>
-    <span className="neui-tag-help" role="status">{status}</span>
+    <span className="neui-tag-help" role="status">{message}</span>
   </Field>
 }
-
-const useCommit = typeof document === 'undefined' ? useEffect : useLayoutEffect

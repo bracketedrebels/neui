@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { enUS } from 'date-fns/locale/en-US'
 import { afterEach, expect, it, vi } from 'vitest'
-import { CalendarField, CalendarRangeField, calendarDraft } from './index.js'
-import type { CalendarRangeDraft } from './index.js'
+import { CalendarField, CalendarRangeField } from './fields.js'
+import { calendarDraft } from '@neui-tools/kit'
+import type { CalendarRangeDraft } from '@neui-tools/kit'
 
 afterEach(() => {
   cleanup()

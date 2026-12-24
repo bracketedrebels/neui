@@ -16,9 +16,9 @@ export interface VirtualWindowOptions {
  * Keep the full list height in flow and place rows relative to the list's top edge.
  * Attach `list` to that element, and `probe` to a hidden row if its size depends on CSS.
  */
-export function useVirtualWindow({ count, rowHeight, overscan, enabled = true }: VirtualWindowOptions) {
-  const list = useRef<HTMLDivElement>(null)
-  const probe = useRef<HTMLDivElement>(null)
+export function useVirtualWindow<List extends HTMLElement = HTMLDivElement, Probe extends HTMLElement = HTMLDivElement>({ count, rowHeight, overscan, enabled = true }: VirtualWindowOptions) {
+  const list = useRef<List>(null)
+  const probe = useRef<Probe>(null)
   const [range, setRange] = useState({ first: 0, end: 16 })
 
   useLayout(() => {
@@ -87,8 +87,8 @@ export function revealRow(target: HTMLElement) {
   const field = target.closest('.neui-ridge')
   const container = scrollContainer(target)
   const bounds = viewport(container)
-  const top = Math.max(bounds.top, field?.querySelector('.neui-head')?.getBoundingClientRect().bottom ?? bounds.top)
-  const bottom = Math.min(bounds.bottom, field?.querySelector('.neui-foot')?.getBoundingClientRect().top ?? bounds.bottom)
+  const top = Math.max(bounds.top, field?.querySelector(':scope > header')?.getBoundingClientRect().bottom ?? bounds.top)
+  const bottom = Math.min(bounds.bottom, field?.querySelector(':scope > footer')?.getBoundingClientRect().top ?? bounds.bottom)
   const rect = (target.closest('.neui-choice') ?? target).getBoundingClientRect()
   const shift = rect.top < top ? rect.top - top : Math.max(0, rect.bottom - bottom)
   if (shift) move(container, shift)
@@ -137,7 +137,7 @@ export function followExpansion(list: HTMLElement) {
 }
 
 function inset(field: Element, edge: 'top' | 'bottom') {
-  const cap = field.querySelector(edge === 'top' ? '.neui-head' : '.neui-foot')
+  const cap = field.querySelector(edge === 'top' ? ':scope > header' : ':scope > footer')
   return cap ? parseFloat(getComputedStyle(cap)[edge]) || 0 : 0
 }
 

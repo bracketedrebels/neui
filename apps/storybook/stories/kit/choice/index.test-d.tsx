@@ -1,6 +1,6 @@
 import { expectTypeOf } from 'vitest'
-import { ChoicePicker, OptionRow, RadioField } from './index.js'
-import type { Option } from './index.js'
+import { ChoicePicker, OptionRow, RadioField } from './picker.js'
+import type { Option } from '@neui-tools/kit'
 
 const options = [['a', 'Alpha'], ['b', 'Beta', 'Unavailable', true]] as const satisfies readonly Option[]
 const shared = { options, label: 'Focus', name: 'focus' }

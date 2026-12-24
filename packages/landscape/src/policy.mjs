@@ -2,8 +2,6 @@ export const defaults = {
   elevation: '3',
   'sun-angle': '315deg',
   width: '',
-  'inset-top': '0px',
-  'inset-bottom': '0px',
   end: '0px',
   'end-scope': 'path',
   shape: '0',
@@ -69,7 +67,7 @@ export function policy(raw) {
                   ? /^#[0-9a-f]{6}$/i
                   : key.endsWith('-offset')
                     ? /^-?[\d.]+px$/
-                    : ['width', 'bevel', 'end', 'inset-top', 'inset-bottom'].includes(key) || /-(w|r)$/.test(key)
+                    : ['width', 'bevel', 'end'].includes(key) || /-(w|r)$/.test(key)
                       ? /^[\d.]+px$/
                       : key === 'edge' || /-(at|len|in|out|soft)$/.test(key)
                         ? /^[\d.]+%$/

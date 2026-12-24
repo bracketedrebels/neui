@@ -2,11 +2,7 @@ import plugin from 'tailwindcss/plugin'
 import { policy, defaults, token } from './src/policy.mjs'
 export default plugin.withOptions((opts = {}) => ({ addUtilities, matchUtilities }) => {
   const { fixed, scales } = policy(opts)
-  const u = { '.ls': { '--_ls-marker': '1' }, '.ls-freeze': { '--_ls-freeze': '1' } }
-  for (const part of ['top', 'bottom', 'pad']) {
-    const key = 'ls-freeze-' + part
-    matchUtilities({ [key]: (value) => ({ ['--' + key]: value }) })
-  }
+  const u = { '.ls': { '--_ls-marker': '1' } }
   for (const k of Object.keys(defaults)) {
     if (k in fixed) continue
     const prop = '--ls-' + k

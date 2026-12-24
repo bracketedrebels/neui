@@ -10,7 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['packages/*/tests/*.test.{tsx,mjs}', 'packages/kit/src/**/*.test.{ts,tsx}'],
+    include: ['packages/*/tests/*.test.{tsx,mjs}', 'packages/kit/src/**/*.test.{ts,tsx}', 'apps/storybook/stories/kit/**/*.test.tsx'],
     coverage: {
       provider: 'v8',
       include: ['packages/kit/src/**/!(*.test*).{ts,tsx}', 'packages/icons/*.js', 'packages/icons-iconify/index.js', 'packages/icon-transition-*/index.js', 'packages/focus-tracker/{index,options,vite}.js', 'packages/i18n/{lib/*.js,vite.js}', 'packages/leaving/{src/**/*.ts,*.mjs}', 'packages/landscape/{src/**/*.js,src/*.mjs,vite.mjs,react.js}'],

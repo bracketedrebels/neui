@@ -4,7 +4,7 @@ test.use({ viewport: { width: 390, height: 844 } })
 
 test('a pointer press follows the sun and stays local until release', async ({ page }) => {
   await page.goto('./iframe.html?id=utilities-kit--frame&viewMode=story')
-  const row = page.locator('.ls-freeze .neui-ripple').nth(2)
+  const row = page.locator('.neui-ridge.ls-gap .neui-ripple').nth(2)
   await expect(row).toBeVisible()
   await page.locator('.neui-surface').evaluate(node => node.style.setProperty('--ls-sun-angle', '90deg'))
   const rect = (await row.boundingBox())!
@@ -24,7 +24,7 @@ test('a pointer press follows the sun and stays local until release', async ({ p
 
 test('scroll cancellation clears the press, keyboard centers it and reduced motion suppresses it', async ({ page }) => {
   await page.goto('./iframe.html?id=utilities-kit--frame&viewMode=story')
-  const row = page.locator('.ls-freeze .neui-ripple').nth(2)
+  const row = page.locator('.neui-ridge.ls-gap .neui-ripple').nth(2)
   const opacity = () => row.evaluate(node => getComputedStyle(node, '::after').opacity)
   await row.dispatchEvent('pointerdown', { pointerId: 7, button: 0, pointerType: 'touch' })
   await expect.poll(opacity).toBe('1')

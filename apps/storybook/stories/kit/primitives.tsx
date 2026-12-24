@@ -2,50 +2,38 @@ import { presence } from '@neui-tools/leaving/presence'
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef } from 'react'
 import type { ButtonHTMLAttributes, HTMLAttributes, LabelHTMLAttributes, ReactNode, RefObject } from 'react'
 
-/** Content for a native section with two sticky ends. */
-export interface RidgeProps {
+/** Accessible grouping and feedback in the preferences application. */
+export interface FieldProps {
   id?: string
   className?: string
   label: ReactNode
   header?: ReactNode
   meta?: ReactNode
   children: ReactNode
-}
-
-/** Render only the caption, supplied content and optional footer actions. */
-export function Ridge({ id, className = '', label, header, meta, children }: RidgeProps) {
-  const generated = useId()
-  const key = id ?? generated
-  return <section id={key} className={'neui-ridge ' + className} aria-labelledby={key + '-label'}>
-    <header className="neui-head">
-      <span className="neui-caption" id={key + '-label'}>{label}</span>
-      {header}
-    </header>
-    {children}
-    {meta != null && typeof meta !== 'boolean' && <footer className="neui-foot">{meta}</footer>}
-  </section>
-}
-
-/** Accessible grouping, supporting text and validation feedback for one field. */
-export interface FieldProps extends RidgeProps {
   description?: ReactNode
   error?: ReactNode
   disabled?: boolean
 }
 
 /** Group controls by a stable caption and link only the notes currently present. */
-export function Field({ id, children, description, error, disabled, ...props }: FieldProps) {
+export function Field({ id, children, description, error, disabled, label, header, meta, className = '' }: FieldProps) {
   const generated = useId()
   const key = id ?? generated
   const notes = [description && key + '-description', error && key + '-error'].filter(Boolean).join(' ')
-  return <Ridge {...props} id={key}>
+  return <section id={key} className={'neui-ridge ' + className} aria-labelledby={key + '-label'}>
+    <span aria-hidden="true" className="neui-contour ls ls-gap" />
+    <header>
+      <span className="neui-caption" id={key + '-label'}>{label}</span>
+      {header}
+    </header>
     <fieldset className="neui-group" disabled={disabled} aria-labelledby={key + '-label'}
       aria-describedby={notes || undefined} aria-invalid={error ? true : undefined}>
       {children}
       {description && <p className="neui-note" id={key + '-description'}>{description}</p>}
       {error && <p className="neui-note neui-error" id={key + '-error'} role="status">{error}</p>}
     </fieldset>
-  </Ridge>
+    {meta != null && typeof meta !== 'boolean' && <footer>{meta}</footer>}
+  </section>
 }
 
 /** Select the native hit target and its matching HTML attributes. */

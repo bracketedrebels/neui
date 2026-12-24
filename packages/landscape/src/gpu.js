@@ -1,6 +1,5 @@
 import {
   compose,
-  boxVS,
   vs,
   distanceVS,
   distanceFS,
@@ -12,7 +11,6 @@ import {
   filterFS,
 } from './shaders.js'
 import { activeLights, emission, intervals, layout, padding } from './material.js'
-import { cornerLength, glowClip, grooveBox } from './boxes.js'
 import { screenGrid } from './grid.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
@@ -63,7 +61,7 @@ export function renderer(target) {
     bounce = program(vs, bounceFS),
     blur = program(vs, filterFS),
     main = program(vs, compose(false)),
-    boxes = program(boxVS, compose(true))
+    boxes = program(vs, compose(true))
   const tex = Array.from({ length: 10 }, (_, unit) => {
     const obj = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + unit)
@@ -141,6 +139,8 @@ export function renderer(target) {
       tmp = upload(5, bw, bh),
       filtered = upload(6, bw, bh)
     if (lastField !== fields || lastWidth !== W || lastHeight !== H) {
+      lastWidth = W
+      lastHeight = H
       const fw = Math.ceil(W / step) + 1,
         fh = Math.ceil(H / step) + 1
       const surface = upload(0, fw, fh)
@@ -181,21 +181,14 @@ export function renderer(target) {
         gl.drawArrays(gl.TRIANGLES, 0, 3)
       }
       lastField = fields
-      lastWidth = W
-      lastHeight = H
       lightKey = null
     }
     // Uniform rounded boxes need no arc-length atlas until a lamp is active.
-    const analytic = items.map((g) => analyticBox(g, W / w))
-    const sampled = items.filter((_, i) => !analytic[i])
-    // Side lights use the original segment coefficients for emission, but
-    // their filament position can be recovered from the rounded box.
-    const frames = items.map((g, i) => analytic[i] || sideLights(g, W / w))
-    const bands = !fields.length && frames.every((box, i) => box && items[i].z < 0)
-    const key = JSON.stringify([W, H, w, h, bands, sampled.map((g) => [g.geomKey, margin(g)])])
+    const sampled = items.filter(needsAtlas)
+    const key = JSON.stringify([W, H, w, h, sampled.map((g) => [g.geomKey, margin(g)])])
     if (key !== atlasKey) {
-      atlas = bands ? { aw: 1, ah: 1, tiles: sampled.map(() => ({})) } : layout(sampled, W, w, h, limit, margin)
-      grid = !bands && screenGrid(atlas.tiles, w, h, limit)
+      atlas = layout(sampled, W, w, h, limit, margin)
+      grid = screenGrid(atlas.tiles, w, h, limit)
       const curve = upload(1, atlas.aw, atlas.ah)
       if (sampled.length) {
         const originals = sampled.map((g) => g.source ?? g)
@@ -223,8 +216,6 @@ export function renderer(target) {
           upload(9, width, height, data)
           segmentKey = geometry
         }
-      }
-      if (!bands && sampled.length) {
         const loc = pass(distance, curve)
         gl.uniform1i(loc.segments, 9)
         gl.uniform1f(loc.pixel, W / w)
@@ -257,28 +248,18 @@ export function renderer(target) {
     const meta = [],
       ranges = []
     let tileIndex = 0
-    items.forEach((g, index) => {
-      if (analytic[index] || bands) {
-        // Negative tile flags select unlit/lit boxes (-1/-2), or their
-        // corner-cut variants (-3/-4). The metadata stride stays 8 texels.
-        const [cx, cy, hx, hy, r, a, b, corner, endRadius = r] = frames[index]
-        const lit = !analytic[index]
-        const flag = (lit ? -2 : -1) - (corner ? 2 : 0)
-        meta.push(cx, cy, hx, hy, r, a, b, flag, g.width, g.z, g.edge, g.bevel)
-        if (lit) {
-          for (const l of g.lamps) {
-            meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
-            if (l.power && (scene.direct || scene.bounce)) halo(g, l, scene, ranges)
-          }
-        } else {
-          meta.push(...emptyLamps)
-        }
-        const quarter = lit && corner ? cornerLength(g.L, hx, hy, r, endRadius) : 0
-        meta.push(endRadius, quarter, lit ? g.L : 0, -1)
+    items.forEach((g) => {
+      if (!needsAtlas(g)) {
+        // A negative tile flag selects an analytic contour in CSS coordinates.
+        const [cx, cy, hx, hy, r] = g.box
+        meta.push(cx, cy, hx, hy, r, 0, 0, -1, g.width, g.z, g.edge, g.bevel, ...emptyBox)
         return
       }
       const a = atlas.tiles[tileIndex++]
-      meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, g.source?.closed ? 2 : +g.closed, g.width, g.z, g.edge, g.bevel)
+      meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, g.source?.closed ? 2 : +g.closed,
+        g.turns ? -g.width : g.width, g.z, g.edge, g.bevel)
+      // A negative width indexes four corner records before the stroke ranges.
+      if (g.turns) for (const turn of g.turns) ranges.push(...turn)
       for (const l of g.lamps) meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
       meta.push(g.end, g.shape, ranges.length / 8, g.whole ? -g.paths.length : g.paths.length)
       // Offset filaments terminate along the wall normal, even on a round support cap.
@@ -324,11 +305,12 @@ export function renderer(target) {
       gl.uniform1i(loc.count, items.length)
       let index = 0
       items.forEach((g, item) => {
-        if (analytic[item]) return
+        if (!needsAtlas(g)) return
         const { first } = atlas.tiles[index++]
         gl.uniform1i(loc.item, item)
-        for (const lamp of g.lamps) {
+        for (const [index, lamp] of g.lamps.entries()) {
           if (!lamp.power) continue
+          gl.uniform1i(loc.lampIndex, index)
           gl.uniform4f(loc.lamp, lamp.r, lamp.in, lamp.out, lamp.offset)
           gl.uniform4f(loc.lightColor, ...lamp.color, lamp.power)
           gl.uniform1f(loc.softness, lamp.soft)
@@ -373,26 +355,7 @@ export function renderer(target) {
       if (!bounceKey) {
         const loc = pass(bounce, B)
         gl.uniform1i(loc.directMap, 3)
-        gl.uniform1i(loc.flatField, +!fields.length)
-        if (bands) {
-          // Bounce and direct textures share the document's top-to-bottom axis.
-          // Clear the old light before limiting the gather to this frame's halos.
-          let left = W, top = H, right = 0, bottom = 0
-          for (let i = 0; i < ranges.length; i += 4) {
-            left = Math.min(left, ranges[i])
-            top = Math.min(top, ranges[i + 1])
-            right = Math.max(right, ranges[i + 2])
-            bottom = Math.max(bottom, ranges[i + 3])
-          }
-          const x = Math.floor(Math.max(0, left) * bw / W)
-          const y = Math.floor(Math.max(0, top) * bh / H)
-          gl.clearBufferfv(gl.COLOR, 0, zero)
-          gl.enable(gl.SCISSOR_TEST)
-          gl.scissor(x, y, Math.max(0, Math.ceil(Math.min(right, W) * bw / W) - x),
-            Math.max(0, Math.ceil(Math.min(bottom, H) * bh / H) - y))
-        }
         gl.drawArrays(gl.TRIANGLES, 0, 3)
-        if (bands) gl.disable(gl.SCISSOR_TEST)
         bounceKey = true
         filterKey = null
       }
@@ -409,10 +372,9 @@ export function renderer(target) {
         filterKey = filter
       }
     }
-    const useAtlas = sampled.length && !bands
-    const loc = pass(useAtlas ? main : boxes)
+    const loc = pass(sampled.length ? main : boxes)
     gl.uniform1i(loc.count, items.length)
-    if (useAtlas) gl.uniform3i(loc.gridInfo, indexed ? grid.columns : 0, rows, indexed ? grid.size : 1)
+    if (sampled.length) gl.uniform3i(loc.gridInfo, indexed ? grid.columns : 0, rows, indexed ? grid.size : 1)
     gl.uniform1i(loc.curve, 1)
     gl.uniform1i(loc.meta, 2)
     gl.uniform1i(loc.directMap, 3)
@@ -420,19 +382,8 @@ export function renderer(target) {
     gl.uniform2fv(loc.sunDir, sunVector(angle))
     gl.uniform3fv(loc.sunColor, sunColor)
     gl.uniform3f(loc.gain, lit ? scene.direct : 0, lit ? scene.bounce : 0, sun)
-    const clip = lit && glowClip(items)
-    gl.uniform4fv(loc.glowBox, clip?.rect ?? zero)
-    if (clip) gl.uniform4fv(loc.glowRadii, clip.radii)
     gl.uniform1f(loc.noiseLevel, amp)
-    // A recessed-only scene is transparent outside the groove footprints.
-    // Shade the edges in a single draw. The fragment program still resolves
-    // the union of every overlapping support in the original order.
-    if (!useAtlas) gl.uniform1i(loc.bands, +bands)
-    if (bands) {
-      gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      if (items.length) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, items.length * 8 + ranges.length / 4)
-    } else gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
     if (layer === target) return
     ctx.save()
     ctx.resetTransform()
@@ -463,49 +414,9 @@ let available
 const options = { alpha: true, antialias: false, premultipliedAlpha: true, depth: false }
 const neutral = new Float32Array(4).fill(0.5),
   zero = new Float32Array(4)
-const emptyLamps = Array(16).fill(0)
-function analyticBox(g, pixel) {
-  if (g.lamps.some((lamp) => lamp.power > 0)) return null
-  if (g.box && g.closed && !g.box[5]) return [...g.box, 0, 0]
-  const box = grooveBox(g)
-  // Inside the gap the top edge must be the only edge within shading distance.
-  return box && (box[8] ?? box[4]) > g.width / 2 + Math.max(1.12 * pixel, g.bevel) ? box : null
-}
-
-// Only lights clear of both caps can skip the atlas. Wrapping lamps, sharp
-// corners and arbitrary offsets keep the general path implementation.
-function sideLights(g, pixel) {
-  const box = grooveBox(g)
-  if (!box || !g.source) return null
-  const [cx, , hx, , r, left, right, corner, endRadius = r] = box
-  if (endRadius <= g.width / 2 + Math.max(1.2 * pixel, g.bevel)) return null
-  const start = 2 * hx - (corner ? r : 2 * r)
-  const clearance = corner ? start - left : Math.min(left - (cx - hx + r), cx + hx - r - right)
-  for (const l of g.lamps) {
-    if (!l.power) continue
-    const reach = Math.abs(l.offset) + l.w / 2 + 1.2 * pixel
-    if (reach >= endRadius || reach > g.width / 2 + Math.max(1.12 * pixel, g.bevel) + 0.5 ||
-        l.at * g.L < start - 0.01 || l.at + l.len > 1.00001 ||
-        clearance < reach) return null
-  }
-  return box
-}
-
-// Cover only pixels reachable from the lamp samples. Bounce reaches 70.3px
-// plus four shifted taps and the separable blur on the quarter-size texture.
-function halo(g, lamp, scene, out) {
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-  intervals(g, lamp, (i, s) => {
-    const [x, y, u, v, d, k] = g.segments[i]
-    const a = x + (u * (s - k) - v * lamp.offset) / d
-    const b = y + (v * (s - k) + u * lamp.offset) / d
-    left = Math.min(left, a)
-    right = Math.max(right, a)
-    top = Math.min(top, b)
-    bottom = Math.max(bottom, b)
-  })
-  const pad = lamp.r + (scene.bounce ? 88 + 22 * scene.filter : 6)
-  if (left <= right) out.push(left - pad, top - pad, right + pad, bottom + pad)
+const emptyBox = Array(20).fill(0)
+function needsAtlas(g) {
+  return !g.box || !g.closed || g.lamps.some((l) => l.power > 0)
 }
 
 // Round the margin up so small changes in offset and width reuse the same GPU atlas.

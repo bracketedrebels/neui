@@ -1,6 +1,6 @@
 import { crossfade, defineIcons, definePreset, defineTransition } from '@neui-tools/icons'
 import { neuiIcons } from '@neui-tools/icons/vite'
-import { freeze, gap, neuiLandscape } from '@neui-tools/landscape/vite'
+import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
 import type { Plugin } from 'vite'
 
 /** Geometry on the common 24-unit icon grid. Merge into an existing icons registry when sharing a renderer. */
@@ -78,7 +78,7 @@ export interface KitOptions {
 /** One Vite entry for native fields. React and Leaving stay outside the DOM client. */
 export function neuiKit({ landscape = true, icons = true, auto = true }: KitOptions = {}): Plugin[] {
   const plugins: Plugin[] = []
-  if (landscape) plugins.push(neuiLandscape({ modifiers: [freeze(), gap()], auto }))
+  if (landscape) plugins.push(neuiLandscape({ modifiers: [gap()], auto }))
   if (icons) plugins.push(neuiIcons({
     icons: fieldIcons, presets: { default: { fallback: crossfade }, fields: fieldMotion },
     cssFile: 'neui-kit.generated.css',

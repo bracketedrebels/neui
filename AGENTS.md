@@ -1,6 +1,7 @@
 # Working in NEUI
 
 - Use Node.js 24, npm workspaces and the root lockfile. Install from the repository root with `npm ci`.
+- Before changing a package, read its root README and the README of each affected module. Respect their documented ownership, API and composition rules. If a change would break those rules, discuss it with the maintainer first.
 - Public libraries live in `packages/<utility>`; each owns its manifest, runtime dependencies, exports, tests, README and license. Put shared interactive docs and demos in the private `apps/storybook` workspace.
 - Treat every directory under `packages/` as an independent repository. Declare cross-package dependencies in the consuming package's `package.json` and import them by package name through their public entry points. Keep relative paths, absolute paths and aliases to package internals within that package.
 - Keep each package, application and module independent of its own public name and its location in the repository. Use relative references for its own imports and files, including in its internal tests. Keep public names in manifests and use public entry points in external consumers such as Storybook and packed consumer fixtures. Pass a name or path into an implementation when it needs one from its caller.

@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MutableRefObject, RefObject } from 'react'
 import { calendarLabels } from './labels.js'
-import { calendarValue } from './model.js'
-import type { CalendarPart, CalendarRangeContext } from './model.js'
-import { useCalendarGrid } from './useCalendar.js'
-import type { useCalendar } from './useCalendar.js'
-import { useCalendarDrag } from './useCalendarDrag.js'
+import { calendarValue } from '@neui-tools/kit'
+import type { CalendarPart, CalendarRangeContext } from '@neui-tools/kit'
+import { useCalendarGrid } from '@neui-tools/kit'
+import type { useCalendar } from '@neui-tools/kit'
+import { useCalendarDrag } from '@neui-tools/kit'
 
 /** Keep selection and focus on a single page while adjacent pages scroll into place. */
 export function CalendarPanel({ calendar, panelRef, range }: {

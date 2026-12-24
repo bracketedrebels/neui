@@ -1,7 +1,7 @@
 import { Fragment, useRef } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
-import type { CalendarPart, RangeEndpoint } from './model.js'
-import type { useCalendar } from './useCalendar.js'
+import type { CalendarPart, RangeEndpoint } from '@neui-tools/kit'
+import type { useCalendar } from '@neui-tools/kit'
 import { calendarLabels } from './labels.js'
 
 /** Distinguish invalid complete segments from unfinished edits. */

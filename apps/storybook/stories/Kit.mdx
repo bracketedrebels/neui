@@ -5,7 +5,7 @@ import * as Stories from './Kit.stories'
 
 <h1 className="guide-title">Kit</h1>
 
-Use native sections for pinned field edges, then choose controlled React editors or supply your own controls. All fields share the form’s scroll position.
+The application owns all markup. CSS styles direct children. Hooks expose behavior and never add nodes.
 
 ## Installation
 
@@ -14,8 +14,6 @@ In an application with Vite and Tailwind CSS 4, run the following command next t
 ```sh
 npx @neui-tools/cli add kit
 ```
-
-The installer registers `neuiKit()` and imports the Tailwind entry. Add a `neui-surface` to your page. The plugin loads Landscape with the gap and freeze modifiers, the icon renderer and the DOM bindings. React adapters use Leaving directly. The plugin generates `neui-kit.generated.css` for editor completion. The shipped styles already include the masks.
 
 ## Notification preferences
 
@@ -27,80 +25,44 @@ Expand the first field and scroll through 144 projects. Select another project, 
 
 ## Native Ridge
 
-<div className="guide-pair">
-
-The header and footer are optional. Place them directly inside the section when they carry a caption or actions. Add `neui-focus-trackable` to the visible element that should determine the light position. The document binding attaches the tracker and the Landscape markers without inserting wrappers.
+The form supplies one canvas to Landscape. The extra contour is optional. Include it when the visible outline should follow the sticky header and footer. Without it the section itself supplies the full outline.
 
 ```html
-<main class="neui-surface" data-theme="dark">
-  <section class="neui-ridge" aria-labelledby="title">
-    <header>
-      <span class="neui-caption" id="title">Delivery</span>
-    </header>
-    <label class="neui-row neui-focus-trackable neui-ripple">
-      <input type="checkbox">
-      <span class="neui-row-copy">Email</span>
-    </label>
-  </section>
-</main>
+<section class="neui-ridge" aria-labelledby="projects-label">
+  <span class="neui-contour ls ls-gap" aria-hidden="true"></span>
+  <header><span class="neui-caption" id="projects-label">Проекты в сводке</span></header>
+  <label class="neui-row neui-focus-trackable"><input type="checkbox" name="project" value="a">Атлас</label>
+  <label class="neui-row neui-focus-trackable"><input type="checkbox" name="project" value="b">Вектор</label>
+  <footer><button type="reset" class="neui-pill neui-focus-trackable">Сбросить</button></footer>
+</section>
 ```
 
-</div>
+[Open 144 direct rows](./iframe.html?id=utilities-kit--frame&viewMode=story)
 
-Set `--neui-pin-top` and `--neui-pin-bottom` to reserve space for a toolbar. The default offsets are 8px plus the corresponding safe-area inset.
+## Controlled choices
 
-The caption starts at the left rail. The gap runs up that rail and across the square top-left corner to the end of the caption, with `--neui-gap-padding` (9px) at each end. The top rail follows the last alphabetic baseline. Browsers without CSS text box trimming estimate the descent from the font size and line height.
-
-Rounded corners add `--neui-inset` (11px) to the row radius (24px, or 32px for choices). In a labelled field the bottom-right corner follows a footer pill (12px plus the inset). Set `--neui-radius` to override the main radius. The groove defaults to `--neui-depth: -0.8` and `--neui-width: 2px`. The shipped styles include the compiled Tailwind utilities.
-
-By default, `--neui-band: auto` makes both lamps match the height of the nearest `neui-focus-trackable` in either theme. Mark the whole row to light its full height even when the input is tiny. The light shortens at the ends of the visible contour. Use a length such as `--neui-band: 24px` for a fixed span or `0px` for a point. A fixed span follows the caret in a multiline editor. The automatic span covers the editor.
-
-Adjust the filament thickness with `--neui-light-width` (1.5px) and its glow with `--neui-light-radius` (24px light, 44px dark). Dark surfaces direct light inward with a hard cutoff and disable reflected glow on the scene. The `neui-ripple` press follows the pointer, holds a soft indentation and spreads on release. Keyboard activation uses the centre. Reduced motion, forced colours and engines without pseudo-element animation skip the wave.
-
-For a frame alone, put `neui-ridge` on a section containing the rows. The binding leaves the child list untouched. A CSS border image spans the straight sides. Each end uses a cached background on the corresponding control or a sticky pseudo-element when the control is absent. The browser moves each end and covers the rows beneath it in one step, even between JavaScript frames. There is no viewport height in the side length calculation.
-
-Use an opaque `--neui-bg` matching the surface. The section clips overflow just beyond the outer lip, so put floating menus in the top layer or outside the section. The frame uses the section’s border image and reserves pseudo-elements for the pinned ends. The page must allow PNG data URLs in its image policy.
-
-Focus changes animate along the contour. With CSS anchor positioning, a single illuminated field can carry the light layer with its focused control between frames. During page scrolling, CSS scroll timelines limit this motion to the straight sides. At a pinned corner, the light stays on the groove until the scene paints the next curve. Nested scrollports and browsers without scroll timelines switch to the curve when the scene measures the bend. Overlapping shapes, other kinds of relief and a supplied scene canvas use the shared renderer for the entire outline.
-
-[Try the same 144 projects as direct rows](./iframe.html?id=utilities-kit--frame&viewMode=story). This example keeps all rows mounted and has no header or footer nodes.
-
-## React fields
-
-<div className="guide-pair">
-
-An option has a key, a title, an optional description and an optional disabled flag. A disclosure keeps row order stable until closed. Search starts above six items. Windowing starts above forty. Virtual rows use a fixed 64px pitch, configurable with `--neui-choice-height`. During disclosure the first screen of rows stays mounted. While scrolling, the list keeps six extra rows behind and at least one viewport ahead. For wrapping descriptions set `virtualized={false}`.
+The application renders the labels, search box, submit values and footer. Attach the returned refs to your own elements. Keep a sizing row for equal-height virtual choices and position rows by index.
 
 ```tsx
-import { useState } from 'react'
-import { ChoicePicker } from '@neui-tools/kit'
+import { useChoice } from '@neui-tools/kit'
 
-const choices = [['email', 'Email'], ['chat', 'Chat']] as const
-
-function Delivery() {
-  const [values, setValues] = useState<('chat' | 'email')[]>([])
-  return <ChoicePicker name="delivery" label="Delivery"
-    options={choices} multiple selected={values}
-    onChange={setValues} clearable />
-}
+const options = [['a', 'Атлас'], ['b', 'Вектор']] as const
+const { selection, choose } = useChoice({
+  options, selected, onChange, multiple: true, presentation: 'inline',
+})
 ```
-
-</div>
-
-| Composition | Behaviour |
-| --- | --- |
-| Ridge, Field | Label, optional header, content and meta actions. Field links the controls to supporting text and errors. |
-| Row, Pill.Action, Pill.Status, Icon | Native targets, captions and reversible masks. Use active to animate a pair such as chevron-down to chevron-up. |
-| Reveal | Expands in flow. Closing removes controls from tab order and form data immediately. Set returnFocusRef to restore focus. |
-| RadioField, ChoicePicker, OptionRow, Mark | Inline radio group or expandable single and multiple choices. Type in the search field, use arrows, Home or End, and press Escape to return. |
-| TagField, SequenceField | Enter creates a tag. Swipe right by the action width, use Delete or open the row and press the action. Undo restores the original position. Steps may repeat. |
-| TextField, EmailField, NumberField | Growing text, a native address and a numeric scale. Keep draft and applied values separately. |
-| CalendarField, CalendarRangeField | Segment editing, paged grids, inclusive date ranges, reset and undo. Only complete valid dates are serialized. |
-
-For a custom collection, attach `useVirtualWindow({ count, rowHeight })` to the full-height list and render the half-open interval from `range.first` to `range.end`. Keep selected values outside that window. Calendar hooks and the gesture binding also work without the field recipes.
 
 ## Existing renderers
 
-Keep one Landscape plugin with `modifiers: [freeze(), gap()]`. Merge `fieldIcons` into the existing registry and register `fields: fieldMotion` in its presets. Both exports come from `@neui-tools/kit/vite`. Disable the corresponding defaults with `neuiKit({ landscape: false, icons: false })`. Focus Tracker shares an installation with the same document settings.
+Configure the Vite plugin with `auto: false` for explicit mounting. Include `gap()` when configuring Landscape separately.
 
-For a custom HTML or SSR entry set `auto: false`, then call `mountKit(document)` from `@neui-tools/kit/dom` and `mountLandscape(root)` from the client. Release the bindings and scene on teardown. Plain CSS consumers can import `@neui-tools/kit/styles.css`. The built-in field labels default to Russian. Calendar grids accept a date-fns locale. Reduced motion skips transitions.
+```ts
+import { mountKit } from '@neui-tools/kit/dom'
+import { mountLandscape } from '@neui-tools/landscape'
+
+const release = mountKit(document)
+const scene = mountLandscape(root, { canvas })
+// On teardown
+scene.dispose()
+release()
+```

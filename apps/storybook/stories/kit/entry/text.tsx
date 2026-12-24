@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import { useCaret, useEmail } from '@neui-tools/kit'
+import { useId, useRef } from 'react'
+import type { CSSProperties } from 'react'
 import { Field, Icon, Pill, Row } from '../primitives.js'
 
 /** Text is controlled by the parent. Providing a native input type disables multiline layout. */
@@ -69,10 +70,7 @@ export function EmailField({
 }: EmailFieldProps) {
   const key = useId()
   const id = suppliedId ?? key
-  const input = useRef<HTMLInputElement>(null)
-  const [reviewed, setReviewed] = useState(Boolean(value && value !== applied))
-  const [invalid, setInvalid] = useState(false)
-  useEffect(() => { setInvalid(Boolean(input.current?.validity.typeMismatch)) }, [value])
+  const { input, reviewed, setReviewed, invalid } = useEmail(value, applied)
   const error = reviewed && invalid
     ? 'Проверьте адрес, например name@example.com. Пока используется ' + (applied || 'адрес из профиля') + '.'
     : undefined
@@ -91,7 +89,6 @@ export function EmailField({
 
 const words = new Intl.PluralRules('ru')
 const endings: Record<string, string> = { one: 'символ', few: 'символа', many: 'символов' }
-const useLayout = typeof document === 'undefined' ? useEffect : useLayoutEffect
 
 function countLabel(remaining: number) {
   const word = words.select(remaining)
@@ -109,54 +106,4 @@ function GrowingEditor({ value, onChange, ...attributes }: EditorProps) {
       onChange={event => onChange?.(event.currentTarget.value)} />
     <span className="neui-caret-mirror" ref={mirror} aria-hidden="true">{value + '\u200b'}</span>
   </>
-}
-
-// Both grid cells share the wrap width and row height. Measuring the mirror on
-// demand keeps line tracking independent of text direction and font metrics.
-function useCaret(editor: RefObject<HTMLTextAreaElement>, mirror: RefObject<HTMLSpanElement>, value: string) {
-  const refresh = useRef<() => void>()
-  useLayout(() => {
-    const input = editor.current
-    const layout = mirror.current
-    const ridge = input?.closest<HTMLElement>('.neui-ridge')
-    if (!input || !layout || !ridge) return
-    const doc = input.ownerDocument
-    const range = doc.createRange()
-    const update = () => {
-      const content = layout.firstChild
-      if (!content || doc.activeElement !== input || !range.getBoundingClientRect) return
-      const at = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
-      const offset = Math.min(at, Math.max(0, (content.textContent?.length ?? 1) - 1))
-      range.setStart(content, offset)
-      range.setEnd(content, offset + 1)
-      const line = range.getBoundingClientRect()
-      const box = input.getBoundingClientRect()
-      const y = line.top + line.height / 2 - input.scrollTop - box.top - box.height / 2
-      ridge.style.setProperty('--neui-caret-y', y + 'px')
-    }
-    const track = () => {
-      doc.addEventListener('selectionchange', update)
-      update()
-    }
-    const clear = () => {
-      doc.removeEventListener('selectionchange', update)
-      ridge.style.removeProperty('--neui-caret-y')
-    }
-    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
-    resize?.observe(layout)
-    input.addEventListener('focus', track)
-    input.addEventListener('scroll', update)
-    input.addEventListener('blur', clear)
-    refresh.current = update
-    if (doc.activeElement === input) track()
-    return () => {
-      refresh.current = undefined
-      input.removeEventListener('focus', track)
-      input.removeEventListener('scroll', update)
-      input.removeEventListener('blur', clear)
-      resize?.disconnect()
-      clear()
-    }
-  }, [editor, mirror])
-  useLayout(() => refresh.current?.(), [value])
 }

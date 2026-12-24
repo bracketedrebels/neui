@@ -1,6 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { mountKit } from './dom.js'
-import { lightTravel } from './frame.js'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -9,19 +8,11 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('the entire filament must fit between the tangents once a cap sticks', () => {
-  const field = { height: 300, radius: 40, half: 30, above: 0, below: 0 }
-  expect(lightTravel({ ...field, y: 120 })).toEqual({ up: 50, down: 110 })
-  expect(lightTravel({ ...field, y: 70 })).toBeNull()
-  expect(lightTravel({ ...field, y: 230 })).toBeNull()
-  expect(lightTravel({ ...field, y: 68, above: 17 })).toEqual({ up: 17, down: 162 })
-  expect(lightTravel({ ...field, y: 120, below: 21 })).toEqual({ up: 50, down: 131 })
-})
-
 test('both lamps follow the nearest trackable across focus, resize and pinned layout changes', () => {
   const { field, clear, save, editor, pinned, dispose } = fixture()
   const lengths = () => {
-    document.dispatchEvent(new Event('landscape:beforemeasure'))
+    window.dispatchEvent(new Event('resize'))
+    vi.advanceTimersByTime(20)
     // 300 × 300 square, perimeter 1200px.
     return [1, 2].map(n => parseFloat(field.style.getPropertyValue('--ls-lamp-' + n + '-len')) * 12)
   }
@@ -55,30 +46,21 @@ test('both lamps follow the nearest trackable across focus, resize and pinned la
   }
 })
 
-test('a document scene prepares before scrolling and releases the timeline after a tap', () => {
+test('mount, focus and disposal preserve every application-owned node and selector', () => {
   const { field, clear, dispose } = fixture()
-  const layer = document.createElement('canvas')
-  layer.setAttribute('data-neui-landscape-auto', '')
-  layer.style.setProperty('position-anchor', '--ls-focus')
-  document.body.append(layer)
-  const traveling = () => layer.hasAttribute('data-neui-light-travel')
+  const nodes = [...field.querySelectorAll('*')]
   try {
     clear.focus()
     vi.advanceTimersByTime(20)
-    document.documentElement.dispatchEvent(new Event('landscape:beforemeasure'))
-    expect(traveling()).toBe(false)
-    field.dispatchEvent(new Event('pointerdown'))
-    expect(traveling()).toBe(true)
-    vi.advanceTimersByTime(400)
-    expect(traveling()).toBe(false)
-    field.dispatchEvent(new Event('wheel'))
-    expect(traveling()).toBe(true)
+    expect([...field.querySelectorAll('*')]).toEqual(nodes)
+    expect(field.querySelector(':scope > div:first-child > textarea + button')).toBe(clear)
+    expect(field.querySelector(':scope > footer:last-child')).toBeTruthy()
+    expect(document.querySelector('canvas')).toBeNull()
   } finally {
     dispose()
   }
-  expect(traveling()).toBe(false)
-  expect(layer.style.getPropertyValue('--_neui-light-scroll')).toBe('')
-  expect(layer.style.getPropertyValue('position-anchor')).toBe('--ls-focus')
+  expect([...field.querySelectorAll('*')]).toEqual(nodes)
+  expect(field.className).toBe('neui-ridge')
 })
 
 function fixture() {

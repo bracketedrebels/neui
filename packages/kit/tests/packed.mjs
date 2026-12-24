@@ -46,16 +46,16 @@ try {
   assert.deepEqual(config(), first, 'Repeated CLI setup must leave all three files unchanged')
 
   write('types.tsx', `
-    import { ChoicePicker, CalendarField, calendarDraft } from '${name}'
+    import { useChoice, useVirtualWindow, calendarDraft } from '${name}'
     import type { Option } from '${name}'
     import { mountKit } from '${name}/dom'
     import { neuiKit } from '${name}/vite'
     const options = [['a', 'Alpha']] as const satisfies readonly Option[]
-    const picker = <ChoicePicker name="p" label="Projects" options={options} selected={['a']}
-      onChange={values => { const selected: 'a'[] = values }} />
+    const picker = useChoice({ options, selected: ['a'], onChange: values => { const selected: 'a'[] = values } })
     // @ts-expect-error Selection is constrained to catalogue keys.
-    const invalid = <ChoicePicker name="p" label="Projects" options={options} selected={['b']} onChange={() => {}} />
-    const date = <CalendarField name="d" label="Date" draft={calendarDraft('2028-02-29')} onChange={() => {}} />
+    useChoice({ options, selected: ['b'], onChange() {} })
+    const date = calendarDraft('2028-02-29')
+    const list = useVirtualWindow<HTMLUListElement, HTMLLIElement>({ count: 10 })
     const dispose: () => void = mountKit(document)
     neuiKit({ auto: false, icons: false })
   `)
@@ -66,14 +66,14 @@ try {
     import assert from 'node:assert/strict'
     import { createElement } from 'react'
     import { renderToStaticMarkup } from 'react-dom/server'
-    import { Field, Icon } from '${name}'
+    import { useChoice } from '${name}'
     import { mountKit } from '${name}/dom'
     assert.equal(typeof mountKit, 'function')
-    const html = renderToStaticMarkup(createElement(Field, { label: 'Projects' },
-      createElement(Icon, { name: 'chevron-down', to: 'chevron-up' })))
-    assert.match(html, /neui-ridge/)
-    assert.match(html, /Projects/)
-    assert.match(html, /icon-to-kit-chevron-up/)
+    function Example() {
+      const { open } = useChoice({ options: [], selected: [], onChange() {} })
+      return createElement('section', { className: 'neui-ridge' }, createElement('header', null, open ? 'Open' : 'Projects'))
+    }
+    assert.equal(renderToStaticMarkup(createElement(Example)), '<section class="neui-ridge"><header>Projects</header></section>')
   `)
   run(process.execPath, 'server.mjs')
 

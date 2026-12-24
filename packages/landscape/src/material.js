@@ -1,5 +1,5 @@
 import { strokes, breaks } from './rays.js'
-import { taper } from './profile.js'
+import { taper, widthAt } from './profile.js'
 import { raster, step } from './kernel.js'
 
 export function heights(fields, W, H) {
@@ -93,8 +93,8 @@ export function sources(items, field) {
   const samples = []
   const { data, w, h } = field
   for (const g of items)
-    for (const lamp of g.lamps) {
-      const { power, r, color, offset, soft } = lamp
+    for (const [index, lamp] of g.lamps.entries()) {
+      const { power, r, color, soft } = lamp
       if (!power) continue
       intervals(g, lamp, (j, s, weight, path) => {
         const [a, b, u, v, d, k] = g.segments[j],
@@ -103,6 +103,9 @@ export function sources(items, field) {
           y = b + v * t,
           nx = -v / d,
           ny = u / d
+        const width = widthAt(g, s)
+        if (!width) return
+        const offset = width === g.width ? lamp.offset : lamp.offset + (index ? 1 : -1) * (Math.max(0, width - lamp.w) - (g.width - lamp.w)) / 2
         const fade = taper(g, s, path),
           z = g.z * fade
         let energy = power * fade * weight
@@ -134,8 +137,8 @@ export function sources(items, field) {
           ...color,
           energy,
           soft,
-          clamp(-z / Math.max(1, g.width / 2)),
-          g.width / 2,
+          clamp(-z / Math.max(1, width / 2)),
+          width / 2,
           offset,
         )
       })

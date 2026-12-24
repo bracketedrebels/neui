@@ -1,10 +1,6 @@
-/** Native layout and disclosure adapters. */
-export { Field, Icon, Pill, Reveal, Ridge, Row } from './primitives.js'
-/** Props for the layout primitives. */
-export type { FieldProps, IconProps, RevealProps, RidgeProps, RowProps } from './primitives.js'
-/** Segmented dates, calendar grids and inclusive intervals. */
+/** Civil dates and interactive calendar state. */
 export * from './calendar/index.js'
-/** Inline and expandable single and multiple choices. */
+/** Controlled choices and virtual windows. */
 export * from './choice/index.js'
-/** Text, tags, numeric editing and gesture handling. */
+/** Native gesture bindings. */
 export * from './entry/index.js'

@@ -7,21 +7,6 @@ export function frameLayout({ height, header, footer, tip, radius, start, end }:
   return { minimum, upper, lower }
 }
 
-/**
- * Vertical travel possible without bending a previously painted light. The
- * field can first move up to its sticky stop. Only a straight filament can
- * keep going from there. A pinned bend needs a new sample in either direction.
- */
-export function lightTravel({ y, half, height, radius, above, below }: Travel) {
-  const first = y - half - radius
-  const last = height - y - half - radius
-  if ((first <= 0 && above <= 0) || (last <= 0 && below <= 0)) return null
-  return {
-    up: Math.max(0, above) + Math.max(0, first),
-    down: Math.max(0, below) + Math.max(0, last),
-  }
-}
-
 /** Find the native sticky containing scrollport. Only its padding affects the CSS backdrops. */
 export function scrollport(node: HTMLElement) {
   const doc = node.ownerDocument
@@ -39,13 +24,4 @@ interface Measurements {
   radius: number
   start: number
   end: number
-}
-
-interface Travel {
-  y: number
-  half: number
-  height: number
-  radius: number
-  above: number
-  below: number
 }

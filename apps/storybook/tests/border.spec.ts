@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test'
+
+for (const renderer of ['WebGL 2', 'CPU']) {
+  test(`four side widths, a square join and a signed arc profile on ${renderer}`, async ({ page }) => {
+    if (renderer === 'CPU') await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+        return args[0] === 'webgl2' ? null : Reflect.apply(get, this, args)
+      } as typeof get
+    })
+    await page.setViewportSize({ width: 577, height: 860 })
+    await page.goto('./iframe.html?id=utilities-landscape--merge&viewMode=story')
+    const layer = page.locator('canvas[data-renderer]')
+    await expect(layer).toHaveAttribute('data-renderer', renderer)
+    const ring = page.locator('.ls-pane .ls-pair .ls').first()
+    await ring.evaluate(node => {
+      node.nextElementSibling?.remove()
+      node.setAttribute('style', 'width:280px;height:112px;box-sizing:border-box;border:solid transparent;' +
+        'border-width:4px 16px 8px 0;border-radius:0 48px 0 0;--ls-elevation:-6;--ls-edge:0%;' +
+        '--ls-width:auto;--ls-shape:0;--ls-bevel:0px;--ls-lamp-1-power:0;--ls-lamp-2-power:0')
+    })
+    const pixels = () => layer.evaluate(node => {
+      const canvas = node as HTMLCanvasElement
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      const ctx = copy.getContext('2d')!
+      ctx.drawImage(canvas, 0, 0)
+      const box = document.querySelector('.ls-pane .ls-pair .ls')!.getBoundingClientRect()
+      const origin = canvas.getBoundingClientRect()
+      function count(x: number, y: number, w: number, h: number) {
+        const image = ctx.getImageData(box.left - origin.left + x, box.top - origin.top + y, w, h)
+        return image.data.filter((v, i) => i % 4 === 3 && v > 8).length
+      }
+      return {
+        sides: [count(80, -4, 1, 25), count(258, 80, 29, 1), count(80, 87, 1, 30), count(-8, 80, 30, 1)],
+        arc: count(232, -2, 52, 50),
+        join: count(277, 109, 3, 3),
+      }
+    })
+    await expect.poll(async () => {
+      const { sides: [top, right, bottom, left], join } = await pixels()
+      return left === 0 && top >= 3 && top <= 7 && bottom - top === 4 && right >= 15 && right <= 19 && join === 9
+    }).toBe(true)
+    const linear = await pixels()
+    const shape = (value: string) => ring.evaluate((el, value) => (el as HTMLElement).style.setProperty('--ls-shape', value), value)
+    await shape('2')
+    await expect.poll(async () => (await pixels()).arc).toBeGreaterThan(linear.arc * 1.15)
+    await shape('-2')
+    await expect.poll(async () => (await pixels()).arc).toBeLessThan(linear.arc * 0.85)
+    expect((await pixels()).sides).toEqual(linear.sides)
+  })
+}
