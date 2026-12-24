@@ -10,21 +10,57 @@ import {
   bounceFS,
   filterFS,
 } from './shaders.js'
-import { activeLights, emission, intervals, layout, padding } from './material.js'
+import { activeLights, emission, intervals, layout } from './material.js'
 import { screenGrid } from './grid.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
-export function renderer(target) {
-  // Probe before committing the visible canvas to a context type. A 2D context
-  // cannot be acquired after WebGL initialization, even if an extension is missing.
-  if (available === undefined) {
-    const probe = document.createElement('canvas').getContext('webgl2', options)
-    available = !!probe?.getExtension('EXT_color_buffer_float')
-    probe?.getExtension('WEBGL_lose_context')?.loseContext()
+import { margin, needsAtlas, metadata } from './atlas.js'
+
+/** Preserve direct presentation, context restoration and existing 2D canvases. */
+export function mountGL(canvas, restart, lock) {
+  const gpu = renderer(canvas, lock)
+  if (!gpu) return
+  const gl = gpu.context
+  const ctx = gl || canvas.getContext('2d')
+  if (!ctx) {
+    gpu.dispose()
+    return
   }
-  if (!available) return null
+  const lost = event => event.preventDefault()
+  if (gl) {
+    canvas.addEventListener('webglcontextlost', lost)
+    canvas.addEventListener('webglcontextrestored', restart)
+  }
+  return {
+    name: 'WebGL 2',
+    lost: () => !!gl?.isContextLost(),
+    draw(fields, items, settings, W, H) {
+      if (!gl) {
+        ctx.resetTransform()
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+      }
+      gpu(ctx, fields, items, settings, W, H)
+    },
+    dispose() {
+      if (gl) {
+        canvas.removeEventListener('webglcontextlost', lost)
+        canvas.removeEventListener('webglcontextrestored', restart)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        gl.clearColor(0, 0, 0, 0)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+      } else {
+        ctx.resetTransform()
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+      }
+      gpu.dispose()
+    },
+  }
+}
+
+function renderer(target, lock) {
   let layer = target
   let gl = layer.getContext('webgl2', { ...options, preserveDrawingBuffer: true })
+  if (gl) lock()
   if (!gl) {
     // A caller may already have acquired the visible canvas for Canvas 2D.
     layer = document.createElement('canvas')
@@ -245,47 +281,7 @@ export function renderer(target) {
       }
       atlasKey = key
     }
-    const meta = [],
-      ranges = []
-    let tileIndex = 0
-    items.forEach((g) => {
-      if (!needsAtlas(g)) {
-        // A negative tile flag selects an analytic contour in CSS coordinates.
-        const [cx, cy, hx, hy, r] = g.box
-        meta.push(cx, cy, hx, hy, r, 0, 0, -1, g.width, g.z, g.edge, g.bevel, ...emptyBox)
-        return
-      }
-      const a = atlas.tiles[tileIndex++]
-      meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, g.source?.closed ? 2 : +g.closed,
-        g.turns ? -g.width : g.width, g.z, g.edge, g.bevel)
-      // A negative width indexes four corner records before the stroke ranges.
-      if (g.turns) for (const turn of g.turns) ranges.push(...turn)
-      for (const l of g.lamps) meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
-      meta.push(g.end, g.shape, ranges.length / 8, g.whole ? -g.paths.length : g.paths.length)
-      // Offset filaments terminate along the wall normal, even on a round support cap.
-      for (const p of g.paths) {
-        const a = g.segments[p.first],
-          b = g.segments[p.last]
-        ranges.push(
-          p.start,
-          p.end,
-          p.before ? -p.before : +p.left,
-          p.after ? -p.after : +p.right,
-          -a[3] / a[4],
-          a[2] / a[4],
-          -b[3] / b[4],
-          b[2] / b[4],
-        )
-      }
-    })
-    const rows = Math.max(1, items.length + Math.ceil(ranges.length / 32))
-    if (rows > limit) throw Error('Слишком много штрихов для атласа')
-    // Atlas order matches scene order only when every support has a tile.
-    const indexed = grid && sampled.length === items.length && rows + grid.rows <= limit
-    const packed = new Float32Array((rows + (indexed ? grid.rows : 0)) * 32)
-    if (indexed) packed.set(grid.data, rows * 32)
-    packed.set(meta)
-    packed.set(ranges, meta.length)
+    const { packed, indexed, rows } = metadata(items, atlas, grid, limit)
     upload(2, 8, packed.length / 32, packed)
     const lit = items.some((g) => g.lamps.some((l) => l.power > 0))
     const lk = JSON.stringify([
@@ -410,16 +406,6 @@ export function renderer(target) {
   return draw
 }
 
-let available
 const options = { alpha: true, antialias: false, premultipliedAlpha: true, depth: false }
 const neutral = new Float32Array(4).fill(0.5),
   zero = new Float32Array(4)
-const emptyBox = Array(20).fill(0)
-function needsAtlas(g) {
-  return !g.box || !g.closed || g.lamps.some((l) => l.power > 0)
-}
-
-// Round the margin up so small changes in offset and width reuse the same GPU atlas.
-function margin(g) {
-  return Math.ceil(padding(g) / 8) * 8
-}

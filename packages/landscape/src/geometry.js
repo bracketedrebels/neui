@@ -16,26 +16,33 @@ export function geometry(el, read, origin) {
     stroke = c.stroke !== 'none' ? num(c.strokeWidth) : 0
   const fallback = kind === 'shape' ? border : kind === 'path' ? stroke : 0
   const size = width && width !== 'auto' ? num(width) : fallback || 1
-  const corners = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((s) => c['border' + s + 'Radius'])
-  const key = JSON.stringify([
-    kind,
-    method,
-    b.width,
-    b.height,
-    ...borders,
-    ...corners,
-    c.font,
-    c.letterSpacing,
-    kind === 'text' ? el.textContent : null,
-    el.getAttribute('d'),
-    c.d,
-  ])
+  // SVG samples are in path coordinates. Even a translation can change the
+  // rounded screen bounds. The matrix below keys the transformed segments.
+  const pathData = kind === 'path' ? c.d?.match(/^path\("(.*)"\)$/)?.[1] || el.getAttribute('d') || '' : null
+  const corners = kind === 'path'
+    ? []
+    : ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((s) => c['border' + s + 'Radius'])
+  const key = pathData !== null
+    ? 'path:' + pathData
+    : JSON.stringify([
+        kind,
+        method,
+        b.width,
+        b.height,
+        ...borders,
+        ...corners,
+        c.font,
+        c.letterSpacing,
+        kind === 'text' ? el.textContent : null,
+        el.getAttribute('d'),
+        c.d,
+      ])
   let local = cache.get(el)
   if (kind === 'shape' && shared.has(key)) local = shared.get(key)
   if (local?.key !== key) {
     const dots = new Set()
     let d, box, shape
-    if (kind === 'path') d = c.d?.match(/^path\("(.*)"\)$/)?.[1] || el.getAttribute('d') || ''
+    if (pathData !== null) d = pathData
     else if (kind === 'text') {
       if (el.children.length || !el.textContent.trim()) return
       d = text.textPath(el, method, dots)

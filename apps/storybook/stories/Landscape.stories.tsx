@@ -1,3 +1,5 @@
+import { Pipeline } from './landscape/Pipeline'
+import { Benchmark } from './landscape/Benchmark'
 import { GapDemo } from './landscape/GapDemo'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { LandscapeExample, LandscapeShowcase } from './landscape/LandscapeExample'
@@ -36,6 +38,12 @@ export const Duet = demo('duet')
 export const Reflection = demo('reflection')
 /** Merge scene. */
 export const Merge = demo('merge')
+
+/** Isolated moving and deforming contours with two orbiting lamps each. */
+export const MotionBenchmark = { name: 'Motion benchmark', render: () => <Benchmark /> }
+
+/** Inspect the four frame phases and solver cache. */
+export const FramePipeline = { name: 'Frame pipeline', render: () => <Pipeline /> }
 
 function demo(example: Example): StoryObj<typeof LandscapeExample> {
   return {

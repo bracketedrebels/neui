@@ -51,6 +51,16 @@ export type Traversal = {
    * @param schema - The schema used to generate and check candidates.
    */
   define: <const S extends Draft7Schema>(schema: S) => Satisfies<S> | undefined
+  /**
+   * Repairs an edit and projects the accepted value. Returns undefined when
+   * the branch is ambiguous or the generated value fails validation.
+   * Valid values and unchanged subtrees retain their references.
+   */
+  redefine: <const S extends Draft7Schema>(schema: S) => (edit: unknown) => {
+    value: Satisfies<S>
+    model: ResolvedSchema
+    branches: readonly BranchPoint[]
+  } | undefined
 }
 
 /**
@@ -65,7 +75,7 @@ export function traversal(validate: Validator): Traversal {
     return (value: unknown) => check(value).length === 0
   }
   const cache = new WeakMap<SchemaObject, Map<string, Draft7Schema>>()
-  const resolve = (schema: Draft7Schema) => (value: unknown) => {
+  const project = (schema: Draft7Schema, value: unknown, repairing: boolean) => {
     const branches: string[] = []
     function select(node: Draft7Schema): Draft7Schema {
       if (typeof node === 'boolean') return node
@@ -74,8 +84,9 @@ export function traversal(validate: Validator): Traversal {
       const parts = [base, ...(allOf ?? []).map(select)]
       const choose = (kind: 'oneOf' | 'anyOf', choices: readonly Draft7Schema[] | undefined) => {
         if (!choices) return
-        const index = choices.findIndex((choice) => valid(choice)(value))
-        if (index < 0) throw new Error('No matching ' + kind + ' branch')
+        let index = choices.findIndex((choice) => valid(choice)(value))
+        if (index < 0 && repairing) index = taggedChoice(choices, base.required, value)
+        if (index < 0) throw new MissingBranch('No matching ' + kind + ' branch')
         branches.push(kind + ':' + index)
         parts.push(select(choices[index]))
       }
@@ -107,7 +118,85 @@ export function traversal(validate: Validator): Traversal {
     }
     return undefined
   }
-  return { define, resolve, debranch: createDebranch(resolve) }
+  const resolve = (schema: Draft7Schema) => (value: unknown) => project(schema, value, false)
+  const debranch = createDebranch(resolve)
+
+  function repair(schema: Draft7Schema, edit: unknown, accepts = valid(schema)): unknown {
+    if (edit === undefined) return define(schema)
+    if (accepts(edit)) return edit
+    if (typeof schema === 'boolean') return undefined
+    const candidate = rebuild(project(schema, edit, true).model, edit)
+    return candidate !== undefined && accepts(candidate) ? candidate : undefined
+  }
+
+  function rebuild(model: SchemaObject, edit: unknown): unknown {
+    if (isRecord(edit) && (model.type === 'object' || model.properties)) {
+      const { properties = {}, required = [], additionalProperties } = model
+      const entries: [string, unknown][] = []
+      for (const key of new Set([...Object.keys(edit), ...required])) {
+        const declared = Object.hasOwn(properties, key)
+        if (!declared && additionalProperties === false && !model.patternProperties) continue
+        const child = declared ? properties[key] : additionalProperties ?? true
+        const next = repair(child, Object.hasOwn(edit, key) ? edit[key] : undefined)
+        if (next === undefined) return undefined
+        entries.push([key, next])
+      }
+      return Object.fromEntries(entries)
+    }
+    if (Array.isArray(edit) && model.type === 'array') {
+      const { items, minItems = 0, additionalItems } = model
+      const values: unknown[] = []
+      for (let i = 0; i < Math.max(edit.length, minItems); i++) {
+        const child = isTuple(items) ? items[i] ?? additionalItems : items
+        const next = repair(child ?? true, edit[i])
+        if (next === undefined) return undefined
+        values.push(next)
+      }
+      return values
+    }
+    return define<Draft7Schema>(model)
+  }
+
+  function redefine<const S extends Draft7Schema>(schema: S) {
+    const active = debranch(schema)
+    const accepts = valid(schema)
+    return (edit: unknown) => {
+      try {
+        const value = repair(schema, edit, accepts)
+        if (value === undefined) return undefined
+        return { value: value as Satisfies<S>, ...active(value) }
+      } catch (error) {
+        if (error instanceof MissingBranch) return undefined
+        throw error
+      }
+    }
+  }
+
+  return { define, resolve, debranch, redefine }
+}
+
+class MissingBranch extends Error {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+// Only infer a missing decision from a shared, required constant property.
+function taggedChoice(choices: readonly Draft7Schema[], required: readonly string[] = [], value: unknown) {
+  if (!isRecord(value)) return -1
+  const candidates = new Set(choices.keys())
+  let tagged = false
+  for (const key of Object.keys(value)) {
+    const tags = choices.map(choice => {
+      if (typeof choice === 'boolean' || !(required.includes(key) || choice.required?.includes(key))) return
+      const field = choice.properties?.[key]
+      return typeof field === 'object' ? field.const : undefined
+    })
+    if (tags.some(tag => tag === undefined || (tag !== null && typeof tag === 'object'))) continue
+    tagged = true
+    for (const index of candidates) if (tags[index] !== value[key]) candidates.delete(index)
+  }
+  return tagged && candidates.size === 1 ? [...candidates][0] : -1
 }
 
 type SchemaObject = Exclude<Draft7Schema, boolean>

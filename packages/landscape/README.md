@@ -28,11 +28,87 @@ The CLI installs the dependency, registers `neuiLandscape()` and imports `@neui-
 
 Replace the previous React refs, contours, glyph registry, benchmark import, styles.css, Vite flags and `--neui-*` settings. There are no compatibility aliases. Move the actual DOM element to position a support. Use `ls` on an element or SVG path and two numbered lamp groups on the same node. The page supplies the base colours. Landscape draws transparent relief and lighting.
 
+## Frame pipeline in 3.0
+
+Existing 2.x CSS, Vite modifiers, manual mounts and `onFrame` still work. The CPU pipeline now uses RxJS 7.8.2. For custom operators, declare RxJS in your application and pass an ordered `plugins` array to a manual mount with Vite injection disabled. Keep CSS gaps in the Vite configuration.
+
+[Try the frame pipeline](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--frame-pipeline&viewMode=story)
+
+| Phase | Contract |
+| --- | --- |
+| `beforeMeasure` | Read the frame context synchronously. Return an origin in viewport CSS pixels or keep the current one by returning undefined. |
+| `afterMeasure` | Transform the scene before solving. Preserve the frame, support order and elements. Adjust elevations or normalized gap intervals on the original arc. Split a wrapping cut at 1. |
+| `afterSolve` | Transform a working copy of the CPU height tiles before lighting. Keep tile order and dimensions. Samples are row-major. Grid coordinates times step give CSS pixels. A groove-only scene can have no tiles. |
+| `afterRender` | Run synchronously after submission and before the frame observer. GPU work may still be in flight. |
+
+```ts
+import { map, tap } from 'rxjs'
+
+const plugin: LandscapePlugin = {
+  afterMeasure: map(scene => ({
+    ...scene,
+    supports: scene.supports.map(s => ({ ...s, elevation: s.elevation * 1.2 })),
+  })),
+  afterSolve: tap(({ fields }) => {
+    for (const { heights } of fields) {
+      for (let i = 0; i < heights.length; i++) heights[i] *= 0.8
+    }
+  }),
+}
+
+const scene = mountLandscape(root, { canvas, plugins: [plugin] })
+```
+
+Import the mount function and the `LandscapePlugin` type from the public entry point. Hooks run in registration order within each phase. Use the same `frame` object as a WeakMap key for values shared across phases.
+
+Each middle operator receives a stream containing one scene and completion. It may emit immediately or later. The first result wins. Empty completion or an error drops that attempt and reports a console error. An operator that never emits blocks subsequent frames until cancellation. Use a timeout for external work. Disposal and canvas replacement unsubscribe pending work. A promise already started may still finish.
+
+Only one frame runs at a time. Requests during a solve coalesce into one fresh measurement on the next animation tick. Call `invalidate()` after changing external inputs. Solver cache hits still run field operators on fresh copies. Without field operators, the renderer receives the original cached storage.
+
+## Renderer selection and loading
+
+The Vite client and manual mounts use the same checks. The first usable option wins. The `renderer` value in `onFrame` identifies the active renderer.
+
+1. **WebGPU** requires a secure context, an adapter and a device. Compute passes smooth the surface and calculate slopes. The GPU draws contours, direct light and reflections.
+2. **WebGL 2** keeps GPU relief and lighting when WebGPU is unavailable. It requires floating-point render targets (`EXT_color_buffer_float`).
+3. **Canvas 2D** draws relief in software with simpler lighting. Frame observers receive `CPU`.
+
+Vite builds separate chunks. A successful WebGPU start skips both fallback downloads. If the browser denies a device, the client can skip the WebGPU chunk entirely. A failed import or pipeline setup can trigger another download before the canvas acquires its context. After device loss, a WebGPU canvas needs a replacement device. Switching APIs requires a fresh canvas.
+
+Scenes share a WebGPU device and compiled pipelines. The membrane solver uses up to two workers per scene and can run locally if workers fail. When only the light moves, the renderer reuses the solved surface. Text loads its font and shaping code on demand.
+
+To check a production build, clear site data, disable the browser cache and reload with the Network panel open. Compare the requested scripts with the Vite build output. Shared modules can load alongside the selected renderer.
+
+### Offline use in a PWA
+
+The application owns the service worker. Precaching every JavaScript file downloads all three renderers during installation, even when the page requests only one.
+
+- **Minimise downloads.** Exclude renderer chunks from the precache and cache their versioned URLs on first use. A fallback that has never been cached may be unavailable offline.
+- **Guarantee a specific offline path.** Precache its renderer and shared dependencies with the app shell. Include the font and shaping assets for text scenes. Cache all renderers if the app must survive a change in GPU availability offline.
+
+Test after the service worker takes control. Load a scene online, switch to offline mode and reload. Repeat after an update to catch missing chunks. See [Workbox precaching](https://developer.chrome.com/docs/workbox/modules/workbox-precaching) and [runtime caching](https://developer.chrome.com/docs/workbox/caching-resources-during-runtime).
+
+## Motion benchmark
+
+[Open the motion benchmark](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Five switches isolate different workloads.
+
+- **Travel** moves the figures. A translation changes the field and the positions in the distance atlas. SVG contours reuse local samples across transforms until the effective path data changes.
+- **Shape** stretches and compresses the contours around their centres.
+- **Elevation** changes the height or depth of each figure.
+- **Orbit** moves the lamps along the contours.
+- **Power** changes lamp brightness while keeping the pair’s total power constant.
+
+Choose **All off** and **Replay seed** for a static redraw baseline. Enable one switch at a time and replay at the same viewport, element count and preset. The initial pose stays the same. **Run 10 s** generates a new seed. Compare **Auto** with **WebGL 2** only if the active renderers differ.
+
+After one second of warm-up, Page FPS counts animation callbacks and Scene FPS counts every submitted frame, including frames that reuse the solved surface. Field reuse shows the share of those submissions that skipped a new solve. Engine avg includes the wait for workers up to submission. Frame p95 measures the interval between submissions. These figures do not measure GPU execution time.
+
 ## Scene and lifecycle
 
 Vite injects the client into HTML by default. It uses a canvas with id `neui-landscape`, or appends a fixed viewport overlay with pointer events disabled. For your own canvas set its size, position, pointer behaviour and stacking in CSS. The drawing buffer follows its CSS rectangle and device pixel ratio. Set the scene properties on the root HTML element.
 
-For direct WebGL 2 rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
+Mounting returns immediately. To show a loading indicator, set `auto: false`, supply your own status element and hide it in the first `onFrame` callback. Keep the content accessible if initialization fails. The reported renderer is `WebGPU`, `WebGL 2` or `CPU`.
+
+For direct GPU rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. For a magnifier or snapshot, call `drawImage` on a separate 2D canvas inside `onFrame`. Waiting for another animation frame can yield transparent pixels after WebGPU presents the image. When the crop moves or resizes, call `scene.invalidate()` to request a fresh frame.
 
 For separate scenes, SSR applications or a custom entry, switch off injection and mount from client code after the DOM exists. Pass a dedicated canvas aligned with each root, outside the tracked subtree. Call `invalidate()` after layout changes that do not resize a tracked node. Call `dispose()` on unmount.
 
@@ -155,7 +231,7 @@ Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path
 | spec / lift | 0.8 / 3px | highlight strength and lamp height relative to the relief (unitless values also denote CSS pixels) |
 | amp | 1 | grain amplitude in 8-bit levels, weighted by overlay opacity |
 
-For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments sit on their default walls. On WebGL 2 each filament ends at its own offset. The glow uses samples along the lit interval. The groove walls limit spill according to depth, width and filament offset. Tapering reduces both depth and light intensity without adding a light or boosting the glow at the tip. Overlapping supports share membrane tension and retain individual bevels and edge highlights. Set both `--ls-bevel: 0px` and `--ls-edge: 0%` to isolate the shared relief.
+For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments sit on their default walls. On WebGPU and WebGL 2 each filament ends at its own offset. The glow uses samples along the lit interval. The groove walls limit spill according to depth, width and filament offset. Tapering reduces both depth and light intensity without adding a light or boosting the glow at the tip. Overlapping supports share membrane tension and retain individual bevels and edge highlights. Set both `--ls-bevel: 0px` and `--ls-edge: 0%` to isolate the shared relief.
 
 ## Limits
 

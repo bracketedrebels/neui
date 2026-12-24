@@ -1,10 +1,312 @@
-import { modify } from './intervals.js'
+import { observe } from './observer.js'
+import { executor } from './executor.js'
+import { EMPTY, from, mergeMap, of } from 'rxjs'
+import { frameLoop } from './pipeline.js'
+import { exclude, exclusions } from './intervals.js'
 import { config, wholePath, modifiers } from 'virtual:landscape'
 import { defaults, token } from './policy.mjs'
 import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
-import { paint } from './paint.js'
-import { renderer } from './gpu.js'
+import { connect } from './backend.js'
+export function reader(el) {
+  const style = getComputedStyle(el)
+  return (k) => {
+    if (k in fixed) return fixed[k]
+    const v = style.getPropertyValue('--ls-' + k).trim()
+    if (scales[k])
+      return scales[k].find((n) => token(n) === v) ?? (scales[k].includes(defaults[k]) ? defaults[k] : scales[k][0])
+    return v || defaults[k]
+  }
+}
+export function mount(root, report, exec = executor(), supplied, plugins) {
+  let backend,
+    generation = 0,
+    previousKey
+  let motion = false,
+    target,
+    auto,
+    textReady = false,
+    dead = false,
+    debug = false,
+    full = false,
+    last = [],
+    version = 0
+  const ro = new ResizeObserver(invalidate)
+  function release() {
+    frames.cancel()
+    generation++
+    backend?.dispose()
+    backend = undefined
+  }
+  async function start() {
+    release()
+    const id = generation
+    const current = () => !dead && id === generation
+    try {
+      const ready = await connect(target, current, start)
+      if (!current()) return ready?.dispose()
+      backend = ready
+      invalidate()
+    } catch (error) {
+      if (current()) {
+        console.error(error)
+        report({ error: error.message })
+      }
+    }
+  }
+  function bind() {
+    let el = supplied || document.getElementById(canvasId)
+    if (!(el instanceof HTMLCanvasElement)) {
+      if (!auto?.isConnected) {
+        auto = document.createElement('canvas')
+        auto.dataset.neuiLandscapeAuto = ''
+        auto.setAttribute('aria-hidden', 'true')
+        auto.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'
+        document.body.append(auto)
+      }
+      el = auto
+    }
+    if (el === target) return
+    if (target) ro.unobserve(target)
+    if (el !== auto) {
+      auto?.remove()
+      auto = null
+    }
+    target = el
+    ro.observe(el)
+    start()
+  }
+  const mo = new MutationObserver(bind)
+  if (!supplied)
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] })
+  const tracker = observe(root, marker, invalidate)
+  const tween = new WeakMap()
+  function elevation(el, z) {
+    if (!scales.elevation) return z
+    const s = getComputedStyle(el),
+      old = tween.get(el)
+    if (!old) {
+      tween.set(el, { z, value: z })
+      return z
+    }
+    if (old.z !== z) {
+      old.from = old.value
+      old.z = z
+      old.time = performance.now()
+      old.ms = s.transitionProperty
+        .split(',')
+        .map((p) => p.trim())
+        .some((p) => ['all', '--ls-elevation'].includes(p))
+        ? parseFloat(s.transitionDuration) * 1000
+        : 0
+    }
+    const a = old.ms ? Math.min(1, (performance.now() - old.time) / old.ms) : 1
+    if (a < 1) invalidate()
+    return (old.value = a === 1 ? z : old.from + (z - old.from) * a)
+  }
+  const frames = frameLoop({
+    measure,
+    solve,
+    draw,
+    plugins,
+    report,
+    failed(error) {
+      console.error(error)
+      report({ error: String(error?.message ?? error) })
+    },
+    moving() {
+      if (!backend || dead) return false
+      if (motion) motion = root.getAnimations({ subtree: true }).some((a) => a.playState === 'running')
+      return motion
+    },
+  })
+  function invalidate() {
+    if (!dead && backend) frames.invalidate()
+  }
+  function measure(before) {
+    const start = performance.now(),
+      canvas = target,
+      active = backend
+    if (!active || active.lost()) return EMPTY
+    const bounds = canvas.getBoundingClientRect()
+    const { width: W, height: H } = bounds
+    if (!W || !H) return EMPTY
+    const sources = []
+    for (const el of tracker.nodes) {
+      const read = reader(el)
+      if (read('enabled') === 'off' || !el.getClientRects().length) continue
+      // Restart the entire measurement once the font is ready. Never splice
+      // measurements taken on different sides of an asynchronous boundary.
+      if (!textReady && read('source') === 'text') {
+        return from(prepareText()).pipe(
+          mergeMap(() => {
+            textReady = true
+            return measure(before)
+          }),
+        )
+      }
+      sources.push({ el, read })
+    }
+    const frame = { canvas, bounds, start }
+    let origin = { left: bounds.left, top: bounds.top }
+    for (const plugin of before) {
+      origin = plugin.beforeMeasure(frame, origin) ?? origin
+      if (!Number.isFinite(origin.left) || !Number.isFinite(origin.top)) throw new TypeError('Invalid frame origin')
+    }
+    const scene = reader(root),
+      sag = +scene('sag'),
+      sun = +scene('sun'),
+      angle = parseFloat(scene('sun-angle'))
+    const settings = {
+      sun,
+      angle,
+      sunColor: rgb(scene('sun-color')),
+      amp: +scene('amp'),
+      spec: +scene('spec'),
+      lift: parseFloat(scene('lift')),
+      direct: +scene('direct'),
+      bounce: +scene('bounce'),
+      filter: +scene('blur'),
+    }
+    const items = []
+    for (const { el, read } of sources) {
+      const g = geometry(el, read, origin)
+      if (!g) continue
+      if (modifiers) g.gaps = exclusions(g, read, modifiers)
+      g.z = elevation(el, g.z)
+      g.whole = wholePath(read)
+      g.end = Math.max(0, parseFloat(read('end')) || 0)
+      g.shape = g.end || g.turns ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
+      g.lamps = lamps(read, g.width)
+      g.bevel = Math.max(0, parseFloat(read('bevel')))
+      g.edge = Math.max(0, parseFloat(read('edge')) / 100)
+      items.push(g)
+    }
+    return of({ frame, origin, active, W, H, items, settings, sag, full, debug })
+  }
+  function solve(state) {
+    const { W, H, sag, full } = state
+    const items = [],
+      snapshot = []
+    for (const base of state.items) {
+      const g = base.gaps?.length ? exclude(base, base.gaps.slice()) : base
+      if (!g) continue
+      if (g.closed || (base.closed && g.whole)) {
+        g.end = 0
+        if (!g.turns) g.shape = 0
+      }
+      items.push(g)
+      snapshot.push({ el: g.el, g })
+    }
+    state.items = items
+    state.snapshot = snapshot
+    const key = JSON.stringify([W, H, full, sag, items.map((g) => [g.geomKey, g.width, g.z, g.end, g.shape, g.whole])])
+    state.key = key
+    state.reused = key === previousKey
+    if (state.reused) return of({ ...state, fields: last, raw: last, fallback: false, elapsed: 0 })
+    const input = items.map(({ segments, width, turns, z, end, shape, L, paths, whole }) => ({
+      segments,
+      turns,
+      width,
+      z,
+      end,
+      shape,
+      L,
+      paths,
+      whole,
+    }))
+    return solveZones(state, input)
+  }
+  async function solveZones(state, input) {
+    const { sag, W, H, full } = state
+    const dispatched = performance.now()
+    const run = (wide) => Promise.all(zones(input, sag, W, H, wide).map((b) => exec.run(b)))
+    let fields = await run(full)
+    const fallback = !full && sag > 0 && fields.some((f) => f.leak || f.err >= 0.0004)
+    if (fallback && !dead && state.active === backend) fields = await run(true)
+    return { ...state, fields, raw: fields, fallback, elapsed: performance.now() - dispatched }
+  }
+  function draw({
+    frame,
+    origin,
+    active,
+    W,
+    H,
+    items,
+    settings,
+    fields,
+    raw,
+    key,
+    debug,
+    snapshot,
+    fallback,
+    elapsed,
+    reused,
+  }) {
+    if (dead || active !== backend || active.lost()) return
+    const { canvas, start } = frame
+    const w = Math.round(W * devicePixelRatio),
+      h = Math.round(H * devicePixelRatio)
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    active.draw(fields, items, settings, W, H, debug)
+    previousKey = key
+    last = raw
+    const info = { renderer: active.name, boxes: fields.length, ms: performance.now() - start, reused }
+    return {
+      presentation: { frame, origin, ...info },
+      diagnostics: {
+        ...info,
+        snapshot,
+        threads: exec.threads,
+        fallback,
+        solve: elapsed,
+        version: ++version,
+        stamp: start,
+      },
+    }
+  }
+  bind()
+  const watch = ['resize', 'scroll', 'transitionrun', 'transitionend', 'animationstart', 'animationend']
+  const onEvent = (e) => {
+    if (e.type === 'scroll' || e.type === 'resize') return invalidate()
+    if (e.target instanceof Node && root.contains(e.target)) {
+      motion = true
+      invalidate()
+    }
+  }
+  for (const k of watch) window.addEventListener(k, onEvent, true)
+
+  return {
+    invalidate,
+    get fields() {
+      return last
+    },
+    set debug(x) {
+      debug = x
+      invalidate()
+    },
+    set full(x) {
+      full = x
+      invalidate()
+    },
+    dispose() {
+      if (dead) return
+      dead = true
+      frames.dispose()
+      release()
+      for (const k of watch) window.removeEventListener(k, onEvent, true)
+      mo.disconnect()
+      ro.disconnect()
+      tracker.dispose()
+      exec.dispose()
+      auto?.remove()
+    },
+  }
+}
+
 const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),
   colors = new Map()
 function rgb(css) {
@@ -41,8 +343,6 @@ function lamps(read, width) {
     }
   })
 }
-import { executor } from './executor.js'
-import { observe } from './observer.js'
 const { marker, fixed, scales, canvasId } = config
 if (modifiers && CSS.registerProperty) {
   for (const { at, len } of modifiers)
@@ -105,280 +405,4 @@ for (const [k, syntax] of [
     } catch (e) {
       if (e.name !== 'InvalidModificationError') throw e
     }
-}
-export function reader(el) {
-  const style = getComputedStyle(el)
-  return (k) => {
-    if (k in fixed) return fixed[k]
-    const v = style.getPropertyValue('--ls-' + k).trim()
-    if (scales[k])
-      return scales[k].find((n) => token(n) === v) ?? (scales[k].includes(defaults[k]) ? defaults[k] : scales[k][0])
-    return v || defaults[k]
-  }
-}
-const emptyFields = []
-export function mount(root, report, exec = executor(), supplied) {
-  let gpu = null,
-    previousKey,
-    presented
-  let motion = false,
-    target,
-    auto,
-    ctx,
-    raf,
-    busy = false,
-    pending = false,
-    dead = false,
-    debug = false,
-    full = false,
-    last = [],
-    version = 0
-  const ro = new ResizeObserver(invalidate)
-  function lost(event) {
-    event.preventDefault()
-  }
-  function restore() {
-    // All GPU resources were invalidated, but the solved fields are still valid.
-    presented = undefined
-    gpu = renderer(target)
-    ctx = gpu?.context || target.getContext('2d')
-    invalidate()
-  }
-  function release() {
-    target.removeEventListener('webglcontextlost', lost)
-    target.removeEventListener('webglcontextrestored', restore)
-    if (gpu?.context) {
-      ctx.bindFramebuffer(ctx.FRAMEBUFFER, null)
-      ctx.clearColor(0, 0, 0, 0)
-      ctx.clear(ctx.COLOR_BUFFER_BIT)
-    } else if (ctx) {
-      ctx.resetTransform()
-      ctx.clearRect(0, 0, target.width, target.height)
-    }
-    gpu?.dispose()
-    gpu = null
-  }
-  function bind() {
-    let el = supplied || document.getElementById(canvasId)
-    if (!(el instanceof HTMLCanvasElement)) {
-      if (!auto?.isConnected) {
-        auto = document.createElement('canvas')
-        auto.dataset.neuiLandscapeAuto = ''
-        auto.setAttribute('aria-hidden', 'true')
-        auto.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'
-        document.body.append(auto)
-      }
-      el = auto
-    }
-    if (el === target) return
-    if (target) {
-      ro.unobserve(target)
-      release()
-    }
-    if (el !== auto) {
-      auto?.remove()
-      auto = null
-    }
-    presented = undefined
-    target = el
-    try {
-      gpu = renderer(el)
-    } catch (e) {
-      console.error(e)
-    }
-    ctx = gpu?.context || el.getContext('2d')
-    if (gpu?.context) {
-      el.addEventListener('webglcontextlost', lost)
-      el.addEventListener('webglcontextrestored', restore)
-    }
-    ro.observe(el)
-    invalidate()
-  }
-  const mo = new MutationObserver(bind)
-  if (!supplied)
-    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] })
-  const tracker = observe(root, marker, invalidate)
-  const tween = new WeakMap()
-  function elevation(el, z) {
-    if (!scales.elevation) return z
-    const s = getComputedStyle(el),
-      old = tween.get(el)
-    if (!old) {
-      tween.set(el, { z, value: z })
-      return z
-    }
-    if (old.z !== z) {
-      old.from = old.value
-      old.z = z
-      old.time = performance.now()
-      old.ms = s.transitionProperty
-        .split(',')
-        .map((p) => p.trim())
-        .some((p) => ['all', '--ls-elevation'].includes(p))
-        ? parseFloat(s.transitionDuration) * 1000
-        : 0
-    }
-    const a = old.ms ? Math.min(1, (performance.now() - old.time) / old.ms) : 1
-    if (a < 1) pending = true
-    return (old.value = a === 1 ? z : old.from + (z - old.from) * a)
-  }
-  function invalidate() {
-    if (dead) return
-    pending = true
-    if (!busy && !raf) raf = requestAnimationFrame(run)
-  }
-  async function run() {
-    raf = 0
-    busy = true
-    pending = false
-    try {
-      const start = performance.now(),
-        canvas = target,
-        rect = canvas.getBoundingClientRect(),
-        W = rect.width,
-        H = rect.height
-      if (!W || !H || !ctx || gpu?.context?.isContextLost()) return
-      const scene = reader(root),
-        sag = +scene('sag'),
-        sun = +scene('sun'),
-        angle = parseFloat(scene('sun-angle'))
-      const items = [],
-        snapshot = []
-      for (const el of tracker.nodes) {
-        const read = reader(el)
-        if (read('enabled') === 'off' || !el.getClientRects().length) continue
-        if (read('source') === 'text') await prepareText()
-        if (dead) return
-        const base = geometry(el, read, rect)
-        const g = base && modifiers ? modify(base, read, modifiers) : base
-        if (!g) continue
-        g.z = elevation(el, g.z)
-        g.whole = wholePath(read)
-        g.end = g.closed || (g.source?.closed && g.whole) ? 0 : Math.max(0, parseFloat(read('end')) || 0)
-        g.shape = g.end || g.turns ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
-        g.lamps = lamps(read, g.width)
-        g.bevel = Math.max(0, parseFloat(read('bevel')))
-        g.edge = Math.max(0, parseFloat(read('edge')) / 100)
-        items.push(g)
-        snapshot.push({ el, g })
-      }
-      const input = items.map(({ segments, width, turns, z, end, shape, L, paths, whole }) => ({
-        segments,
-        width,
-        turns,
-        z,
-        end,
-        shape,
-        L,
-        paths,
-        whole,
-      }))
-      const key = JSON.stringify([
-        W,
-        H,
-        full,
-        sag,
-        items.map((g) => [g.geomKey, g.width, g.z, g.end, g.shape, g.whole]),
-      ])
-      const reused = key === previousKey
-      const dispatched = performance.now()
-      let fields = last,
-        fallback = false
-      if (!reused) {
-        const boxes = zones(input, sag, W, H, full)
-        fields = boxes.length ? await Promise.all(boxes.map((b) => exec.run(b))) : emptyFields
-        fallback = !full && sag > 0 && fields.some((f) => f.leak || f.err >= 0.0004)
-        if (fallback) fields = await Promise.all(zones(input, sag, W, H, true).map((b) => exec.run(b)))
-      }
-      if (dead || canvas !== target || gpu?.context?.isContextLost()) return
-      const ready = performance.now(),
-        w = Math.round(W * devicePixelRatio),
-        h = Math.round(H * devicePixelRatio)
-      if (canvas.width !== w || canvas.height !== h) {
-        presented = undefined
-        canvas.width = w
-        canvas.height = h
-      }
-      const settings = {
-        sun,
-        angle,
-        sunColor: rgb(scene('sun-color')),
-        amp: +scene('amp'),
-        spec: +scene('spec'),
-        lift: parseFloat(scene('lift')),
-        direct: +scene('direct'),
-        bounce: +scene('bounce'),
-        filter: +scene('blur'),
-      }
-      // A caller-supplied canvas can be cleared or reused by the application.
-      const frame = canvas === auto && JSON.stringify([w, h, settings, debug,
-        items.map(g => [g.bevel, g.edge, g.lamps])])
-      if (!reused || !frame || frame !== presented) {
-        if (gpu?.context) gpu(ctx, fields, items, settings, W, H)
-        else {
-          ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
-          paint(ctx, fields, items, settings, debug, gpu, W, H)
-        }
-        presented = frame
-      }
-      previousKey = key
-      last = fields
-      report({
-        snapshot,
-        threads: exec.threads,
-        boxes: fields.length,
-        fallback,
-        ms: performance.now() - start,
-        solve: reused ? 0 : ready - dispatched,
-        renderer: gpu ? 'WebGL 2' : 'CPU',
-        reused,
-        version: ++version,
-        stamp: start,
-      })
-    } catch (e) {
-      console.error(e)
-      report({ error: e.message })
-    } finally {
-      busy = false
-      if (motion) motion = root.getAnimations({ subtree: true }).some((a) => a.playState === 'running')
-      if (pending || motion) invalidate()
-    }
-  }
-  bind()
-  const watch = ['resize', 'scroll', 'transitionrun', 'transitionend', 'animationstart', 'animationend']
-  const onEvent = (e) => {
-    if (e.type === 'scroll' || e.type === 'resize') return invalidate()
-    if (e.target instanceof Node && root.contains(e.target)) {
-      motion = true
-      invalidate()
-    }
-  }
-  for (const k of watch) window.addEventListener(k, onEvent, true)
-
-  return {
-    invalidate,
-    get fields() {
-      return last
-    },
-    set debug(x) {
-      debug = x
-      invalidate()
-    },
-    set full(x) {
-      full = x
-      invalidate()
-    },
-    dispose() {
-      if (dead) return
-      dead = true
-      release()
-      for (const k of watch) window.removeEventListener(k, onEvent, true)
-      mo.disconnect()
-      ro.disconnect()
-      tracker.dispose()
-      exec.dispose()
-      cancelAnimationFrame(raf)
-      auto?.remove()
-    },
-  }
 }

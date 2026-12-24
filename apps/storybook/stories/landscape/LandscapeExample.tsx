@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
+import type { Frame } from '@neui-tools/landscape'
 import { mountLandscape } from '@neui-tools/landscape'
 import { scenes, choices, globalKeys, limits } from './scenes'
 import type { Example, Scene } from './scenes'
@@ -27,7 +28,8 @@ export function LandscapeExample({ example }: { example: Example }) {
     'Lamp 2': lampKeys(2),
     Scene: [...globalKeys],
   }
-  const [point, move] = useState(scene.target)
+  const point = useRef<Scene['target'] | null>(null)
+  const center = useRef(scene.target)
   const host = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const zoom = useRef<HTMLCanvasElement>(null),
@@ -52,8 +54,11 @@ export function LandscapeExample({ example }: { example: Example }) {
     setInitial((old) => ({ ...old, ...defaults }))
     setGroup(next)
   }
-  const draw = useRef(() => {})
-  const pos = useRef(point)
+  const invalidate = useRef(() => {})
+  function move(next: Scene['target'] | null) {
+    point.current = next
+    invalidate.current()
+  }
   const styles = (global: boolean) =>
     Object.fromEntries(
       Object.entries(values)
@@ -81,16 +86,23 @@ export function LandscapeExample({ example }: { example: Example }) {
       detail = zoom.current!,
       box = frame.current!,
       base = back.current!
-    let pending = 0
+    const svg = root.querySelector('svg')
+    // Copy the submitted texture before WebGPU presents it and releases its contents.
     const render = () => {
-      pending = 0
       const w = root.clientWidth,
         h = root.clientHeight,
         W = detail.clientWidth,
         H = detail.clientHeight
       if (!w || !h || !W || !H || !layer.width) return
-      const x = Math.min(w - W / 8, Math.max(W / 8, pos.current[0] * w)),
-        y = Math.min(h - H / 8, Math.max(H / 8, pos.current[1] * h))
+      // Presets follow the SVG, including overflow in short panes. User picks are relative to the whole pane.
+      const [u, v] = point.current ?? scene.target
+      const artwork = point.current ? null : svg?.getBoundingClientRect()
+      const pane = artwork && root.getBoundingClientRect()
+      const cx = artwork && pane ? artwork.left - pane.left + u * artwork.width : u * w
+      const cy = artwork && pane ? artwork.top - pane.top + v * artwork.height : v * h
+      const x = Math.min(w - W / 8, Math.max(W / 8, cx))
+      const y = Math.min(h - H / 8, Math.max(H / 8, cy))
+      center.current = [x / w, y / h]
       const left = x - W / 8,
         top = y - H / 8
       Object.assign(box.style, { width: W / 4 + 'px', height: H / 4 + 'px', left: left + 'px', top: top + 'px' })
@@ -119,24 +131,15 @@ export function LandscapeExample({ example }: { example: Example }) {
         detail.height,
       )
     }
-    // Give the compositor a chance to finish the main view before sampling its crop.
-    const schedule = () => {
-      if (!pending) pending = requestAnimationFrame(render)
-    }
-    draw.current = schedule
-    const dispose = observeScene(root, layer, schedule)
-    const resize = new ResizeObserver(schedule)
+    const handle = observeScene(root, layer, render)
+    invalidate.current = handle.invalidate
+    const resize = new ResizeObserver(handle.invalidate)
     resize.observe(detail)
     return () => {
-      cancelAnimationFrame(pending)
       resize.disconnect()
-      dispose()
+      handle.dispose()
     }
-  }, [])
-  useEffect(() => {
-    pos.current = point
-    draw.current()
-  }, [point])
+  }, [scene])
   function key(e: KeyboardEvent) {
     const steps: Record<string, number[]> = {
       ArrowLeft: [-1, 0],
@@ -147,7 +150,8 @@ export function LandscapeExample({ example }: { example: Example }) {
     const delta = steps[e.key]
     if (delta) {
       e.preventDefault()
-      move(([x, y]) => [clamp(x + delta[0] * 0.03), clamp(y + delta[1] * 0.03)])
+      const [x, y] = point.current ?? center.current
+      move([clamp(x + delta[0] * 0.03), clamp(y + delta[1] * 0.03)])
     }
   }
   function subject(copy = false) {
@@ -230,7 +234,7 @@ export function LandscapeExample({ example }: { example: Example }) {
           onClick={() => {
             setGroup('Focus')
             set(scene.defaults)
-            move(scene.target)
+            move(null)
           }}
         >
           Reset
@@ -244,7 +248,8 @@ export function LandscapeExample({ example }: { example: Example }) {
 export function LandscapeShowcase() {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => observeScene(host.current!, canvas.current!), [])
+  const [renderer, setRenderer] = useState<Frame['renderer']>()
+  useEffect(() => observeScene(host.current!, canvas.current!, setRenderer).dispose, [])
   return (
     <section className="ls-lesson" aria-label="Writing with light" data-example="ink">
       <div className="ls-views ls-showcase">
@@ -252,6 +257,7 @@ export function LandscapeShowcase() {
           <span className={`ls-word ${lettering}`}>landscape</span>
         </div>
         <canvas ref={canvas} aria-hidden="true" />
+        <progress aria-label="Preparing relief" />
       </div>
       <div className="ls-foot">
         <details>
@@ -260,6 +266,7 @@ export function LandscapeShowcase() {
   <span class="${lettering}">landscape</span>
 </div>`}</code></pre>
         </details>
+        <output aria-label="Active renderer">{renderer === 'CPU' ? 'Canvas 2D · CPU' : renderer}</output>
       </div>
     </section>
   )
@@ -277,7 +284,7 @@ const lettering = `ls ls-source-text ls-text-method-skeleton
     ls-lamp-2-span-full ls-lamp-2-power-[1.55] ls-lamp-2-color-[#000a01]
     ls-lamp-2-offset-[-2px] ls-lamp-2-in-[100%] ls-lamp-2-out-[0%] ls-lamp-2-soft-[1%]`
 
-function observeScene(root: HTMLElement, layer: HTMLCanvasElement, schedule?: () => void) {
+function observeScene(root: HTMLElement, layer: HTMLCanvasElement, onFrame: (renderer: Frame['renderer']) => void) {
   let sceneHandle: ReturnType<typeof mountLandscape> | undefined
   const observer = new IntersectionObserver(
     ([entry]) => {
@@ -286,7 +293,7 @@ function observeScene(root: HTMLElement, layer: HTMLCanvasElement, schedule?: ()
           canvas: layer,
           onFrame: ({ renderer }) => {
             layer.dataset.renderer = renderer
-            schedule?.()
+            onFrame(renderer)
           },
         })
       } else if (sceneHandle) {
@@ -297,9 +304,12 @@ function observeScene(root: HTMLElement, layer: HTMLCanvasElement, schedule?: ()
     { rootMargin: '140px' },
   )
   observer.observe(root)
-  return () => {
-    observer.disconnect()
-    sceneHandle?.dispose()
+  return {
+    invalidate: () => sceneHandle?.invalidate(),
+    dispose() {
+      observer.disconnect()
+      sceneHandle?.dispose()
+    },
   }
 }
 

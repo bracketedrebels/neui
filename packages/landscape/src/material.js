@@ -91,7 +91,7 @@ export function layout(items, W, w, h, limit, margin = padding) {
 }
 export function sources(items, field) {
   const samples = []
-  const { data, w, h } = field
+  const { data, w, h } = field ?? {}
   for (const g of items)
     for (const [index, lamp] of g.lamps.entries()) {
       const { power, r, color, soft } = lamp
@@ -109,7 +109,7 @@ export function sources(items, field) {
         const fade = taper(g, s, path),
           z = g.z * fade
         let energy = power * fade * weight
-        if (items.length > 1 && g.z > 0) {
+        if (data && items.length > 1 && g.z > 0) {
           const X = Math.max(0, Math.min(w - 1, x / step)),
             Y = Math.max(0, Math.min(h - 1, y / step))
           const l = Math.min(w - 2, Math.floor(X)),

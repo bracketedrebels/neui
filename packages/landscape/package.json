@@ -14,7 +14,7 @@
       }
     }
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "DOM, SVG and text relief with two independent lights per support, CSS controls and Vite integration.",
   "type": "module",
   "license": "ISC",
@@ -62,7 +62,7 @@
     "typescript": "~5.9.3"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext index.d.ts vite.d.mts"
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext index.d.ts vite.d.mts tests/pipeline.types.mts"
   },
   "homepage": "https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs",
   "bugs": {
@@ -70,6 +70,7 @@
   },
   "dependencies": {
     "harfbuzzjs": "1.6.4",
-    "postcss": "8.5.33"
+    "postcss": "8.5.33",
+    "rxjs": "7.8.2"
   }
 }

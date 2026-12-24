@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
 
+// Exercise the existing fallback-specific pixel and context restoration tests on every host.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+})
+
 test('Landscape article mounts local scenes, moves the lens and exposes live CSS', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -8,6 +13,8 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   await expect(cards).toHaveCount(13)
   const ink = cards.first()
   await expect(ink.locator('[data-renderer]')).toBeAttached({ timeout: 15000 })
+  await expect(ink.getByLabel('Active renderer')).toHaveText('WebGL 2')
+  await expect(page.getByRole('heading', { name: 'Offline use in a PWA' })).toBeAttached()
   const word = ink.locator('.ls')
   await expect(word).toHaveText('landscape')
   await expect(ink.locator('input, select, button, .ls-lens')).toHaveCount(0)
@@ -18,6 +25,7 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
     await expect(word).toHaveCSS(`--ls-lamp-${n}-at`, '0%')
     await expect(word).toHaveCSS(`--ls-lamp-${n}-len`, '100%')
   }
+  await expect(ink.getByLabel('Preparing relief')).toBeHidden()
   await ink.locator('summary').click()
   await expect(ink.locator('pre')).toContainText('ls-lamp-2-span-full')
   await ink.locator('summary').click()
@@ -55,6 +63,25 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   await expect.poll(pixels).not.toBe(before)
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
   expect(errors).toEqual([])
+})
+
+test('the initial and reset crop follow the start of the curve across breakpoints', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-landscape--ends&viewMode=story')
+  const crop = page.locator('.ls-crop')
+  const coversTip = () => crop.evaluate(box => {
+    const path = box.parentElement!.querySelector('path')!
+    const point = path.getPointAtLength(20).matrixTransform(path.getScreenCTM()!)
+    const rect = box.getBoundingClientRect()
+    return point.x > rect.left && point.x < rect.right && point.y > rect.top && point.y < rect.bottom
+  })
+  for (const width of [1280, 390, 577]) {
+    await page.setViewportSize({ width, height: 850 })
+    await expect.poll(coversTip).toBe(true)
+  }
+  await page.getByRole('button', { name: 'Move detail view' }).click()
+  await expect.poll(coversTip).toBe(false)
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect.poll(coversTip).toBe(true)
 })
 
 test('reflection and grain controls change the rendered detail', async ({ page }) => {
@@ -549,3 +576,49 @@ function trackLandscapeUploads() {
     }
   }
 }
+
+test('SVG transforms reuse local samples while attribute and CSS path edits resample', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-landscape--duet&viewMode=story')
+  const layer = page.locator('.ls-pane canvas')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
+  const result = await layer.evaluate(async (canvas: HTMLCanvasElement) => {
+    const path = document.querySelector<SVGPathElement>('.ls-pane path')!
+    const sample = SVGGeometryElement.prototype.getPointAtLength
+    let calls = 0
+    SVGGeometryElement.prototype.getPointAtLength = function (distance) {
+      calls++
+      return sample.call(this, distance)
+    }
+    const draw = (change: () => void) => new Promise<string>(resolve => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        resolve(canvas.toDataURL())
+      })
+      observer.observe(canvas, { attributes: true, attributeFilter: ['data-renderer'] })
+      change()
+    })
+    try {
+      const original = await draw(() => path.setAttribute('d', 'M40 100 Q180 10 330 110'))
+      const initial = calls
+      const moved = await draw(() => path.setAttribute('transform', 'translate(13.137 4.875)'))
+      const scaled = await draw(() => path.setAttribute('transform', 'scale(0.82 1.14)'))
+      const restored = await draw(() => path.removeAttribute('transform'))
+      const transformed = calls
+      const edited = await draw(() => path.setAttribute('d', 'M40 100 Q180 170 330 110'))
+      const attribute = calls
+      const styled = await draw(() => path.style.setProperty('d', 'path("M40 100 Q180 10 330 110")'))
+      return {
+        initial, transformed, attribute, css: calls,
+        moved: moved !== original, scaled: scaled !== moved, restored: restored === original,
+        edited: edited !== original, styled: styled === original,
+      }
+    } finally {
+      SVGGeometryElement.prototype.getPointAtLength = sample
+    }
+  })
+  expect(result.initial).toBeGreaterThan(0)
+  expect(result.transformed).toBe(result.initial)
+  expect(result.attribute).toBeGreaterThan(result.transformed)
+  expect(result.css).toBeGreaterThan(result.attribute)
+  expect(result).toMatchObject({ moved: true, scaled: true, restored: true, edited: true, styled: true })
+})

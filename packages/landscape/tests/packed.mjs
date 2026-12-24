@@ -11,7 +11,7 @@ const write = (name, body) => writeFile(join(root, name), body)
 try {
   await mkdir(dest, { recursive: true })
   execFileSync('tar', ['-xzf', resolve(process.argv[2]), '--strip-components=1', '-C', dest])
-  for (const name of ['vite', 'tailwindcss', '@tailwindcss', 'postcss', 'harfbuzzjs'])
+  for (const name of ['vite', 'tailwindcss', '@tailwindcss', 'postcss', 'harfbuzzjs', 'rxjs'])
     await symlink(join(deps, name), join(root, 'node_modules', name))
   await write('package.json', '{"type":"module","private":true}')
   await write(
@@ -53,6 +53,15 @@ try {
     assert.match(css, /--ls-gap-at:\s*15%/)
     assert.match(css, /--ls-gap-len:\s*20%/)
     const scripts = await Promise.all(files.filter(f => f.endsWith('.js')).map(f => readFile(join(assets, f), 'utf8')))
+    const html = await readFile(join(root, 'dist/index.html'), 'utf8')
+    const names = files.filter(f => f.endsWith('.js'))
+    const chunks = ['@compute', '#version 300 es', 'createRadialGradient'].map(marker => {
+      const index = scripts.findIndex(script => script.includes(marker))
+      assert.ok(index >= 0, 'Missing backend ' + marker)
+      assert.ok(!html.includes(names[index]), 'Unexpected eager load of ' + names[index])
+      return names[index]
+    })
+    assert.equal(new Set(chunks).size, 3)
     assert.ok(scripts.some(s => s.includes('tw:ls-gap')))
     assert.match(css, /--ls-elevation:\s*vm4/)
     assert.match(css, /--ls-lamp-1-r:\s*118px/)
