@@ -210,7 +210,7 @@ test('resizing a padded scrollport keeps the rails between the sticky corners', 
     port.append(node)
   })
   const field = page.locator('#projects')
-  await field.locator('footer button').click()
+  await field.locator('footer button').press('Enter')
   await expect(field.getByRole('searchbox')).toBeFocused()
   for (const height of [420, 530]) {
     await form.evaluate((node, size) => {
