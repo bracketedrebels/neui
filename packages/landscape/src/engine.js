@@ -3,8 +3,7 @@ import { config, wholePath, modifiers } from 'virtual:landscape'
 import { defaults, token } from './policy.mjs'
 import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
-import { paint } from './paint.js'
-import { renderer } from './gpu.js'
+import { connect } from './backend.js'
 const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),
   colors = new Map()
 function rgb(css) {
@@ -117,12 +116,12 @@ export function reader(el) {
   }
 }
 export function mount(root, report, exec = executor(), supplied) {
-  let gpu = null,
+  let backend,
+    generation = 0,
     previousKey
   let motion = false,
     target,
     auto,
-    ctx,
     raf,
     busy = false,
     pending = false,
@@ -132,28 +131,26 @@ export function mount(root, report, exec = executor(), supplied) {
     last = [],
     version = 0
   const ro = new ResizeObserver(invalidate)
-  function lost(event) {
-    event.preventDefault()
-  }
-  function restore() {
-    // All GPU resources were invalidated, but the solved fields are still valid.
-    gpu = renderer(target)
-    ctx = gpu?.context || target.getContext('2d')
-    invalidate()
-  }
   function release() {
-    target.removeEventListener('webglcontextlost', lost)
-    target.removeEventListener('webglcontextrestored', restore)
-    if (gpu?.context) {
-      ctx.bindFramebuffer(ctx.FRAMEBUFFER, null)
-      ctx.clearColor(0, 0, 0, 0)
-      ctx.clear(ctx.COLOR_BUFFER_BIT)
-    } else if (ctx) {
-      ctx.resetTransform()
-      ctx.clearRect(0, 0, target.width, target.height)
+    generation++
+    backend?.dispose()
+    backend = undefined
+  }
+  async function start() {
+    release()
+    const id = generation
+    const current = () => !dead && id === generation
+    try {
+      const ready = await connect(target, current, start)
+      if (!current()) return ready?.dispose()
+      backend = ready
+      invalidate()
+    } catch (error) {
+      if (current()) {
+        console.error(error)
+        report({ error: error.message })
+      }
     }
-    gpu?.dispose()
-    gpu = null
   }
   function bind() {
     let el = supplied || document.getElementById(canvasId)
@@ -168,27 +165,14 @@ export function mount(root, report, exec = executor(), supplied) {
       el = auto
     }
     if (el === target) return
-    if (target) {
-      ro.unobserve(target)
-      release()
-    }
+    if (target) ro.unobserve(target)
     if (el !== auto) {
       auto?.remove()
       auto = null
     }
     target = el
-    try {
-      gpu = renderer(el)
-    } catch (e) {
-      console.error(e)
-    }
-    ctx = gpu?.context || el.getContext('2d')
-    if (gpu?.context) {
-      el.addEventListener('webglcontextlost', lost)
-      el.addEventListener('webglcontextrestored', restore)
-    }
     ro.observe(el)
-    invalidate()
+    start()
   }
   const mo = new MutationObserver(bind)
   if (!supplied)
@@ -219,7 +203,7 @@ export function mount(root, report, exec = executor(), supplied) {
     return (old.value = a === 1 ? z : old.from + (z - old.from) * a)
   }
   function invalidate() {
-    if (dead) return
+    if (dead || !backend) return
     pending = true
     if (!busy && !raf) raf = requestAnimationFrame(run)
   }
@@ -230,10 +214,11 @@ export function mount(root, report, exec = executor(), supplied) {
     try {
       const start = performance.now(),
         canvas = target,
+        active = backend,
         rect = canvas.getBoundingClientRect(),
         W = rect.width,
         H = rect.height
-      if (!W || !H || !ctx || gpu?.context?.isContextLost()) return
+      if (!W || !H || !active || active.lost()) return
       const scene = reader(root),
         sag = +scene('sag'),
         sun = +scene('sun'),
@@ -285,7 +270,7 @@ export function mount(root, report, exec = executor(), supplied) {
         fallback = !full && sag > 0 && fields.some((f) => f.leak || f.err >= 0.0004)
         if (fallback) fields = await Promise.all(zones(input, sag, W, H, true).map((b) => exec.run(b)))
       }
-      if (dead || canvas !== target || gpu?.context?.isContextLost()) return
+      if (dead || active !== backend || active.lost()) return
       const ready = performance.now(),
         w = Math.round(W * devicePixelRatio),
         h = Math.round(H * devicePixelRatio)
@@ -304,11 +289,7 @@ export function mount(root, report, exec = executor(), supplied) {
         bounce: +scene('bounce'),
         filter: +scene('blur'),
       }
-      if (gpu?.context) gpu(ctx, fields, items, settings, W, H)
-      else {
-        ctx.setTransform(w / W, 0, 0, h / H, 0, 0)
-        paint(ctx, fields, items, settings, debug, gpu, W, H)
-      }
+      active.draw(fields, items, settings, W, H, debug)
       previousKey = key
       last = fields
       report({
@@ -318,7 +299,7 @@ export function mount(root, report, exec = executor(), supplied) {
         fallback,
         ms: performance.now() - start,
         solve: reused ? 0 : ready - dispatched,
-        renderer: gpu ? 'WebGL 2' : 'CPU',
+        renderer: active.name,
         reused,
         version: ++version,
         stamp: start,

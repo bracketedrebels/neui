@@ -3,9 +3,26 @@ import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
 import { sources, heights, distances } from './material.js'
 
-export function paint(ctx, fields, items, settings, debug, gpu, W, H) {
+export function mountCPU(canvas) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw Error('Canvas already has an incompatible context')
+  return {
+    name: 'CPU',
+    lost: () => false,
+    draw(fields, items, settings, W, H, debug) {
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
+      paint(ctx, fields, items, settings, debug, W, H)
+    },
+    dispose() {
+      ctx.resetTransform()
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+    },
+  }
+}
+
+function paint(ctx, fields, items, settings, debug, W, H) {
   ctx.clearRect(0, 0, W, H)
-  ;(gpu || fallback)(ctx, fields, items, settings, W, H)
+  fallback(ctx, fields, items, settings, W, H)
   if (debug)
     for (const { x, y, w, h } of fields) {
       ctx.strokeStyle = '#84eed29c'

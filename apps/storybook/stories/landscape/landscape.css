@@ -233,6 +233,17 @@
 .ls-showcase .ls-stage {
   height: clamp(165px, 36cqw, 350px);
 }
+.ls-showcase progress {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 6rem;
+  height: 4px;
+  accent-color: #9de4d9;
+}
+.ls-showcase canvas[data-renderer] + progress {
+  display: none;
+}
 .ls-showcase canvas {
   pointer-events: none;
 }

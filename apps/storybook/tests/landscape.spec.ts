@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
 
+// Exercise the existing fallback-specific pixel and context restoration tests on every host.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+})
+
 test('Landscape article mounts local scenes, moves the lens and exposes live CSS', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -8,6 +13,8 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   await expect(cards).toHaveCount(13)
   const ink = cards.first()
   await expect(ink.locator('[data-renderer]')).toBeAttached({ timeout: 15000 })
+  await expect(ink.getByLabel('Active renderer')).toHaveText('WebGL 2')
+  await expect(page.getByRole('heading', { name: 'Offline use in a PWA' })).toBeAttached()
   const word = ink.locator('.ls')
   await expect(word).toHaveText('landscape')
   await expect(ink.locator('input, select, button, .ls-lens')).toHaveCount(0)
@@ -18,6 +25,7 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
     await expect(word).toHaveCSS(`--ls-lamp-${n}-at`, '0%')
     await expect(word).toHaveCSS(`--ls-lamp-${n}-len`, '100%')
   }
+  await expect(ink.getByLabel('Preparing relief')).toBeHidden()
   await ink.locator('summary').click()
   await expect(ink.locator('pre')).toContainText('ls-lamp-2-span-full')
   await ink.locator('summary').click()
