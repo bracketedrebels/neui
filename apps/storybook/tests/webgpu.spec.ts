@@ -73,6 +73,45 @@ test('loads only WebGPU, renders the same relief as WebGL and recovers from devi
   expect(diff.mean).toBeLessThan(0.5)
 })
 
+test('the WebGPU detail stays painted during scroll, lens movement and remount', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-landscape--duet&viewMode=story')
+  const layer = page.locator('.ls-pane canvas')
+  const lens = page.locator('.ls-lens canvas')
+  await expect(layer).toHaveAttribute('data-renderer', 'WebGPU', { timeout: 15000 })
+  await page.evaluate(() => { document.body.style.minHeight = '300vh' })
+  const coverage = () => lens.evaluate((canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+    let alpha = 0
+    for (let i = 3; i < data.length; i += 4) alpha += data[i]
+    return alpha * 4 / data.length
+  })
+  await expect.poll(coverage).toBeGreaterThan(1)
+  const initial = await coverage()
+  for (const y of [15, 42, 0]) {
+    await layer.evaluate((canvas, y) => new Promise<void>(resolve => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      })
+      observer.observe(canvas, { attributes: true, attributeFilter: ['data-renderer'] })
+      window.scrollTo(0, y)
+    }), y)
+    expect(Math.abs(await coverage() - initial)).toBeLessThan(0.5)
+  }
+  const move = page.getByRole('button', { name: 'Move detail view' })
+  await move.press('ArrowRight')
+  await expect.poll(coverage).not.toBe(initial)
+  await expect.poll(coverage).toBeGreaterThan(1)
+  await move.press('ArrowLeft')
+  await expect.poll(coverage).toBeCloseTo(initial, 1)
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 2))
+  await expect(layer).not.toBeInViewport()
+  await page.setViewportSize({ width: 390, height: 850 })
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect.poll(() => lens.evaluate((c: HTMLCanvasElement) => c.width === c.clientWidth)).toBe(true)
+  await expect.poll(coverage).toBeGreaterThan(1)
+})
+
 for (const mode of ['no adapter', 'device rejected', 'software']) {
   test('selects one fallback for ' + mode, async ({ page }) => {
     const requests = backends(page)

@@ -51,7 +51,7 @@ export const scenes = {
   ends: {
     title: 'Leaving the surface',
     subject: 'line',
-    target: [0.105, 0.69],
+    target: [0.09, 0.55],
     focus: 'Watch the first few pixels of the curve. Shape changes the rate of ascent while the width stays constant.',
     defaults: { ...groove, 'lamp-1-r': '38px', source: 'path', end: '76px', shape: '0' },
     controls: ['end', 'shape', 'elevation', 'lamp-1-power'],

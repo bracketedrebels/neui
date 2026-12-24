@@ -188,7 +188,7 @@ Set `auto: false` on the Vite plugin. Keep the canvas outside the observed root 
 
 Mounting returns immediately. To show a loading indicator, set `auto: false`, supply your own status element and hide it in the first `onFrame` callback. Keep the content accessible if initialization fails. The reported renderer is `WebGPU`, `WebGL 2` or `CPU`.
 
-For direct GPU rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
+For direct GPU rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. For a magnifier or snapshot, call `drawImage` on a separate 2D canvas inside `onFrame`. Waiting for another animation frame can yield transparent pixels after WebGPU presents the image. When the crop moves or resizes, call `scene.invalidate()` to request a fresh frame.
 
 ```js
 import { mountLandscape } from '@neui-tools/landscape'

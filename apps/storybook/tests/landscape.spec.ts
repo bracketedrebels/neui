@@ -65,6 +65,25 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   expect(errors).toEqual([])
 })
 
+test('the initial and reset crop follow the start of the curve across breakpoints', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-landscape--ends&viewMode=story')
+  const crop = page.locator('.ls-crop')
+  const coversTip = () => crop.evaluate(box => {
+    const path = box.parentElement!.querySelector('path')!
+    const point = path.getPointAtLength(20).matrixTransform(path.getScreenCTM()!)
+    const rect = box.getBoundingClientRect()
+    return point.x > rect.left && point.x < rect.right && point.y > rect.top && point.y < rect.bottom
+  })
+  for (const width of [1280, 390, 577]) {
+    await page.setViewportSize({ width, height: 850 })
+    await expect.poll(coversTip).toBe(true)
+  }
+  await page.getByRole('button', { name: 'Move detail view' }).click()
+  await expect.poll(coversTip).toBe(false)
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect.poll(coversTip).toBe(true)
+})
+
 test('reflection and grain controls change the rendered detail', async ({ page }) => {
   for (const [scene, keys] of [
     ['reflection', ['lift', 'spec']],
