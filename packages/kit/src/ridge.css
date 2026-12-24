@@ -29,6 +29,10 @@
   transition-duration: var(--neui-focus-duration, 180ms);
   transition-timing-function: ease-out;
 }
+/* The light layer can follow the same scroll translation between frames.
+   Leave a control's own named anchor alone. */
+:where(.neui-ridge[data-ls-slices] :focus) { anchor-name: --ls-focus }
+
 /* Only focus changes should ease. Scrolling moves the contour immediately. */
 .neui-ridge[data-neui-scrolling] {
   transition-property: --ls-lamp-1-power, --ls-lamp-2-power;

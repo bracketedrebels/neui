@@ -52,7 +52,7 @@ Set `--neui-pin-top` and `--neui-pin-bottom` to reserve space for a toolbar. The
 
 The binding adds three decorative canvases without wrapping your controls. In the automatic scene, independent rounded grooves travel with the page. The header carries the caption gap, the footer carries the lower corners and a clipped strip connects them. The browser moves these pieces even while JavaScript is busy. Keep `--neui-bg` in sync with the surface colour so text stays hidden under pinned controls.
 
-Focus lights still use the live scene and animate on keyboard focus changes. Overlapping shapes, other kinds of relief and a supplied scene canvas use the shared renderer for the entire outline.
+Focus lights still use the live scene and animate on keyboard focus changes. In browsers with CSS anchor positioning, a single illuminated field can carry the light layer with its focused control between frames. Overlapping shapes, other kinds of relief and a supplied scene canvas use the shared renderer for the entire outline.
 
 ## React fields
 

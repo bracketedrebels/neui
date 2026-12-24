@@ -235,6 +235,12 @@ test('the browser carries a Ridge with the page without delivering scroll events
   await page.goto(url)
   const field = page.locator('#priority')
   await field.locator('header canvas[data-ls-slice=top]').waitFor()
+  const anchors = await page.evaluate(() => CSS.supports('position-anchor', '--ls-focus'))
+  if (anchors) {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await field.locator('footer button').last().focus()
+    await expect(page.locator('[data-neui-landscape-auto]')).toHaveCSS('position-anchor', '--ls-focus')
+  }
   await page.evaluate(async () => {
     await document.fonts.ready
     // A pending frame or an intersection observer could otherwise redraw the
@@ -265,7 +271,7 @@ test('the browser carries a Ridge with the page without delivering scroll events
       const ctx = canvas.getContext('2d')!
       ctx.drawImage(image, 0, 0)
       // Between the label and corner, both lips contrast with the flat background.
-      return target.map(y => {
+      const edges = target.map(y => {
         const band = ctx.getImageData(265, Math.round(y) - 3, 32, 6).data
         const rows = Array.from({ length: 6 }, (_, row) => {
           let sum = 0
@@ -274,9 +280,21 @@ test('the browser carries a Ridge with the page without delivering scroll events
         })
         return Math.max(...rows) - Math.min(...rows)
       })
+      // A focused footer lights up both sides just above the lower corners.
+      const light = [14, 372].map(x => {
+        const strip = ctx.getImageData(x, Math.round(target[1]) - 44, 5, 14).data
+        let peak = 0
+        for (let i = 0; i < strip.length; i += 4) peak = Math.max(peak, strip[i] - strip[i + 2])
+        return peak
+      })
+      return { edges, light }
     }, { pixels: png.toString('base64'), target })
   }
-  for (const y of [0, 87, 190, 43]) expect(Math.min(...await scan(y)), 'scrollY=' + y).toBeGreaterThan(45)
+  for (const y of [0, 87, 190, 43]) {
+    const { edges, light } = await scan(y)
+    expect(Math.min(...edges), 'scrollY=' + y).toBeGreaterThan(45)
+    if (anchors) expect(Math.min(...light), 'lamp at scrollY=' + y).toBeGreaterThan(20)
+  }
 })
 
 test('both focus lamps follow the field as its header sticks', async ({ page }) => {

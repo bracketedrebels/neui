@@ -127,6 +127,7 @@ export function mount(root, report, exec = executor(), supplied) {
   const frames = frameCache()
   let gpu = null,
     previousKey,
+    anchorTop,
     presented
   let motion = false,
     target,
@@ -188,6 +189,7 @@ export function mount(root, report, exec = executor(), supplied) {
       auto = null
     }
     target = el
+    anchorTop = undefined
     presented = undefined
     try {
       gpu = renderer(el)
@@ -249,6 +251,9 @@ export function mount(root, report, exec = executor(), supplied) {
         W = rect.width,
         H = rect.height
       if (!W || !H || !ctx || gpu?.context?.isContextLost()) return
+      // An anchored emission layer can already have scrolled on the
+      // compositor. Each new image is still drawn in viewport coordinates.
+      const origin = anchorTop === undefined ? rect : { top: 0, left: rect.left }
       const scene = reader(root),
         sag = +scene('sag'),
         sun = +scene('sun'),
@@ -260,7 +265,7 @@ export function mount(root, report, exec = executor(), supplied) {
         if (read('enabled') === 'off' || !el.getClientRects().length) continue
         if (read('source') === 'text') await prepareText()
         if (dead) return
-        const base = geometry(el, read, rect)
+        const base = geometry(el, read, origin)
         const g = base && modifiers ? modify(base, read, modifiers) : base
         if (!g) continue
         g.z = elevation(el, g.z)
@@ -335,6 +340,20 @@ export function mount(root, report, exec = executor(), supplied) {
       // needs the live scene when a local box has a powered lamp.
       const shapes = local ? items.filter(g => g.lamps.some(l => l.power)) : items
       const light = local ? { ...settings, sun: 0 } : settings
+      const focus = local && shapes.length === 1 && document.activeElement
+      const nextTop = focus && shapes[0].el.contains(focus) && getComputedStyle(focus).anchorName === '--ls-focus'
+        ? focus.getBoundingClientRect().top
+        : undefined
+      if (nextTop !== anchorTop) {
+        // Anchor only the delta since this snapshot. If focus leaves, the
+        // fallback in anchor() puts the overlay back at the viewport origin.
+        if (nextTop === undefined || anchorTop === undefined) {
+          canvas.style.positionAnchor = nextTop === undefined ? '' : '--ls-focus'
+          canvas.style.positionVisibility = nextTop === undefined ? '' : 'always'
+        }
+        canvas.style.top = nextTop === undefined ? '0px' : `calc(anchor(top, ${nextTop}px) - ${nextTop}px)`
+        anchorTop = nextTop
+      }
       const presentation = canvas === auto && JSON.stringify([
         w, h, light, debug, !!local, shapes.map((g) => [g.bevel, g.edge, g.lamps]),
       ])
