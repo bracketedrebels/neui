@@ -58,7 +58,7 @@ struct Light {
   let t = r/emitter.w;
   if (t>=1.) { discard; }
   let dir = dot(d,axis.xy)/max(r,1.);
-  let side = mix(axis.z,axis.w,smoothstep(-params.x,params.x,dir));
+  let side = mix(axis.z,axis.w,select(step(0.,dir),smoothstep(-max(params.x,1e-6),max(params.x,1e-6),dir),params.x>0.));
   let power = flux.a*side*(1.-t)*(1.-t)/(1.+2.*t*t);
   let m = surface(p);
   let N = normalize(vec3f(-m.yz,1.));
@@ -138,7 +138,9 @@ fn tipDistance(s: f32, bounds: vec4f) -> f32 {
 }
 fn taper(s: f32,bounds: vec4f,profile: vec2f) -> f32 {
   if (profile.x<=0.) { return 1.; }
-  let u = clamp(tipDistance(s,bounds)/profile.x,0.,1.);
+  return transitionAt(clamp(tipDistance(s,bounds)/profile.x,0.,1.),profile);
+}
+fn transitionAt(u: f32,profile: vec2f) -> f32 {
   if (profile.y==0.||u<=0.||u>=1.) { return u; }
   let n = exp2(abs(profile.y));
   if (profile.y>0.) { return pow(max(0.,1.-pow(1.-u,n)),1./n); }
@@ -251,9 +253,44 @@ fn directLight(uv: vec2f) -> vec3f {
       rangeData=select(strokeData,vec4f(0.,tile.z,1.,1.),cfg.w<0.);
       q.y-=f32(lo);
     }
-    let sd = q.x;
+    var sd = q.x;
     let s = q.y;
-    let w = support.x*.5;
+    var w = support.x*.5;
+    if (w<0.) {
+      // The four turns precede the stroke records. Interpolate by arc length
+      // or resolve the two wall normals at a square join as in borderSample.
+      var axis=vec2f(0.,1.);
+      var found=false;
+      for (var i=0;i<4;i++) {
+        let turn=limits(2*base-4+i);
+        if (!found) {
+          w=.5*turn.w;
+          if (s<turn.x) {
+            w=.5*turn.z;
+            found=true;
+          } else if (s<turn.y) {
+            w=.5*mix(turn.z,turn.w,transitionAt((s-turn.x)/(turn.y-turn.x),profile));
+            found=true;
+          }
+        }
+        let at=select(turn.x,0.,i==3&&s<tile.z*.5);
+        let delta=s-at;
+        let next=vec2f(-axis.y,axis.x);
+        if (turn.x==turn.y&&abs(delta)<=max(turn.z,turn.w)*.5+2.&&
+            at>=strokeData.x&&at<=strokeData.y&&
+            !(at==strokeData.x&&strokeData.z>0.)&&!(at==strokeData.y&&strokeData.w>0.)) {
+          let a=dot(q.zw,axis)*sd+max(0.,delta);
+          let b=dot(q.zw,next)*sd+max(0.,-delta);
+          let prev=a*turn.w<b*turn.z;
+          sd=select(b,a,prev);
+          q=vec4f(q.xy,select(next,axis,prev));
+          w=.5*select(turn.w,turn.z,prev);
+          break;
+        }
+        axis=next;
+      }
+      if (w<=0.) { continue; }
+    }
     let z = support.y;
     let sharp = support.z;
     let bevelWidth = support.w;
@@ -334,8 +371,9 @@ fn directLight(uv: vec2f) -> vec3f {
       if (tile.w>.5) {u=fract(u);
         ds=min(max(0.,u-lamp.y),1.-u);}
       ds=ds*L+lampCoord.y;
+      let lw = min(lamp.z,2.*w);
+      if (support.x<0.) { rgb.w+=select(1.,-1.,i==0)*(2.*w-lw+support.x+lamp.z)*.5; }
       let delta = lampCoord.x-rgb.w;
-      let lw = lamp.z;
       let dist = length(vec2f(delta,ds));
       let coverageLight = smoothstep(-radius,radius,.5*lw-dist)
       -smoothstep(-radius,radius,-.5*lw-dist);

@@ -32,8 +32,9 @@ export function exclude(g, ranges) {
   if (!visible.length) return null
 
   const key = JSON.stringify(visible)
-  const cached = cuts.get(g.segments)
-  if (cached?.key === key) return { ...g, source: g, ...cached.data }
+  const source = g.localSegments ?? g.segments
+  const cached = cuts.get(source)
+  if (cached?.key === key) return place(g, cached)
   const segments = [],
     paths = []
   let run = 0
@@ -45,10 +46,10 @@ export function exclude(g, ranges) {
       const end = Math.min(p.end, visible[r][1])
       if (end - start < 1e-5) continue
       const first = segments.length
-      const from = locate(g.segments, p, start)
+      const from = locate(source, p, start)
       let i = from
       for (; i <= p.last; i++) {
-        const seg = g.segments[i]
+        const seg = source[i]
         const [x, y, u, v, d, k, dot] = seg
         if (k >= end) break
         const a = Math.max(0, start - k),
@@ -84,9 +85,30 @@ export function exclude(g, ranges) {
     }
   }
   if (!segments.length) return null
-  const data = { segments, paths, box: null, closed: false, geomKey: g.geomKey + key }
-  cuts.set(g.segments, { key, data })
-  return { ...g, source: g, ...data }
+  const cut = { key, segments, paths }
+  cuts.set(source, cut)
+  return place(g, cut)
+}
+
+function place(g, cut) {
+  // Whole segments reference the current placement. Only cut endpoints need translation.
+  if (cut.placement !== g.segments) {
+    cut.placement = g.segments
+    if (!g.localSegments || g.segments === g.localSegments) cut.positioned = cut.segments
+    else {
+      const positioned = []
+      for (const p of cut.paths) {
+        for (let i = p.first; i <= p.last; i++) {
+          const s = cut.segments[i], j = p.from + i - p.first
+          positioned.push(s === g.localSegments[j] ? g.segments[j] :
+            [s[0] + g.tx, s[1] + g.ty, s[2], s[3], s[4], s[5], s[6]])
+        }
+      }
+      cut.positioned = positioned
+    }
+  }
+  return { ...g, source: g, segments: cut.positioned, paths: cut.paths, box: null, closed: false,
+    geomKey: g.geomKey + cut.key, shapeKey: (g.shapeKey ?? g.geomKey) + cut.key }
 }
 
 // Only retain the last cut per source, even during long transitions.

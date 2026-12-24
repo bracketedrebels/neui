@@ -14,7 +14,7 @@ import { activeLights, emission, intervals, layout } from './material.js'
 import { screenGrid } from './grid.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
-import { margin, needsAtlas, metadata } from './atlas.js'
+import { margin, needsAtlas, metadata, rasterKey } from './atlas.js'
 
 /** Preserve direct presentation, context restoration and existing 2D canvases. */
 export function mountGL(canvas, restart, lock) {
@@ -148,7 +148,7 @@ function renderer(target, lock) {
   gl.vertexAttribDivisor(0, 1)
   gl.bindVertexArray(null)
   const depth = gl.createRenderbuffer()
-  let lastField, atlas, grid, atlasKey, lightKey, bounceKey, filterKey, segmentKey
+  let lastField, lastWidth, lastHeight, atlas, grid, atlasKey, curveKey, lightKey, bounceKey, filterKey, segmentKey
   function draw(ctx, fields, items, scene, W, H) {
     const { sun, angle, sunColor, amp, spec, lift, filter } = scene
     const w = ctx.canvas.width,
@@ -174,7 +174,9 @@ function renderer(target, lock) {
       B = upload(4, bw, bh),
       tmp = upload(5, bw, bh),
       filtered = upload(6, bw, bh)
-    if (lastField !== fields) {
+    if (lastField !== fields || lastWidth !== W || lastHeight !== H) {
+      lastWidth = W
+      lastHeight = H
       const fw = Math.ceil(W / step) + 1,
         fh = Math.ceil(H / step) + 1
       const surface = upload(0, fw, fh)
@@ -223,7 +225,7 @@ function renderer(target, lock) {
     if (key !== atlasKey) {
       atlas = layout(sampled, W, w, h, limit, margin)
       grid = screenGrid(atlas.tiles, w, h, limit)
-      const curve = upload(1, atlas.aw, atlas.ah)
+      const raster = rasterKey(sampled, atlas, W / w)
       if (sampled.length) {
         const originals = sampled.map((g) => g.source ?? g)
         const geometry = JSON.stringify(originals.map((g) => g.geomKey))
@@ -250,33 +252,37 @@ function renderer(target, lock) {
           upload(9, width, height, data)
           segmentKey = geometry
         }
-        const loc = pass(distance, curve)
-        gl.uniform1i(loc.segments, 9)
-        gl.uniform1f(loc.pixel, W / w)
-        gl.clearColor(0, 0, 0, 0)
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-        gl.enable(gl.DEPTH_TEST)
-        gl.enable(gl.SCISSOR_TEST)
-        atlas.tiles.forEach((a, i) => {
-          gl.scissor(a.u, a.v, a.tw, a.th)
-          gl.uniform1f(loc.pad, a.pad)
-          gl.uniform2f(loc.translation, a.u - a.x, a.v - a.y)
-          const g = sampled[i]
-          if (g.source) {
-            g.paths.forEach((p, index) => {
-              gl.uniform1i(loc.first, a.first + p.from)
-              gl.uniform3f(loc.clipRun, p.start, p.end, index)
-              gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, p.last - p.first + 1)
-            })
-          } else {
-            gl.uniform1i(loc.first, a.first)
-            gl.uniform3f(loc.clipRun, 0, 0, -1)
-            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.segments.length)
-          }
-        })
-        gl.disable(gl.SCISSOR_TEST)
-        gl.disable(gl.DEPTH_TEST)
-      }
+        if (raster !== curveKey) {
+          const curve = upload(1, atlas.aw, atlas.ah)
+          const loc = pass(distance, curve)
+          gl.uniform1i(loc.segments, 9)
+          gl.uniform1f(loc.pixel, W / w)
+          gl.clearColor(0, 0, 0, 0)
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+          gl.enable(gl.DEPTH_TEST)
+          gl.enable(gl.SCISSOR_TEST)
+          atlas.tiles.forEach((a, i) => {
+            gl.scissor(a.u, a.v, a.tw, a.th)
+            gl.uniform1f(loc.pad, a.pad)
+            gl.uniform2f(loc.translation, a.u - a.x, a.v - a.y)
+            const g = sampled[i]
+            if (g.source) {
+              g.paths.forEach((p, index) => {
+                gl.uniform1i(loc.first, a.first + p.from)
+                gl.uniform3f(loc.clipRun, p.start, p.end, index)
+                gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, p.last - p.first + 1)
+              })
+            } else {
+              gl.uniform1i(loc.first, a.first)
+              gl.uniform3f(loc.clipRun, 0, 0, -1)
+              gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.segments.length)
+            }
+          })
+          gl.disable(gl.SCISSOR_TEST)
+          gl.disable(gl.DEPTH_TEST)
+        }
+      } else if (raster !== curveKey) upload(1, atlas.aw, atlas.ah)
+      curveKey = raster
       atlasKey = key
     }
     const { packed, indexed, rows } = metadata(items, atlas, grid, limit)
@@ -302,8 +308,9 @@ function renderer(target, lock) {
         if (!needsAtlas(g)) return
         const { first } = atlas.tiles[index++]
         gl.uniform1i(loc.item, item)
-        for (const lamp of g.lamps) {
+        for (const [index, lamp] of g.lamps.entries()) {
           if (!lamp.power) continue
+          gl.uniform1i(loc.lampIndex, index)
           gl.uniform4f(loc.lamp, lamp.r, lamp.in, lamp.out, lamp.offset)
           gl.uniform4f(loc.lightColor, ...lamp.color, lamp.power)
           gl.uniform1f(loc.softness, lamp.soft)

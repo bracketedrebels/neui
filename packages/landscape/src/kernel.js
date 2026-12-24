@@ -1,4 +1,4 @@
-import { rasterTaper } from './profile.js'
+import { rasterTaper, borderSample } from './profile.js'
 export function raster(w, h, pix, shift, flip, segments, pad, paths) {
   let data = new Float32Array(w * h * 4)
   for (let i = 0; i < data.length; i += 4) data[i] = Infinity
@@ -110,11 +110,14 @@ export function solve({ x, y, w, h, items, sag }) {
       a[0] -= left * step
       a[1] -= top * step
     }
+    const sample = {}
     const D = raster(tw, th, step, 0, false, local, reach, g.paths)
     for (let row = 0; row < th; row++)
       for (let col = 0; col < tw; col++) {
         const i = (row + top) * w + col + left
-        const d = Math.abs(D[4 * (row * tw + col)]) - width / 2
+        const localWidth = borderSample(g, D, 4 * (row * tw + col), sample)
+        if (!localWidth) continue
+        const d = Math.abs(sample.d) - localWidth / 2
         if (d >= 2.46) continue
         const fade = rasterTaper(g, D[4 * (row * tw + col) + 1])
         if (!fade) continue
