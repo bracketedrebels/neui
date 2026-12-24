@@ -1,3 +1,4 @@
+import Ajv from 'ajv'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { traversal } from '@neui-tools/json-schema'
@@ -112,4 +113,73 @@ test('debranch descends into a selected branch and distinguishes string keys fro
   ])
   assert.deepEqual(result.model.properties['0'], { type: 'boolean' })
   assert.deepEqual(project(0).branches, [{ path: [], decisions: ['oneOf:0'] }])
+})
+
+const ajv = new Ajv({ strict: false })
+const operations = traversal(schema => {
+  const accepts = ajv.compile(schema)
+  return value => accepts(value) ? [] : accepts.errors
+})
+
+test('redefine repairs the selected branch and only replaces changed ancestors', () => {
+  const target = {
+    oneOf: ['zone', 'ip'].map(kind => ({
+      type: 'object',
+      properties: {
+        kind: { const: kind },
+        value: kind === 'ip' ? { type: 'string', pattern: ':', default: '::1' } : { type: 'string' },
+        shared: { type: 'object' },
+        count: { type: 'integer', minimum: 7 },
+      },
+      required: ['kind', 'value', 'count'],
+      additionalProperties: false,
+    })),
+  }
+  const schema = { type: 'object', properties: { targets: { type: 'array', items: target } } }
+  const stable = Object.freeze({ kind: 'zone', value: 'public', count: 8 })
+  const shared = Object.freeze({ name: 'keep' })
+  const edit = Object.freeze({ kind: 'ip', value: 'public', shared, stale: true })
+  const input = Object.freeze({ targets: Object.freeze([stable, edit]) })
+  const run = operations.redefine(schema)
+  const { value, model, branches } = run(input)
+  assert.deepEqual(value.targets[1], { kind: 'ip', value: '::1', shared, count: 7 })
+  assert.equal(value.targets[0], stable)
+  assert.equal(value.targets[1].shared, shared)
+  assert.equal(run(value).value, value)
+  assert.deepEqual({ model, branches }, operations.debranch(schema)(value))
+  assert.deepEqual(branches[1], { path: ['targets', 1], decisions: ['oneOf:1'] })
+})
+
+test('redefine keeps falsy discriminators and rejects unknown, ambiguous or impossible edits', () => {
+  const variant = (tag, data) => ({
+    type: 'object', required: ['tag', 'data'], properties: { tag: { const: tag }, data },
+  })
+  const a = variant(false, { const: null })
+  const b = variant(0, { const: false })
+  const c = variant('', { type: 'string', pattern: '^missing$' })
+  const run = operations.redefine({ oneOf: [a, b, c] })
+  assert.deepEqual(run({ tag: 0 }).value, { tag: 0, data: false })
+  assert.deepEqual(run({ tag: false }).value, { tag: false, data: null })
+  for (const edit of [{}, { tag: 'unknown' }, { tag: '' }]) assert.equal(run(edit), undefined)
+  assert.equal(operations.redefine({ oneOf: [a, a] })({ tag: false }), undefined)
+  assert.equal(operations.redefine({ oneOf: [{ const: 1 }, { const: 1 }] })(1), undefined)
+  assert.equal(operations.redefine(false)(null), undefined)
+  assert.equal(operations.redefine({ type: 'number', minimum: 1 })(0).value, 1)
+  assert.equal(operations.redefine({ default: null })(undefined).value, null)
+})
+
+test('redefine handles conditionals, tuples and final validation, and propagates validator errors', () => {
+  const schema = {
+    type: 'object',
+    if: { properties: { enabled: { const: true } } },
+    then: { required: ['list'], properties: { list: {
+      type: 'array', minItems: 2, items: [{ type: 'number' }, { const: false }],
+    } } },
+  }
+  const result = operations.redefine(schema)({ enabled: true, list: [12] })
+  assert.deepEqual(result.value, { enabled: true, list: [12, false] })
+  assert.deepEqual(result.branches, [{ path: [], decisions: ['then'] }])
+  assert.equal(operations.redefine({ type: 'array', uniqueItems: true })([1, 1]), undefined)
+  const broken = traversal(() => () => { throw new Error('validator failed') })
+  assert.throws(() => broken.redefine(true)(1), /validator failed/)
 })

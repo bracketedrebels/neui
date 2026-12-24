@@ -30,6 +30,7 @@
     "test:pack": "node tests/packed.mjs"
   },
   "devDependencies": {
+    "ajv": "^8.17.1",
     "typescript": "7.1.2"
   },
   "main": "./dist/index.js",

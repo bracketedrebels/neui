@@ -82,6 +82,36 @@ Each `BranchPoint` groups the decisions at one location in traversal order. The 
 
 Keep the original schema for validation, inserting items or switching branches. Project again after changing the value. The traversal does not dereference `$ref` or expand other validation keywords such as `patternProperties`, `additionalProperties`, `contains` or `not`. An unmatched alternative at a visited location throws just as it does in `resolve`.
 
+## Repair an edit after a branch change
+
+Use `redefine` when an edit selects a different branch while some fields still belong to the previous one. Pass the original schema and the proposed data. Check for `undefined` before committing a change.
+
+```ts
+const update = traversal(validate).redefine({
+  oneOf: [
+    {
+      type: 'object',
+      properties: { kind: { const: 'local' }, path: { type: 'string' } },
+      required: ['kind', 'path'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      properties: { kind: { const: 'remote' }, port: { type: 'integer', default: 443 } },
+      required: ['kind', 'port'],
+      additionalProperties: false,
+    },
+  ],
+})
+const result = update({ kind: 'remote', path: '/draft' })
+// result?.value is { kind: 'remote', port: 443 }
+// result?.branches is [{ path: [], decisions: ['oneOf:1'] }]
+```
+
+A valid edit keeps its reference. For an invalid edit, traversal follows matching alternatives and evaluates conditions against the edit. If no alternative matches, required properties with primitive `const` values shared as keys by all alternatives must identify exactly one candidate. Unknown or ambiguous tags fail. Use `undefined` as the entire edit to initialize with `define`.
+
+Repair visits existing properties, required keys and array positions up to at least `minItems`. It reuses valid subtrees, calls `define` for missing values and incompatible leaves, and drops undeclared keys in closed objects without pattern properties. It does not truncate arrays or search arbitrary combinations of constraints. A failed repair or final validation returns `undefined`. Validator exceptions propagate. On success, `model` and `branches` come from `debranch` on the returned value. Treat shared values as immutable.
+
 ## Development
 
 Use Node.js 24 and run `npm ci` to install dependencies. Run `npm run build` to emit JavaScript and declarations into `dist`. Run `npm test` for runtime behavior, `npm run typecheck` for inference and API checks, and `npm run test:pack` to install and verify the npm archive in an isolated project.
