@@ -153,6 +153,7 @@ function install(doc: Document) {
 function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedule: () => void) {
   const parts = frameParts(node)
   let port = scrollport(node)
+  let portSize = '100dvh'
   const added = markers.filter(marker => !node.classList.contains(marker))
   const previous = new Map<string, string>()
   const put = (key: string, value: string) => {
@@ -161,8 +162,16 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
     if (!previous.has(key)) previous.set(key, current)
     node.style.setProperty(key, value)
   }
-  const size = new win.ResizeObserver(() => {
-    port = scrollport(node)
+  const size = new win.ResizeObserver(entries => {
+    const next = scrollport(node)
+    if (next !== port) {
+      port = next
+      portSize = '100dvh'
+    }
+    // Sticky offsets in a nested scroller are relative to its content box.
+    // clientHeight includes both paddings and would extend the sides too far.
+    const viewport = entries.find(entry => entry.target === port)
+    if (viewport) portSize = viewport.contentRect.height + 'px'
     schedule()
   })
   const focus = new win.MutationObserver(schedule)
@@ -201,7 +210,6 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const minimum = head && foot ? Math.max(header + footer, tip + 2 * radius) : header + footer
       const joint = Math.max(tip + radius, Math.min(header, minimum - radius))
       const pad = Math.max(4, Math.ceil(px('--ls-width') / 2 + Math.max(2, px('--ls-bevel')) + 1))
-      const portSize = port ? port.clientHeight + 'px' : '100dvh'
       const room = Math.max(0, root.height - minimum)
       const upper = Math.min(room, Math.max(0, (top?.top ?? root.top) - root.top))
       const lower = Math.min(room - upper, Math.max(0, root.bottom - (bottom?.bottom ?? root.bottom)))

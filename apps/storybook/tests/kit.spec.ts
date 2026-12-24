@@ -199,6 +199,35 @@ for (const backend of ['WebGL 2', 'CPU']) {
   })
 }
 
+test('resizing a padded scrollport keeps the rails between the sticky corners', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(url)
+  const form = page.locator('.digest-form')
+  await form.evaluate(node => {
+    const port = document.createElement('div')
+    port.style.cssText = 'height:420px; overflow:auto; padding:16px; margin-inline:-16px'
+    node.replaceWith(port)
+    port.append(node)
+  })
+  const field = page.locator('#projects')
+  await field.locator('footer button').click()
+  await expect(field.getByRole('searchbox')).toBeFocused()
+  for (const height of [420, 530]) {
+    await form.evaluate((node, size) => {
+      const port = node.parentElement!
+      port.style.height = size + 'px'
+      port.scrollTop = 3200
+    }, height)
+    await expect.poll(() => field.evaluate(node => {
+      const bounds = (part: string) => node.querySelector('[data-ls-slice=' + part + ']')!.getBoundingClientRect()
+      const sides = bounds('sides')
+      return sides.height > 0
+        ? Math.max(Math.abs(sides.top - bounds('top').bottom), Math.abs(sides.bottom - bounds('bottom').top))
+        : Infinity
+    })).toBeLessThan(1)
+  }
+})
+
 test('the browser carries a Ridge with the page without delivering scroll events to JS', async ({ page }) => {
   await page.addInitScript(() => {
     window.addEventListener('scroll', event => event.stopImmediatePropagation(), true)

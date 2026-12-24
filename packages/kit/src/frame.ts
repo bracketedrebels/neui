@@ -39,7 +39,7 @@ export function frameParts(node: HTMLElement) {
   }
 }
 
-/** Resolve the block size of the scrollport used by the sticky header and footer. */
+/** Find the nested scrollport shared by the sticky header and footer, if any. */
 export function scrollport(node: HTMLElement) {
   const doc = node.ownerDocument
   for (let parent = node.parentElement; parent && parent !== doc.scrollingElement; parent = parent.parentElement) {
