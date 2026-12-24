@@ -53,11 +53,17 @@ Test after the service worker takes control. Load a scene online, switch to offl
 
 ## Motion benchmark
 
-[Open the motion benchmark](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Size and elevation vary independently of the motion.
+[Open the motion benchmark](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Five switches isolate different workloads.
 
-Use **Run 10 s** for a new layout. Switch from **Auto** to **WebGL 2** and choose **Replay seed** to compare the same trajectories. Check the active renderer first. Auto can already be using WebGL 2. Repeat with deformation off to isolate its cost. Keep the viewport and element count fixed. Larger counts use smaller contours and dimmer lamps.
+- **Travel** moves the figures. Even a translation changes the field and the positions in the distance atlas.
+- **Shape** stretches and compresses the contours around their centres.
+- **Elevation** changes the height or depth of each figure.
+- **Orbit** moves the lamps along the contours.
+- **Power** changes lamp brightness while keeping the pair’s total power constant.
 
-After one second of warm-up, Page FPS counts animation callbacks and Scene FPS counts submissions of newly solved frames. Frame p95 measures the interval between scene submissions in milliseconds. These are end-to-end browser measurements, including the solver, rather than GPU timings.
+Choose **All off** and **Replay seed** for a static redraw baseline. Enable one switch at a time and replay at the same viewport, element count and preset. The initial pose stays the same. **Run 10 s** generates a new seed. Compare **Auto** with **WebGL 2** only if the active renderers differ.
+
+After one second of warm-up, Page FPS counts animation callbacks and Scene FPS counts every submitted frame, including frames that reuse the solved surface. Field reuse shows the share of those submissions that skipped a new solve. Engine avg includes the wait for workers up to submission. Frame p95 measures the interval between submissions. These figures do not measure GPU execution time.
 
 ## Scene and lifecycle
 

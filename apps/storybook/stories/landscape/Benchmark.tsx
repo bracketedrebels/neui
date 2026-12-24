@@ -7,17 +7,17 @@ import './benchmark.css'
 export function Benchmark() {
   const [count, setCount] = useState(32)
   const [preset, setPreset] = useState('Mixed')
-  const [deform, setDeform] = useState(true)
+  const [active, setActive] = useState(defaults)
   const [gl, setGL] = useState(false)
   const [seed, setSeed] = useState(newSeed)
   const [running, setRunning] = useState(false)
   const [stats, setStats] = useState<Sample>(empty)
   const [history, setHistory] = useState<Sample[]>([])
-  const settings = { count, preset, deform, gl, seed }
+  const settings = { count, preset, active, gl, seed }
   const done = useCallback((result: Sample) => {
     setRunning(false)
     setStats(result)
-    if (result.status === 'Complete') setHistory((old) => [result, ...old].slice(0, 4))
+    if (result.status === 'Complete') setHistory((old) => [result, ...old].slice(0, 8))
   }, [])
   const start = (shuffle: boolean) => {
     if (shuffle) setSeed(newSeed())
@@ -40,7 +40,7 @@ export function Benchmark() {
           </select>
         </label>
         <label>
-          Shape
+          Preset
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>
             {['Mixed', ...Object.keys(shapes)].map((name) => (
               <option key={name}>{name}</option>
@@ -54,11 +54,21 @@ export function Benchmark() {
             <option>WebGL 2</option>
           </select>
         </label>
-        <label className="ls-deform">
-          <input type="checkbox" checked={deform} onChange={(e) => setDeform(e.target.checked)} />
-          Vary size and elevation
-        </label>
-        <span>{count * 2} lights</span>
+        <div className="ls-switches">
+          {channels.map(({ key, label }) => (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={active[key]}
+                onChange={() => setActive((old) => ({ ...old, [key]: !old[key] }))}
+              />
+              {label}
+            </label>
+          ))}
+          <button type="button" onClick={() => setActive(channels.some(({ key }) => active[key]) ? none : all)}>
+            {channels.some(({ key }) => active[key]) ? 'All off' : 'All on'}
+          </button>
+        </div>
       </fieldset>
       <Stage key={String(gl)} {...settings} running={running} update={setStats} finish={done} />
       <div className="ls-meter">
@@ -71,6 +81,15 @@ export function Benchmark() {
         <div>
           Frame p95<strong>{stats.p95 == null ? '—' : stats.p95 + ' ms'}</strong>
         </div>
+      </div>
+      <div className="ls-diagnostics">
+        <span>
+          Field reuse <b>{stats.reuse ?? '—'}</b>
+        </span>
+        <span>
+          Engine avg <b>{stats.engine ?? '—'}</b>
+        </span>
+        <span>{count * 2} lights</span>
       </div>
       <div className="ls-bench-status">
         <span role="status">{stats.status}</span>
@@ -102,6 +121,8 @@ export function Benchmark() {
               · {item.page} page FPS · {item.p95 ?? '—'} ms p95
               <br />
               {item.label}
+              <br />
+              {item.reuse} field reuse · {item.engine} engine avg
             </p>
           ))}
         </section>
@@ -109,13 +130,18 @@ export function Benchmark() {
       <details>
         <summary>How to compare</summary>
         <p>
-          Run starts a new random layout. Change the renderer or deformation setting and replay the seed at the same
-          screen size. Auto may already be using WebGL 2.
+          Run starts a new random layout. Change one setting and use Replay seed at the same screen size. Auto may
+          already be using WebGL 2.
+        </p>
+        <p>
+          All off repeats the same frame. Lamps stay lit. Power varies brightness, Orbit moves the lamps, Elevation
+          varies relief, Shape changes size and proportions, and Travel moves the figures.
         </p>
         <p>
           After a one-second warm-up, Page counts animation callbacks and Scene counts Landscape frame submissions for
           ten seconds. Frame p95 is the 95th percentile of intervals between submissions. These figures include browser
-          and solver work and do not measure GPU execution time.
+          and solver work and do not measure GPU execution time. Field reuse counts submissions that reused the solved
+          surface. Engine avg includes the wait for workers up to submission.
         </p>
       </details>
     </main>
@@ -127,10 +153,31 @@ type Sample = {
   renderer?: string
   page?: string
   scene?: string
+  reuse?: string
+  engine?: string
   p95?: number
   label?: string
 }
-type Settings = { count: number; preset: string; deform: boolean; gl: boolean; seed: number }
+type Settings = { count: number; preset: string; active: typeof defaults; gl: boolean; seed: number }
+const channels = [
+  { key: 'travel', label: 'Travel' },
+  { key: 'shape', label: 'Shape' },
+  { key: 'elevation', label: 'Elevation' },
+  { key: 'orbit', label: 'Orbit' },
+  { key: 'power', label: 'Power' },
+] as const
+const none = { travel: false, shape: false, elevation: false, orbit: false, power: false }
+const all = { travel: true, shape: true, elevation: true, orbit: true, power: true }
+const defaults = { ...all, power: false }
+
+function describe(active: typeof defaults) {
+  return (
+    channels
+      .filter(({ key }) => active[key])
+      .map(({ label }) => label)
+      .join(' + ') || 'Static'
+  )
+}
 type Props = Settings & { running: boolean; update(sample: Sample): void; finish(sample: Sample): void }
 
 const empty = { status: 'Preparing scene' }
@@ -143,7 +190,7 @@ const shapes: Record<string, string> = {
   Drop: 'M12 1 C10 6 3 10 3 15 C3 26 21 26 21 15 C21 10 14 6 12 1 Z',
 }
 
-const Stage = memo(function Stage({ count, preset, deform, gl, seed, running, update, finish }: Props) {
+const Stage = memo(function Stage({ count, preset, active, gl, seed, running, update, finish }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const submit = useRef<(frame: Frame) => void>(() => {})
@@ -178,7 +225,7 @@ const Stage = memo(function Stage({ count, preset, deform, gl, seed, running, up
     if (!handle) return
     const host = root.current!
     const layer = canvas.current!
-    const move = motion({ count, preset, deform, seed }, Array.from(host.querySelectorAll('path')))
+    const move = motion({ count, preset, active, seed }, Array.from(host.querySelectorAll('path')))
     let w = host.clientWidth,
       h = host.clientHeight
     const stopped = previous.current && !running
@@ -190,6 +237,8 @@ const Stage = memo(function Stage({ count, preset, deform, gl, seed, running, up
       last = 0,
       prior = 0,
       page = 0,
+      reused = 0,
+      engineMs = 0,
       frames = 0
     let renderer = ''
     const intervals: number[] = []
@@ -210,13 +259,12 @@ const Stage = memo(function Stage({ count, preset, deform, gl, seed, running, up
             renderer,
             page: fps(page),
             scene: fps(frames),
+            reuse: frames ? Math.round((100 * reused) / frames) + '%' : '—',
+            engine: frames ? (engineMs / frames).toFixed(1) + ' ms' : '—',
             p95: sorted.length >= 2 ? Math.round(sorted[Math.ceil(sorted.length * 0.95) - 1]) : undefined,
-            label: [
-              count + ' ' + preset,
-              deform ? 'Deforming' : 'Fixed size',
-              layer.width + '×' + layer.height,
-              'Seed ' + seed,
-            ].join(' · '),
+            label: [count + ' ' + preset, describe(active), layer.width + '×' + layer.height, 'Seed ' + seed].join(
+              ' · ',
+            ),
           }
           if (duration >= 10000) return finish(result)
           update(result)
@@ -236,13 +284,19 @@ const Stage = memo(function Stage({ count, preset, deform, gl, seed, running, up
         if (running) raf = requestAnimationFrame(tick)
       }
       if (!running) return
-      if (now - first >= 1000 && !frame.reused) {
+      if (now - first >= 1000) {
+        if (frame.reused) reused++
+        engineMs += frame.ms
         if (prior) intervals.push(now - prior)
         prior = now
         frames++
       }
       // Prepare exactly one new pose per submission. Landscape schedules the next frame.
-      if (now - first < 11000) move(Math.max(1, now - first) / 1000, w, h)
+      if (now - first < 11000) {
+        move(Math.max(1, now - first) / 1000, w, h)
+        // Keep the all-off control rendering at the same cadence without DOM writes.
+        handle.invalidate()
+      }
     }
     if (!stopped) {
       move(0, w, h)
@@ -266,7 +320,7 @@ const Stage = memo(function Stage({ count, preset, deform, gl, seed, running, up
       resize.disconnect()
       document.removeEventListener('visibilitychange', hide)
     }
-  }, [count, preset, deform, gl, seed, running, update, finish])
+  }, [count, preset, active, gl, seed, running, update, finish])
 
   return (
     <div className="ls-bench-view">
@@ -286,7 +340,7 @@ function newSeed() {
   return Math.floor(Math.random() * 900000) + 100000
 }
 
-function motion({ count, preset, deform, seed }: Omit<Settings, 'gl'>, nodes: SVGPathElement[]) {
+function motion({ count, preset, active, seed }: Omit<Settings, 'gl'>, nodes: SVGPathElement[]) {
   let state = seed
   const random = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
   const names = Object.keys(shapes)
@@ -298,7 +352,6 @@ function motion({ count, preset, deform, seed }: Omit<Settings, 'gl'>, nodes: SV
     const style = node.style
     for (const n of [1, 2]) {
       style.setProperty('--ls-lamp-' + n + '-len', (n === 1 ? 20 : 45) + 25 * random() + '%')
-      style.setProperty('--ls-lamp-' + n + '-power', String(power))
       style.setProperty('--ls-lamp-' + n + '-r', size * 0.6 + 'px')
     }
     style.setProperty('--ls-width', size * 0.13 + 'px')
@@ -316,20 +369,39 @@ function motion({ count, preset, deform, seed }: Omit<Settings, 'gl'>, nodes: SV
       sign: random() < 0.5 ? -1 : 1,
     }
   })
+  const transforms = active.travel || active.shape
+  const dynamic = channels.some(({ key }) => active[key])
+  const margin = size * 0.78
   return (time: number, w: number, h: number) => {
-    const margin = size * 0.7
+    const initial = time === 0
+    if (!initial && !dynamic) return
     const width = Math.max(1, w - 2 * margin),
       height = Math.max(1, h - 2 * margin)
-    for (const item of items) {
-      const { node, style, phase, sign, turn } = item
-      const x = margin + width * reflect(item.x + (time * item.dx) / width)
-      const y = margin + height * reflect(item.y + (time * item.dy) / height)
+    const travel = active.travel ? time : 0
+    // Ramp from the same neutral pose for every combination of switches.
+    const blend = Math.min(1, time * 2)
+    for (const { node, style, phase, sign, turn, x, y, dx, dy } of items) {
       const wave = phase + time * (1.3 + turn * 3)
-      const scale = (size / 24) * (deform ? 1 + 0.22 * Math.sin(wave) : 1)
-      node.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + scale + ') translate(-12 -12)')
-      style.setProperty('--ls-elevation', String(sign * (deform ? 2.5 + 1.4 * Math.cos(wave) : 2.5)))
-      style.setProperty('--ls-lamp-1-at', ((phase * 15 + time * turn * 100) % 100) + '%')
-      style.setProperty('--ls-lamp-2-at', ((phase * 15 + 50 + time * turn * 137) % 100) + '%')
+      if (initial || transforms) {
+        const cx = margin + width * reflect(x + (travel * dx) / width)
+        const cy = margin + height * reflect(y + (travel * dy) / height)
+        const stretch = active.shape ? 0.22 * blend * Math.sin(wave) : 0
+        const sx = (size / 24) * (1 + stretch)
+        const sy = (size / 24) * (1 - 0.65 * stretch)
+        node.setAttribute('transform', `translate(${cx} ${cy}) scale(${sx} ${sy}) translate(-12 -12)`)
+      }
+      if (initial || active.elevation) {
+        style.setProperty('--ls-elevation', String(sign * (2.5 + 1.4 * blend * Math.cos(wave))))
+      }
+      if (initial || active.orbit) {
+        style.setProperty('--ls-lamp-1-at', ((phase * 15 + time * turn * 100) % 100) + '%')
+        style.setProperty('--ls-lamp-2-at', ((phase * 15 + 50 + time * turn * 137) % 100) + '%')
+      }
+      if (initial || active.power) {
+        const pulse = 0.55 * blend * Math.sin(wave * 1.7)
+        style.setProperty('--ls-lamp-1-power', String(power * (1 + pulse)))
+        style.setProperty('--ls-lamp-2-power', String(power * (1 - pulse)))
+      }
     }
   }
 }

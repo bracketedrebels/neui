@@ -179,8 +179,9 @@ test('motion benchmark replays both lamp orbits and optional deformation on a ph
   await expect(board.locator('header span')).toHaveText('WebGL 2', { timeout: 15000 })
   expect(await pose()).toEqual(start)
   await elements.selectOption('64')
-  await board.getByLabel('Shape').selectOption('Star')
-  await board.getByLabel('Vary size and elevation').uncheck()
+  await board.getByLabel('Preset').selectOption('Star')
+  await board.getByLabel('Elevation').uncheck()
+  await board.getByLabel('Shape').uncheck()
   await expect(paths).toHaveCount(64)
   await expect(board.getByRole('status')).toHaveText('Ready')
   const fixed = await pose()
@@ -188,4 +189,39 @@ test('motion benchmark replays both lamp orbits and optional deformation on a ph
   await expect.poll(async () => (await pose()).first).not.toBe(fixed.first)
   expect((await pose()).z).toBe(fixed.z)
   await board.getByRole('button', { name: 'Stop' }).click()
+})
+
+test('isolates each motion channel and counts frames that reuse the field', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.goto('./iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story')
+  const board = page.locator('.ls-bench')
+  const state = () => board.locator('path.ls').first().evaluate(path => {
+    const css = getComputedStyle(path)
+    const transform = path.getAttribute('transform')!
+    return {
+      Travel: transform.split(' scale')[0],
+      Shape: transform.split(' scale')[1],
+      Elevation: css.getPropertyValue('--ls-elevation'),
+      Orbit: css.getPropertyValue('--ls-lamp-1-at'),
+      Power: css.getPropertyValue('--ls-lamp-1-power'),
+    }
+  })
+  await expect(board.getByRole('status')).toHaveText('Ready', { timeout: 15000 })
+  const baseline = await state()
+  const replay = board.getByRole('button', { name: 'Replay seed' })
+  for (const channel of ['Static', 'Power', 'Orbit', 'Elevation', 'Shape', 'Travel'] as const) {
+    const off = board.getByRole('button', { name: 'All off' })
+    if (await off.count()) await off.click()
+    if (channel !== 'Static') await board.getByLabel(channel, { exact: true }).check()
+    await expect(replay).toBeEnabled()
+    await expect.poll(state).toEqual(baseline)
+    await replay.click()
+    const reuse = ['Static', 'Power', 'Orbit'].includes(channel)
+    await expect(board.locator('.ls-diagnostics b').first()).toHaveText(reuse ? '100%' : '0%', { timeout: 10000 })
+    await expect.poll(async () => Number(await board.locator('.ls-meter strong').nth(1).textContent())).toBeGreaterThan(0)
+    const updated = await state()
+    const changed = (Object.keys(updated) as (keyof typeof updated)[]).filter(key => updated[key] !== baseline[key])
+    expect(changed).toEqual(channel === 'Static' ? [] : [channel])
+    await board.getByRole('button', { name: 'Stop' }).click()
+  }
 })

@@ -62,22 +62,45 @@
 .ls-bench fieldset:disabled {
   opacity: 0.7;
 }
-.ls-deform {
-  grid-column: span 2;
+.ls-switches {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.ls-switches label,
+.ls-switches button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 34px;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  background: #192f3b;
 }
-.ls-deform input {
+.ls-switches input {
   margin: 0;
   accent-color: #8be8c7;
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
-.ls-bench fieldset span {
-  align-self: center;
-  text-align: right;
+.ls-switches label:has(:checked) {
+  background: #204342;
+  color: #b6f3dd;
+}
+.ls-diagnostics {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: #aec8d2;
+  margin-bottom: 8px;
+}
+.ls-diagnostics b {
+  color: white;
 }
 .ls-bench-view {
   position: relative;
