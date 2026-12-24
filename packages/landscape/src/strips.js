@@ -9,10 +9,10 @@ export function paintStrips(ctx, items, pixel, sx, sy, sun) {
   for (const g of items) {
     const box = grooveBox(g)
     if (!box) return false
-    const [cx, cy, hx, hy, r, a, b] = box
+    const [cx, cy, hx, hy, r, a, b, corner, endRadius = r] = box
     const reach = g.width / 2 + Math.max(aa, g.bevel)
     // The opening must see only the top line and its own end caps.
-    if (reach + pixel >= Math.min(hx, hy) || (b > a && reach >= r)) return false
+    if (reach + pixel >= Math.min(hx, hy) || ((corner || b > a) && reach >= endRadius)) return false
     const left = Math.floor((cx - hx - reach) / pixel)
     const right = Math.ceil((cx + hx + reach) / pixel)
     const top = Math.floor((cy - hy - reach) / pixel)
@@ -44,7 +44,7 @@ export function shade(data, k, wall, sun, z, b, d) {
 }
 
 function paintFrame(ctx, { left, right, top, bottom, box, g, reach }, pixel, sx, sy, sun) {
-  const [cx, cy, hx, hy, r, a, b] = box
+  const [cx, cy, hx, hy, r, a, b, corner, endRadius] = box
   const aa = 1.12 * pixel
   // Only the four corner squares need more than a wall-width strip.
   const from = Math.ceil((cy - hy + r + reach) / pixel)
@@ -72,13 +72,24 @@ function paintFrame(ctx, { left, right, top, bottom, box, g, reach }, pixel, sx,
     let k = 0
     for (let j = y; j < endY; j++) {
       const dy = (j + 0.5) * pixel - cy
-      const qy = Math.abs(dy) - hy + r
+      const vy = Math.abs(dy) - hy
       for (let i = x; i < endX; i++, k += 4) {
         const px = (i + 0.5) * pixel, dx = px - cx
-        const qx = Math.abs(dx) - hx + r
+        let radius = r
+        if (corner) {
+          if (dx < 0 && dy < 0) radius = 0
+          else if (dx >= 0 && dy >= 0) radius = endRadius
+        }
+        const qx = Math.abs(dx) - hx + radius, qy = vy + radius
         let ux = Math.sign(dx) * Math.max(qx, 0), uy = Math.sign(dy) * Math.max(qy, 0)
-        let inside = Math.min(0, Math.max(qx, qy)) - r
-        if (dy < 0 && px > a && px < b) {
+        let inside = Math.min(0, Math.max(qx, qy)) - radius
+        if (corner && dx + hx < a && dy + hy < b) {
+          const x = dx + hx, y = dy + hy
+          const top = (x - a) ** 2 + y ** 2 < x ** 2 + (y - b) ** 2
+          ux = top ? x - a : x
+          uy = top ? y : y - b
+          inside = 0
+        } else if (!corner && dy < 0 && px > a && px < b) {
           ux = px - (px - a < b - px ? a : b)
           uy = dy + hy
           inside = 0

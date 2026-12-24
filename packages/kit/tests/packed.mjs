@@ -81,6 +81,10 @@ try {
   const files = readdirSync(join(root, 'dist/assets'))
   const assets = extension => files.filter(file => file.endsWith(extension)).map(file => read('dist/assets/' + file)).join('')
   const css = assets('.css')
+  const ridge = readFileSync(join(target, 'dist/ridge.css'), 'utf8')
+  assert.doesNotMatch(ridge, /@apply/)
+  assert.match(ridge, /\.neui-ridge\s*\{[^}]*display: flex/)
+  assert.match(ridge, /flex-direction: column/)
   for (const rule of ['.neui-ridge', '.neui-choice', '.neui-swipe-right', '.neui-calendar-grid',
     '.icon-kit-calendar', '.icon-transition-fields', '.text-ink']) assert.ok(css.includes(rule), 'Missing ' + rule)
   assert.ok(assets('.js').includes('--ls-gap-len'), 'The HTML entry must load the contour bindings')

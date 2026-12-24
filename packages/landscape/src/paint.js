@@ -1,3 +1,4 @@
+import { glowClip } from './boxes.js'
 import { rasterTaper } from './profile.js'
 import { step } from './kernel.js'
 import { paintStrips, shade, wallLight } from './strips.js'
@@ -73,26 +74,58 @@ function fallback(ctx, fields, items, scene, W, H) {
 
 function lights(ctx, items, scene, field) {
   const samples = sources(items, field)
+  const clip = glowClip(items)
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
+  if (clip) {
+    ctx.save()
+    const [x, y, hx, hy] = clip.rect
+    const path = new Path2D()
+    path.roundRect(x - hx, y - hy, 2 * hx, 2 * hy, clip.radii)
+    ctx.clip(path)
+  }
   for (let i = 0; i < samples.length; i += 16) {
-    const [x, y, z, r] = samples.subarray(i, i + 4),
-      rgb = Array.from(samples.subarray(i + 8, i + 11), (v) => Math.round(v * 255)).join(',')
-    const energy = samples[i + 11]
+    const [x, y, , r, nx, ny, back, front] = samples.subarray(i, i + 8)
+    // At zero softness the normal divides a sample into two half discs.
+    const hard = samples[i + 12] === 0
+    if (hard) {
+      ctx.save()
+      ctx.transform(nx, ny, -ny, nx, x, y)
+    }
     for (const [radius, strength] of [
       [r * 1.6, scene.bounce * 0.02],
       [r, scene.direct * 0.22],
-      [2, 1.8],
     ]) {
       if (!strength) continue
-      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
-      gradient.addColorStop(0, 'rgba(' + rgb + ',' + Math.min(1, strength * energy) + ')')
-      gradient.addColorStop(1, 'rgba(' + rgb + ',0)')
-      ctx.fillStyle = gradient
-      ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+      if (hard) {
+        disc(i, 0, 0, radius, strength)
+        ctx.globalAlpha = back
+        if (back) ctx.fillRect(-radius, -radius, radius, 2 * radius)
+        ctx.globalAlpha = front
+        if (front) ctx.fillRect(0, -radius, radius, 2 * radius)
+      } else {
+        disc(i, x, y, radius, strength)
+        ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+      }
     }
+    if (hard) ctx.restore()
+  }
+  if (clip) ctx.restore()
+  // Keep the filament visible from either side, as in the GPU pass.
+  for (let i = 0; i < samples.length; i += 16) {
+    const x = samples[i], y = samples[i + 1]
+    disc(i, x, y, 2, 1.8)
+    ctx.fillRect(x - 2, y - 2, 4, 4)
   }
   ctx.restore()
+
+  function disc(i, x, y, radius, strength) {
+    const rgb = Array.from(samples.subarray(i + 8, i + 11), (v) => Math.round(v * 255)).join(',')
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
+    gradient.addColorStop(0, 'rgba(' + rgb + ',' + Math.min(1, strength * samples[i + 11]) + ')')
+    gradient.addColorStop(1, 'rgba(' + rgb + ',0)')
+    ctx.fillStyle = gradient
+  }
 }
 
 // Compose the signed union before painting any wall. Retain one row of

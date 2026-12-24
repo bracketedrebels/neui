@@ -1,10 +1,13 @@
-import { grooveBox } from './boxes.js'
+import { cornerLength, grooveBox } from './boxes.js'
 
 /**
  * Borrow the scene's existing colour swatch to encode small CSS backgrounds.
  * Each element owns just the three image properties while its frame is eligible.
  */
 export function frameCache(swatch) {
+  // Keep the last material for an owner that leaves the viewport. It can
+  // re-enter after a disclosure without three synchronous GPU readbacks.
+  const materials = new WeakMap()
   const active = new Map()
   function retire(keep) {
     for (const [el, entry] of active) {
@@ -31,55 +34,67 @@ export function frameCache(swatch) {
         const { el, edge, bevel, z } = g
         // Neither the scroll translation nor a change in viewport height
         // alters the material. Rounding the buffer height can change half.
-        const [, , hx, , r, a, b] = box
-        const key = JSON.stringify([hx, r, a, b, g.frozen, width, top, bottom, g.width, edge, bevel, z,
+        const [, , hx, , r, a, b, corner, br] = box
+        const key = JSON.stringify([hx, r, a, b, corner, br, g.frozen, width, top, bottom, g.width, edge, bevel, z,
           scene.sun, scene.sunColor, scene.amp, scene.angle])
         plans.set(el, next)
         if (active.get(el)?.key !== key) updates.push({ ...next, g, key })
       }
       retire(plans)
+      let painted = false
       for (const { g, box, width, top, bottom, key } of updates) {
         const { el, edge, bevel, z } = g
-        draw({ slice: box, lamps: [], width: g.width, edge, bevel, z })
-        const previous = active.get(el)?.previous ?? properties.map(name => el.style.getPropertyValue(name))
-        let y = 0
-        for (const [i, height] of [top, 2, bottom].entries()) {
-          swatch.canvas.width = width
-          swatch.canvas.height = height
-          swatch.drawImage(canvas, 0, y, width, height, 0, 0, width, height)
-          el.style.setProperty(properties[i], 'url("' + swatch.canvas.toDataURL() + '")')
-          y += height
+        let material = materials.get(el)
+        if (material?.key !== key) {
+          draw({ slice: box, lamps: [], width: g.width, edge, bevel, z })
+          painted = true
+          let y = 0
+          const urls = [top, 2, bottom].map(height => {
+            swatch.canvas.width = width
+            swatch.canvas.height = height
+            swatch.drawImage(canvas, 0, y, width, height, 0, 0, width, height)
+            y += height
+            return 'url("' + swatch.canvas.toDataURL() + '")'
+          })
+          material = { key, urls }
+          materials.set(el, material)
         }
+        const previous = active.get(el)?.previous ?? properties.map(name => el.style.getPropertyValue(name))
+        properties.forEach((name, i) => el.style.setProperty(name, material.urls[i]))
         active.set(el, { previous, key })
       }
-      return { painted: updates.length > 0 }
+      return { painted }
     },
   }
 }
 
 /**
  * Express lamp endpoints relative to the anchored end, so the opposite
- * end can move without invalidating the emission texture. The top seam
- * is at distance zero, the opposite corner starts at half the perimeter.
+ * end can move without invalidating the emission texture. The distance
+ * from the bottom edge to half the perimeter depends only on the radii.
  */
 export function pinnedLamps(g, side) {
   const box = grooveBox(g)
   if (!box || (side !== 'top' && side !== 'bottom')) return null
-  const [x, y, hx, hy, radius, a, b] = box
+  const [x, y, hx, hy, radius, a, b, corner, endRadius] = box
   const half = g.L / 2
-  const middle = half / 2 + hx - radius
+  const right = corner
+    ? 2 * hx + hy - 2 * radius + cornerLength(g.L, hx, hy, radius, endRadius)
+    : half / 2 + hx - radius
+  const left = corner ? g.L - hy : right + half
   const lower = side === 'bottom'
   const lamps = []
   for (const { at, len, ...light } of g.lamps) {
     if (!light.power) continue
     const from = at * g.L
     const to = from + len * g.L
-    const withinEnd = lower ? from >= middle && to <= middle + half : to <= middle || from >= middle + half
+    const withinEnd = lower ? from >= right && to <= left : to <= right || from >= left
     if (!withinEnd || to > g.L) return null
-    const start = lower ? half : from < middle ? 0 : g.L
+    const start = lower ? half : from < right ? 0 : g.L
     lamps.push([snap(from - start), snap(to - start), light])
   }
-  return [side, x, snap(lower ? y + hy : y - hy), hx, radius, snap(a), snap(b), g.width, g.z, g.bevel, g.edge, lamps]
+  return [side, x, snap(lower ? y + hy : y - hy), hx, radius, snap(a), snap(b), corner, endRadius,
+    g.width, g.z, g.bevel, g.edge, lamps]
 }
 
 // CSS percentage serialization can perturb a fixed endpoint by a few thousandths of a pixel.
@@ -90,11 +105,12 @@ function plan(g, canvas, W, H) {
   if (!g.frozen?.every(Number.isFinite)) return null
   const frame = grooveBox(g)
   if (!frame) return null
-  const [x, y, hx, hy, r, a, b] = frame
+  const [x, y, hx, hy, r, a, b, corner, endRadius] = frame
   const [upper, lower, pad] = g.frozen
   const pixel = W / canvas.width
   const reach = g.width / 2 + Math.max(1.12 * pixel, g.bevel)
   if (!(r > reach && pad > reach && upper >= r && lower >= r)) return null
+  if (corner && (b + reach > upper || endRadius <= reach)) return null
   const width = Math.round((2 * hx + 2 * pad) / pixel)
   const top = Math.round((upper + pad) * canvas.height / H)
   const bottom = Math.round((lower + pad) * canvas.height / H)
@@ -105,8 +121,11 @@ function plan(g, canvas, W, H) {
   if (reach + pixel >= Math.min(hx, half)) return null
   // Exclusion percentages can lose decimal places when the visible height
   // changes. Stabilise their local endpoints on the CSS layout grid.
-  const cut = value => b > a ? Math.round((value - x + hx) * 64) / 64 + pad : 0
-  const box = [pad + hx, pad + half, hx, half, r, cut(a), cut(b)]
+  const local = value => Math.round(value * 64) / 64
+  const cut = value => b > a ? local(value - x + hx) + pad : 0
+  const box = [pad + hx, pad + half, hx, half, r]
+  if (corner) box.push(local(a), local(b), true, endRadius)
+  else box.push(cut(a), cut(b))
   return { box, width, top, bottom,
     left: x - hx - reach, right: x + hx + reach, start: y - hy - reach, end: y + hy + reach }
 }

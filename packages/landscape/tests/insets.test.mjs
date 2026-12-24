@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { cornerLength, grooveBox } from '../src/boxes.js'
 import { geometry, insetBox } from '../src/geometry.js'
-import { exclude } from '../src/intervals.js'
+import { exclude, modify } from '../src/intervals.js'
 import { intervals } from '../src/material.js'
 import { policy } from '../src/policy.mjs'
 
@@ -65,7 +66,42 @@ test('inset border centre lines preserve square corners and normalized capsules'
   expect(Math.abs(pill.L - (120 + 56 * Math.PI))).toBeLessThan(0.01)
 })
 
-function measureBox({ width, height, radius, border = 0 }) {
+test('a seam gap cuts the two straight edges even for a label shorter than the other radii', () => {
+  const shape = measureBox({ width: 358, height: 10000, radius: 43, start: 0, end: 23 })(500, 8700)
+  const length = 2 * (358 + 800) - (2 - Math.PI / 2) * (43 + 43 + 23)
+  expect(shape.L).toBeCloseTo(length, 1)
+  expect(shape.segments.filter(segment => segment[4] > 1.35).map(segment => segment.slice(2, 4)))
+    .toEqual([[315, 0], [0, 734], [-292, 0], [0, -757]])
+  expect(shape.closed).toBe(true)
+  expect(grooveBox({ ...shape, z: -1 })).toBeNull()
+  shape.el.classList.add('gap')
+  const settings = { at: 100 * (length - 9) / length + '%', len: 100 * (9 + 18) / length + '%' }
+  const g = modify({ ...shape, z: -1 }, key => settings[key], [{ marker: 'gap', at: 'at', len: 'len' }])
+  expect(g.paths).toHaveLength(1)
+  expect(g.paths[0].start).toBeCloseTo(18)
+  expect(g.paths[0].end).toBeCloseTo(shape.L - 9)
+  expect(g.L).toBe(shape.L)
+  const [x, y, hx, hy, r, top, left, corner, br] = grooveBox(g)
+  expect([x, y, hx, hy, r, corner, br]).toEqual([190, 900, 179, 400, 43, true, 23])
+  expect(top).toBeCloseTo(18)
+  expect(left).toBeCloseTo(9)
+  expect(g.segments[0][0]).toBeCloseTo(11 + top)
+  const last = g.segments.at(-1)
+  expect(last[1] + last[3]).toBeCloseTo(500 + left)
+  const right = g.segments.find(segment => segment[3] === 734)
+  expect(right[5]).toBeCloseTo(315 + cornerLength(g.L, hx, hy, r, br))
+  const samples = []
+  for (const distance of [11, right[5] + 20, shape.L - 20, shape.L - 1]) {
+    intervals(g, { at: distance / g.L, len: 0, r: 44 }, (i, s) => samples.push(s))
+  }
+  expect(samples).toHaveLength(2)
+  expect(samples[0]).toBeCloseTo(right[5] + 20)
+  expect(samples[1]).toBeCloseTo(shape.L - 20)
+  expect(grooveBox({ ...g, paths: [{ ...g.paths[0], start: 316 }] })).toBeNull()
+  expect(grooveBox({ ...g, paths: [{ ...g.paths[0], end: g.L - 758 }] })).toBeNull()
+})
+
+function measureBox({ width, height, radius, border = 0, start = radius, end = radius }) {
   // jsdom has no SVG path metrics. Uniform boxes must work without them.
   vi.stubGlobal('DOMMatrix', class {
     translate(e, f) { return { a: 1, b: 0, c: 0, d: 1, e, f } }
@@ -74,6 +110,8 @@ function measureBox({ width, height, radius, border = 0 }) {
   for (const corner of ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft']) {
     node.style['border' + corner + 'Radius'] = radius + 'px'
   }
+  node.style.borderTopLeftRadius = start + 'px'
+  node.style.borderBottomRightRadius = end + 'px'
   node.style.border = border + 'px solid'
   node.getBoundingClientRect = () => ({ top: 17, left: 21, width, height })
   return (top, bottom) => {

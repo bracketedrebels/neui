@@ -32,6 +32,24 @@ test('only the straight row stretches across a scrolling, changing viewport', ()
   expect(Object.fromEntries(styles)).toEqual({ '--ls-frame-bottom': 'none' })
 })
 
+test('returning owners reuse the last material and restore the current inline values on exit', () => {
+  const { prepare, encode, clear } = scene()
+  const { g, styles } = field()
+  prepare([g])
+  const first = new Map(styles)
+  prepare([])
+  expect(styles.size).toBe(0)
+  styles.set('--ls-frame-top', 'none')
+  expect(prepare([g]).painted).toBe(false)
+  expect(styles).toEqual(first)
+  expect(encode).toHaveBeenCalledTimes(3)
+  prepare([])
+  expect(prepare([g], { sun: 2 }).painted).toBe(true)
+  expect(encode).toHaveBeenCalledTimes(6)
+  clear()
+  expect(Object.fromEntries(styles)).toEqual({ '--ls-frame-top': 'none' })
+})
+
 test('intersections and mixed scenes go back to the shared overlay without duplicate grooves', () => {
   const { prepare, draw } = scene()
   const first = field(), next = field(150)
@@ -40,7 +58,8 @@ test('intersections and mixed scenes go back to the shared overlay without dupli
   next.g.source.box[1] = 125
   expect(prepare([first.g, next.g])).toBeNull()
   expect(first.styles.size + next.styles.size).toBe(0)
-  expect(prepare([first.g]).painted).toBe(true)
+  expect(prepare([first.g]).painted).toBe(false)
+  expect(first.styles.size).toBe(3)
   expect(prepare([first.g, field(160, null).g])).toBeNull()
   expect(first.styles.size).toBe(0)
 })
@@ -89,6 +108,32 @@ test('only the motion of the far end is immaterial to a pinned light', () => {
     shape.lamps[0].power = 2
     expect(pinnedLamps(shape, side)).not.toEqual(key)
   }
+})
+
+test('a corner cut keeps both caps and anchored lamps stable while the viewport changes', () => {
+  const { g } = field()
+  const { prepare, draw } = scene()
+  const shape = (h, br = 9) => {
+    const r = 15
+    const L = 2 * (120 + h) - (2 - Math.PI / 2) * (2 * r + br)
+    const start = 13 + h * 0.000001
+    return {
+      ...g, L, paths: [{ start, end: L - 7 }],
+      source: { closed: true, box: [80, 10 + h / 2, 60, h / 2, r, true, br] },
+      lamps: [130, L - 20].map(at => ({ at: at / L, len: 8 / L, power: 1 })),
+    }
+  }
+  const first = shape(80)
+  expect(prepare([first])).toEqual({ painted: true })
+  expect(grooveBox(draw.mock.calls[0][0])).toEqual([64, 29.5, 60, 25.5, 15, 13, 7, true, 9])
+  const next = shape(171)
+  expect(prepare([next])).toEqual({ painted: false })
+  const key = pinnedLamps(first, 'top')
+  expect(key).not.toBeNull()
+  expect(pinnedLamps(next, 'top')).toEqual(key)
+  expect(pinnedLamps(next, 'bottom')).toBeNull()
+  expect(prepare([shape(171, 10)])).toEqual({ painted: true })
+  expect(draw).toHaveBeenCalledTimes(2)
 })
 
 function scene() {

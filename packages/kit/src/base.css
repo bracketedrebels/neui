@@ -2,6 +2,7 @@
   -webkit-tap-highlight-color: transparent;
   --neui-font: Ubuntu, system-ui, sans-serif;
   --neui-hit: 48px; --neui-action-height: 44px; --neui-choice-height: 64px;
+  --neui-pill-inset: 10px; --neui-pill-radius: 12px;
   --neui-inset: 11px; --neui-row-radius: 24px; --neui-choice-radius: 32px;
   --neui-bg: #e6ecf1;
   --neui-control-surface: #e6ecf1;
@@ -42,20 +43,19 @@ button.neui-row, label.neui-row, .neui-pill-action { cursor: pointer; touch-acti
 .neui-row:focus-visible, .neui-row:has(:where(input, textarea, button):focus-visible) { outline: 1px solid currentColor; outline-offset:-2px }
 .neui-row:disabled,.neui-row:has(:disabled) { color:var(--neui-muted); cursor:default }
 .neui-pill {
-  --neui-pill-inset: 10px;
   position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
-  min-height: var(--neui-action-height,44px); max-width: 100%; padding: calc(var(--neui-pill-inset) + 2px) 12px;
+  min-height: var(--neui-action-height,44px); max-width: 100%; padding: calc(var(--neui-pill-inset, 10px) + 2px) 12px;
   margin: 0; border: 0; color: var(--neui-muted); background: transparent; font: inherit;
   font-size: .875rem; line-height: 20px; overflow-wrap: anywhere;
 }
 .neui-pill::before {
-  content: ""; position: absolute; inset: var(--neui-pill-inset) 0; border-radius: 999px;
+  content: ""; position: absolute; inset: var(--neui-pill-inset, 10px) 0; border-radius: var(--neui-pill-radius, 12px);
   z-index: -1; pointer-events: none; background: var(--neui-pill-bg);
 }
 button.neui-pill, .neui-pill-action { pointer-events: auto; cursor: pointer; touch-action: manipulation }
 .neui-pill:focus-visible { outline: none }
 .neui-pill:focus-visible::before { outline: 2px solid currentColor; outline-offset: 2px }
-button.neui-pill:active::before { background: var(--neui-wave) }
+button.neui-pill:not(.neui-ripple):active::before { background: var(--neui-wave) }
 .neui-group { min-width:0; margin:0; border:0; padding:0 }
 .neui-note { padding:4px 10px 4px 34px }
 .neui-error { color:var(--neui-danger) }
@@ -133,18 +133,27 @@ button.neui-pill:active::before { background: var(--neui-wave) }
 @media (prefers-reduced-motion: reduce) {
   .neui-collapse-block, .neui-collapse-inline { transition: none }
 }
-@property --neui-wave-progress { syntax:"<number>"; inherits:true; initial-value:0 }
-.neui-ripple { position: relative; isolation: isolate; --neui-wave-progress: 0 }
+:where(:root, .neui-surface) { --neui-wave-angle: var(--ls-sun-angle, 315deg) }
+.neui-ripple { position: relative; isolation: isolate }
 .neui-ripple::after {
   content: "";
   position: absolute;
-  inset: 0;
+  left: clamp(1px, var(--neui-wave-x, 50%), 100% - 1px);
+  top: clamp(1px, var(--neui-wave-y, 50%), 100% - 1px);
+  width: 1px; height: 1px;
+  translate: -50% -50%;
+  rotate: var(--neui-wave-angle);
+  z-index: -1;
   pointer-events: none;
-  border-radius: inherit;
-  --front: calc(var(--neui-wave-progress) * 100%);
-  opacity: calc(min(1, var(--neui-wave-progress) * 20) * (1 - var(--neui-wave-progress)));
-  background: radial-gradient(farthest-corner at var(--neui-wave-x) var(--neui-wave-y),
-    transparent max(0%, var(--front) - 28%), var(--neui-wave) var(--front), transparent calc(var(--front) + 10%));
+  opacity: 0;
+  border-radius: 50%;
+  /* The sun-facing slope of a depression is dark. Soft shadows can spill
+     past a narrow row without increasing its scrollable dimensions. */
+  box-shadow:
+    0 -16px 28px 14px var(--neui-wave-shadow),
+    0 16px 28px 14px var(--neui-wave-highlight),
+    0 -32px 56px 36px var(--neui-wave-shadow),
+    0 32px 56px 36px var(--neui-wave-highlight);
 }
 @media (forced-colors: active) {
   .neui-row:focus-within, .neui-pill:focus-visible { outline: 2px solid Highlight }

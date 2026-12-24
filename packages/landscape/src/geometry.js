@@ -44,9 +44,11 @@ export function geometry(el, read, origin) {
       const inset = Math.min(border, b.width, b.height) / 2
       const radii = normalizedRadii(b.width, b.height, corners, inset)
       d = rounded(b.width, b.height, radii, inset)
-      const radius = radii[0][0]
-      if (radii.every(([x, y]) => x === radius && y === radius)) {
+      const radius = radii[1][0]
+      const squareStart = radius > 0 && radii[0][0] === 0
+      if (radii.every(([x, y], i) => x === y && (x === radius || (squareStart && (i === 0 || i === 2))))) {
         box = [b.width / 2 - inset, b.height / 2 - inset, radius]
+        if (squareStart) box.push(true, radii[2][0])
         parts = sampleBox(box, inset)
       }
     }
@@ -162,19 +164,15 @@ function rounded(w, h, [a, b, c, d], inset) {
 
 // A clockwise box starts at the left tangent of its top edge, just like rounded().
 // Straight sides need one segment each, regardless of the visible height.
-function sampleBox([halfWidth, halfHeight, radius], inset) {
+function sampleBox([halfWidth, halfHeight, radius, squareStart, endRadius = radius], inset) {
   const horizontal = 2 * (halfWidth - radius)
   const vertical = 2 * (halfHeight - radius)
-  const quarter = Math.PI * radius / 2
-  if (2 * (horizontal + vertical) + 4 * quarter > maxLength) return []
-
-  // Preserve the usual sampling pitch and bound the perimeter error from the
-  // chords. With n steps per quarter, the deficit is at most π³r / (48n²).
-  const steps = Math.ceil(Math.max(quarter / pitch, Math.sqrt(Math.PI ** 3 * radius / (48 * 0.01))))
+  const perimeter = 4 * (halfWidth + halfHeight) - (2 - Math.PI / 2) * ((squareStart ? 2 : 3) * radius + endRadius)
+  if (perimeter > maxLength) return []
   const parts = []
   const left = inset + radius, top = inset + radius
   const right = left + horizontal, bottom = top + vertical
-  let x = left, y = inset
+  let x = squareStart ? inset : left, y = inset
   function line(u, v) {
     if (u !== x || v !== y) parts.push([x, y, u, v, false])
     x = u
@@ -182,6 +180,10 @@ function sampleBox([halfWidth, halfHeight, radius], inset) {
   }
   function corner(cx, cy, dx, dy) {
     line(cx + dx, cy + dy)
+    // Bound the perimeter error from the chords. With n steps per
+    // quarter, the deficit is at most π³r / (48n²).
+    const r = Math.abs(dx || dy)
+    const steps = Math.ceil(Math.max(Math.PI * r / (2 * pitch), Math.sqrt(Math.PI ** 3 * r / (48 * 0.01))))
     for (let i = 1; i < steps; i++) {
       const angle = (i * Math.PI) / (2 * steps)
       const c = Math.cos(angle), s = Math.sin(angle)
@@ -190,9 +192,10 @@ function sampleBox([halfWidth, halfHeight, radius], inset) {
     line(cx - dy, cy + dx)
   }
   corner(right, top, 0, -radius)
-  corner(right, bottom, radius, 0)
+  corner(right + radius - endRadius, bottom + radius - endRadius, endRadius, 0)
   corner(left, bottom, 0, radius)
-  corner(left, top, -radius, 0)
+  if (squareStart) line(inset, inset)
+  else corner(left, top, -radius, 0)
   return parts
 }
 

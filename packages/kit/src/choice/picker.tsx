@@ -158,12 +158,17 @@ export function ChoicePicker<Key extends string>({
   }
 
   function close() {
+    if (virtualized) {
+      // Only the animated window remains on close. Rows from the scroll
+      // buffer and the full-height tail would never be painted.
+      const height = list.current?.querySelector('.neui-catalog-window')?.getBoundingClientRect().height
+      const pitch = probe.current?.getBoundingClientRect().height
+      const firstHidden = Math.max(1, preview.length)
+      const end = height && pitch ? Math.ceil(height / pitch) : range.end - range.first
+      setRetiring(matches.slice(firstHidden, end))
+    }
     trigger.current?.focus({ preventScroll: true })
     returnToStart(list.current)
-    if (virtualized) {
-      const firstHidden = Math.max(1, preview.length)
-      setRetiring(matches.slice(firstHidden, Math.max(16, range.end - range.first)))
-    }
     setSession(null)
     setQuery('')
     setFocusKey(null)

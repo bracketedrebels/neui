@@ -145,7 +145,7 @@ it('clips to the nearest scroller, updates on ancestor scroll, and clamps out-of
   }
 })
 
-it('buffers one viewport in the direction of a fling and respects fixed overscan', () => {
+it('holds the first window during disclosure, buffers flings and respects fixed overscan', () => {
   function Window({ overscan }: { overscan?: number }) {
     const { list, range } = useVirtualWindow({ rowHeight: 40, count: 144, overscan })
     return <div style={{ overflowY: 'auto' }}><div ref={list}>{range.first}–{range.end}</div></div>
@@ -161,6 +161,7 @@ it('buffers one viewport in the direction of a fling and respects fixed overscan
     act(() => { fireEvent.scroll(parent); vi.advanceTimersByTime(32) })
     return list.textContent
   }
+  for (const offset of [-295, -182, -63, -85, 0]) expect(scroll(offset)).toBe('0–17')
   expect(scroll(1200)).toBe('24–52')
   expect(scroll(1040)).toBe('15–43')
   height.mockReturnValue(480)
@@ -169,6 +170,23 @@ it('buffers one viewport in the direction of a fling and respects fixed overscan
   rerender(<Window overscan={0} />)
   expect(scroll(1200)).toBe('30–42')
   expect(scroll(1040)).toBe('26–38')
+})
+
+it('retires only the rows covered by the animated window, without leaving controls behind', async () => {
+  render(<Example multiple />)
+  const list = document.querySelector('.neui-catalog')!
+  const panel = list.querySelector('.neui-catalog-window')!
+  vi.spyOn(list.querySelector('.neui-pitch')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1, 64))
+  vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 210))
+  let finish!: () => void
+  const finished = new Promise<void>(resolve => { finish = resolve })
+  Object.defineProperty(panel, 'getAnimations', { value: () => [{ transitionProperty: 'height', finished }] })
+  fireEvent.click(button(/^Раскрыть/))
+  fireEvent.click(button(/^Свернуть/))
+  expect(list.querySelectorAll('.neui-choice')).toHaveLength(4)
+  expect(list.querySelectorAll('input')).toHaveLength(0)
+  await act(async () => { finish(); await finished })
+  expect(list.querySelectorAll('.neui-choice')).toHaveLength(1)
 })
 
 it('retains the focused key when an open catalogue changes and handles repeated search navigation', () => {

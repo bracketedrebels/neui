@@ -25,7 +25,7 @@ test('pinned ends bound a virtual form list and keyboard selection survives filt
     const label = node.querySelector('.neui-caption')!.getBoundingClientRect()
     const style = getComputedStyle(node)
     return Math.max(Math.abs(head.top - 14), Math.abs(foot.bottom - innerHeight + 14),
-      Math.abs(section.top + parseFloat(style.getPropertyValue('--ls-inset-top')) - (label.top + label.height / 2)),
+      Math.abs(section.top + parseFloat(style.getPropertyValue('--ls-inset-top')) - label.bottom),
       Math.abs(section.bottom - parseFloat(style.getPropertyValue('--ls-inset-bottom')) - foot.bottom))
   })).toBeLessThan(1)
   await search.press('ArrowDown')
@@ -42,6 +42,82 @@ test('pinned ends bound a virtual form list and keyboard selection survives filt
   await trigger.press('Enter')
   await expect(field.locator('[data-choice-index="2"]')).toContainText('Меридиан')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test('a notched caption ends on the baseline and its three rounded corners follow the controls', async ({ page }) => {
+  await page.goto(url)
+  await page.evaluate(() => document.fonts.ready)
+  const field = page.locator('#projects')
+  await expectNativeFrame(field)
+  const shape = () => field.evaluate(node => {
+    const label = node.querySelector('.neui-caption')!
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+    label.append(probe)
+    const baseline = probe.getBoundingClientRect().top
+    probe.remove()
+    const style = getComputedStyle(node)
+    const rect = node.getBoundingClientRect()
+    const pill = node.querySelector('footer button')!
+    const row = node.querySelector('.neui-choice')!
+    const face = getComputedStyle(pill, '::before')
+    const left = label.getBoundingClientRect().left
+    const radius = parseFloat(style.borderTopRightRadius)
+    const action = parseFloat(style.borderBottomRightRadius)
+    return {
+      left: left - rect.left,
+      top: Math.round(rect.top + parseFloat(style.getPropertyValue('--ls-inset-top')) - baseline),
+      square: parseFloat(style.borderTopLeftRadius),
+      notch: parseFloat(style.getPropertyValue('--ls-gap-at')) + parseFloat(style.getPropertyValue('--ls-gap-len')) > 100,
+      row: radius - parseFloat(getComputedStyle(row).borderTopRightRadius),
+      bottom: parseFloat(style.borderBottomLeftRadius) - radius,
+      action: action - parseFloat(face.borderBottomRightRadius),
+      actionInset: rect.bottom - pill.getBoundingClientRect().bottom + parseFloat(face.bottom),
+    }
+  })
+  const expected = { left: 0, top: 0, square: 0, notch: true, row: 11, bottom: 0, action: 11, actionInset: 11 }
+  await expect.poll(shape).toEqual(expected)
+  await field.locator('.neui-caption').evaluate(label => { label.textContent += ' '.repeat(2) + 'доступные для команды' })
+  await expect.poll(shape).toEqual(expected)
+})
+
+test('expanding a warm catalogue reuses the corner images throughout both transitions', async ({ page }) => {
+  await page.goto(url)
+  const field = page.locator('#projects')
+  await page.evaluate(() => document.fonts.ready)
+  await expectNativeFrame(field)
+  const result = await field.evaluate(async node => {
+    const trigger = node.querySelector('footer button') as HTMLButtonElement
+    const list = node.querySelector('.neui-catalog-window')!
+    const frame = () => new Promise(requestAnimationFrame)
+    const toggle = async () => {
+      trigger.click()
+      await frame()
+      await Promise.allSettled(list.getAnimations().map(motion => motion.finished))
+      await frame()
+      await frame()
+    }
+    await toggle()
+    await toggle()
+    const encode = HTMLCanvasElement.prototype.toDataURL
+    let encodes = 0
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      if (this.width > 300) encodes++
+      return encode.apply(this, args)
+    }
+    try {
+      await toggle()
+      const rows = node.querySelectorAll('[data-choice-index]').length
+      const expanded = trigger.getAttribute('aria-expanded')
+      await toggle()
+      return { rows, expanded, collapsed: trigger.getAttribute('aria-expanded'), encodes }
+    } finally {
+      HTMLCanvasElement.prototype.toDataURL = encode
+    }
+  })
+  expect(result).toMatchObject({ expanded: 'true', collapsed: 'false', encodes: 0 })
+  expect(result.rows).toBeGreaterThan(10)
+  expect(result.rows).toBeLessThan(30)
 })
 
 test('partial drags cancel, full swipes remove once, undo and keyboard paths use the same order', async ({ page }) => {
@@ -133,14 +209,13 @@ for (const backend of ['WebGL 2', 'CPU']) {
 
     // Exercise both sticky thresholds in both directions. Check what the
     // browser actually composited, including the joins between all three images.
-    for (const [id, start, steps] of [
-      ['projects', 0, [64, 170, 212, 242, 260, 145]],
-      ['channels', 750, [790, 840, 880, 910, 780]],
-    ] as const) {
-      await page.evaluate(y => window.scrollTo(0, y), start)
+    for (const id of ['projects', 'channels']) {
       const field = page.locator('#' + id)
+      const origin = await field.evaluate(node => Math.round(node.getBoundingClientRect().top + scrollY))
+      await page.evaluate(y => window.scrollTo(0, y), origin - 150)
       await expectNativeFrame(field)
-      for (const y of steps) {
+      for (const offset of [-120, -40, -20, 0, 30, 55, -65]) {
+        const y = origin + offset
         const duplicate = await page.evaluate(async y => {
           await new Promise<void>(resolve => {
             window.addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
@@ -313,12 +388,12 @@ test('both focus lamps follow the field as its header sticks', async ({ page }) 
     const bounds = ridge.getBoundingClientRect()
     const top = bounds.top + value('inset-top')
     const bottom = bounds.bottom - value('inset-bottom')
-    const radius = parseFloat(style.borderTopLeftRadius)
-    const straight = bounds.width - 2 * radius
+    const radius = parseFloat(style.borderTopRightRadius)
+    const straight = bounds.width - radius
     const arc = Math.PI * radius / 2
-    const length = 2 * (straight + bottom - top - 2 * radius + 2 * arc)
+    const length = 2 * (bounds.width + bottom - top) - 6 * radius + 3 * arc
     const middle = (n: number) => length * (value('lamp-' + n + '-at') + value('lamp-' + n + '-len') / 2) / 100
-    const targets = [middle(1) - straight, length - middle(2)].map(d => top + radius + d - arc - center)
+    const targets = [middle(1) - straight - arc + radius, length - middle(2)].map(d => top + d - center)
 
     // Check both rendered filaments too, in the first frame after the scroll.
     const width = 32
@@ -438,9 +513,9 @@ async function checkFramePixels(field: Locator, options: { rows?: boolean; lamps
     const bounds = (selector: string) => node.querySelector(selector)!.getBoundingClientRect()
     const { left, right } = node.getBoundingClientRect()
     const label = bare ? null : bounds('.neui-caption')
-    const top = label ? Math.round(label.top + label.height / 2) : 14
+    const top = label ? Math.round(label.bottom) : 14
     const bottom = bare ? canvas.height - 14 : Math.round(bounds('footer').bottom)
-    const radius = Math.ceil(parseFloat(getComputedStyle(node).borderTopLeftRadius))
+    const radius = Math.ceil(parseFloat(getComputedStyle(node).borderTopRightRadius))
     const gap = label ? contrast(label.right + 4, top) : 0
     const caps = [contrast(label ? label.right + 18 : (left + right) / 2, top), contrast((left + right) / 2, bottom)]
     let holes = 0, overhang = 0, missing = 0, spill = 0
@@ -458,7 +533,10 @@ async function checkFramePixels(field: Locator, options: { rows?: boolean; lamps
         if (contrast(x, y, true) < 30) holes++
       }
       for (let d = -4; d <= 8; d++) {
-        if (contrast(x, bottom + d, true) > 30 || contrast(x, top - d, true) > 30) overhang++
+        // The first glyph now sits directly above the left rail. Sample the
+        // outside half of that rail to distinguish a leak from a letter.
+        const above = label && x === left && d >= 0 ? x - 3 : x
+        if (contrast(x, bottom + d, true) > 30 || contrast(above, top - d, true) > 30) overhang++
       }
     }
     if (rows) {

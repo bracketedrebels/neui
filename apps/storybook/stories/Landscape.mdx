@@ -35,7 +35,7 @@ The default canvas follows the viewport. Supply a canvas with id `neui-landscape
 
 The `ls` marker opts an element into tracking. The default source follows the element box or an SVG path. Set `--ls-source: text` on a single line of direct text. For outlines use `surface`. For a single stroke use `skeleton`. Text uses the bundled Ubuntu Sans Thin face. Match it in CSS and set text colour to transparent if only the relief should show.
 
-For scrolling forms, use equal circular corner radii and keep the label cut on the straight part of the top edge. This lets recessed frames render in narrow strips along their outlines. The automatic canvas retains identical frames, including a stationary outline around scrolling content. Supplied canvases repaint on invalidation.
+Scrolling forms can render recessed frames in narrow strips along their outlines. The automatic canvas retains identical frames, including a stationary outline around scrolling content. Supplied canvases repaint on invalidation.
 
 ### Freeze a frame for native scrolling
 
@@ -54,9 +54,13 @@ Mark the shape with `ls ls-freeze` and set `--ls-freeze-top` and `--ls-freeze-bo
 
 The automatic scene exposes three cached PNG images as CSS properties. Stretch the two-pixel `--ls-frame-sides` strip across the section. Place `--ls-frame-top` and `--ls-frame-bottom` on opaque sticky ends using background images, including the outer padding in their sizes. The application supplies this layout and can use pseudo-elements. No child canvases are required. The image policy must allow `data:`. The renderer reuses the images when only the scroll position or length of the straight sides changes.
 
+For inward light on a clockwise box, give both lamps `in: 0%`, `out: 100%` and `soft: 0%` using the numbered properties, for example `--ls-lamp-1-soft: 0%`. Here the positive path normal points into the box. A single lit analytic frame clips the combined halo at the outer lip so a curved lamp cannot spill around its corner. Set `--ls-bounce: 0` on the scene to disable the reflected pass.
+
 Lights stay on the scene canvas. Set `anchor-name: --ls-focus` on the focused control to carry its glow through native scrolling between renders. This requires CSS anchor positioning and a single illuminated shape. For a control pinned to an end, set `--ls-freeze-anchor: top` or `bottom` on the focus target. The overlay holds its pixel scale and reuses the glow when only the other end moves.
 
-All shapes must opt in and be disjoint, uniformly rounded grooves with at most one gap on the top straight edge. Supplied canvases, unsupported shapes, samples larger than the drawing buffer and scenes requiring a joint pass use the shared renderer. Leaving this mode restores the previous image properties.
+All shapes must opt in and be disjoint recessed frames. Use equal circular radii with at most one gap on the top straight, or set a square top-left corner and wrap one gap across it. For example, `border-radius: 0 43px 23px 43px` lets the bottom-right follow a smaller control. Start the gap on the left straight and end it on the top straight. Keep both slices at least as tall as the larger radius, with the left cut and bevel inside the top slice.
+
+The last set of images stays associated with its element while it is off screen. Returning to the viewport reuses that material if the dimensions, cuts and lighting still match. Supplied canvases, unsupported shapes, samples larger than the drawing buffer and scenes requiring a joint pass use the shared renderer. Leaving this mode restores the previous image properties.
 
 The scene root dispatches `landscape:beforemeasure` just before reading layout. A binding can update stale insets here if a script scrolled the page in an earlier animation callback. Write only changed values to avoid scheduling redundant frames.
 

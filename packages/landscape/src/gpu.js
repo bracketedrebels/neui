@@ -12,7 +12,7 @@ import {
   filterFS,
 } from './shaders.js'
 import { activeLights, emission, intervals, layout, padding } from './material.js'
-import { grooveBox } from './boxes.js'
+import { cornerLength, glowClip, grooveBox } from './boxes.js'
 import { screenGrid } from './grid.js'
 import { step } from './kernel.js'
 import { sunVector } from 'virtual:landscape'
@@ -258,18 +258,23 @@ export function renderer(target) {
       ranges = []
     let tileIndex = 0
     items.forEach((g, index) => {
-      if (analytic[index]) {
-        // A negative tile flag selects an analytic contour in CSS coordinates.
-        meta.push(...analytic[index], -1, g.width, g.z, g.edge, g.bevel, ...emptyBox)
-        return
-      }
-      if (bands) {
-        meta.push(...frames[index], -2, g.width, g.z, g.edge, g.bevel)
-        for (const l of g.lamps) {
-          meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
-          if (l.power && (scene.direct || scene.bounce)) halo(g, l, scene, ranges)
+      if (analytic[index] || bands) {
+        // Negative tile flags select unlit/lit boxes (-1/-2), or their
+        // corner-cut variants (-3/-4). The metadata stride stays 8 texels.
+        const [cx, cy, hx, hy, r, a, b, corner, endRadius = r] = frames[index]
+        const lit = !analytic[index]
+        const flag = (lit ? -2 : -1) - (corner ? 2 : 0)
+        meta.push(cx, cy, hx, hy, r, a, b, flag, g.width, g.z, g.edge, g.bevel)
+        if (lit) {
+          for (const l of g.lamps) {
+            meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
+            if (l.power && (scene.direct || scene.bounce)) halo(g, l, scene, ranges)
+          }
+        } else {
+          meta.push(...emptyLamps)
         }
-        meta.push(0, 0, g.L, -1)
+        const quarter = lit && corner ? cornerLength(g.L, hx, hy, r, endRadius) : 0
+        meta.push(endRadius, quarter, lit ? g.L : 0, -1)
         return
       }
       const a = atlas.tiles[tileIndex++]
@@ -415,6 +420,9 @@ export function renderer(target) {
     gl.uniform2fv(loc.sunDir, sunVector(angle))
     gl.uniform3fv(loc.sunColor, sunColor)
     gl.uniform3f(loc.gain, lit ? scene.direct : 0, lit ? scene.bounce : 0, sun)
+    const clip = lit && glowClip(items)
+    gl.uniform4fv(loc.glowBox, clip?.rect ?? zero)
+    if (clip) gl.uniform4fv(loc.glowRadii, clip.radii)
     gl.uniform1f(loc.noiseLevel, amp)
     // A recessed-only scene is transparent outside the groove footprints.
     // Shade the edges in a single draw. The fragment program still resolves
@@ -455,28 +463,30 @@ let available
 const options = { alpha: true, antialias: false, premultipliedAlpha: true, depth: false }
 const neutral = new Float32Array(4).fill(0.5),
   zero = new Float32Array(4)
-const emptyBox = Array(20).fill(0)
+const emptyLamps = Array(16).fill(0)
 function analyticBox(g, pixel) {
   if (g.lamps.some((lamp) => lamp.power > 0)) return null
-  if (g.box && g.closed) return [...g.box, 0, 0]
+  if (g.box && g.closed && !g.box[5]) return [...g.box, 0, 0]
   const box = grooveBox(g)
   // Inside the gap the top edge must be the only edge within shading distance.
-  return box && box[4] > g.width / 2 + Math.max(1.12 * pixel, g.bevel) ? box : null
+  return box && (box[8] ?? box[4]) > g.width / 2 + Math.max(1.12 * pixel, g.bevel) ? box : null
 }
 
 // Only lights clear of both caps can skip the atlas. Wrapping lamps, sharp
 // corners and arbitrary offsets keep the general path implementation.
 function sideLights(g, pixel) {
   const box = grooveBox(g)
-  if (!box || !g.source || box[4] <= g.width / 2 + Math.max(1.2 * pixel, g.bevel)) return null
-  const [cx, , hx, , r, left, right] = box
-  const start = 2 * (hx - r)
+  if (!box || !g.source) return null
+  const [cx, , hx, , r, left, right, corner, endRadius = r] = box
+  if (endRadius <= g.width / 2 + Math.max(1.2 * pixel, g.bevel)) return null
+  const start = 2 * hx - (corner ? r : 2 * r)
+  const clearance = corner ? start - left : Math.min(left - (cx - hx + r), cx + hx - r - right)
   for (const l of g.lamps) {
     if (!l.power) continue
     const reach = Math.abs(l.offset) + l.w / 2 + 1.2 * pixel
-    if (reach >= r || reach > g.width / 2 + Math.max(1.12 * pixel, g.bevel) + 0.5 ||
+    if (reach >= endRadius || reach > g.width / 2 + Math.max(1.12 * pixel, g.bevel) + 0.5 ||
         l.at * g.L < start - 0.01 || l.at + l.len > 1.00001 ||
-        Math.min(left - (cx - hx + r), cx + hx - r - right) < reach) return null
+        clearance < reach) return null
   }
   return box
 }

@@ -47,15 +47,29 @@ test('a closing editor immediately leaves form data and restores focus', () => {
 
 test('label and lamps share the uncut perimeter even when the pinned area shrinks', () => {
   const width = 300, height = 220, radius = 24
-  const path = contour({ width, height, radius, labelStart: 32, labelWidth: 130 })
+  const path = contour({ width, height, radius })
   const length = 2 * (width + height - 4 * radius) + 2 * Math.PI * radius
   const distance = (v: string) => parseFloat(v) * length / 100
-  expect(distance(path.gapAt)).toBeCloseTo(8)
-  expect(distance(path.gapLength)).toBeCloseTo(130)
+  expect(distance(path.gapAt)).toBe(0)
+  expect(distance(path.gapLength)).toBe(0)
   const { rightAt, leftAt, span } = path.lights(height / 2, 48)
   expect(distance(span)).toBeCloseTo(48)
   expect(distance(leftAt) - distance(rightAt)).toBeCloseTo(length / 2)
   expect(path.lights(-300, 48).span).toBe('0%')
   expect(path.lights(600, 48).span).toBe('0%')
-  expect(contour({ width: 40, height: 40, radius: 25, labelStart: 0, labelWidth: 250 }).gapLength).toBe('0%')
+  expect(contour({ width: 40, height: 40, radius: 25 }).gapLength).toBe('0%')
+})
+
+test('the notch runs up the left rail and across the top while both lamps stay level', () => {
+  const width = 300, height = 220, radius = 43, actionRadius = 23
+  const caption = { right: 164, drop: 9 }
+  const path = contour({ width, height, radius, actionRadius, caption })
+  const length = 2 * (width + height) - (2 - Math.PI / 2) * (2 * radius + actionRadius)
+  const distance = (v: string) => parseFloat(v) * length / 100
+  expect(distance(path.gapAt)).toBeCloseTo(length - 9)
+  expect(distance(path.gapLength)).toBeCloseTo(173)
+  const { rightAt, leftAt, span } = path.lights(92, 48)
+  expect(distance(span)).toBeCloseTo(48)
+  expect(distance(leftAt)).toBeCloseTo(length - 92 - 24)
+  expect(distance(rightAt)).toBeCloseTo(width - radius + Math.PI * radius / 2 + 92 - radius - 24)
 })

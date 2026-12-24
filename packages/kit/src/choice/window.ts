@@ -37,14 +37,19 @@ export function useVirtualWindow({ count, rowHeight, overscan, enabled = true }:
       if (!pitch || pitch <= 0 || !host) return
       const { top, bottom } = viewport(container)
       const origin = host.getBoundingClientRect().top
-      const offset = top - origin
+      // Following an opening field moves its first row around *inside* the
+      // viewport. Keep a single screen ready until we actually scroll past it.
+      const start = overscan === undefined && origin < bottom ? Math.min(origin, top) : origin
+      const offset = top - start
       // A fling can move past several rows before the next React commit.
       // Retain the leading buffer across resize callbacks at the same offset.
-      if (previousOffset !== undefined && offset !== previousOffset) direction = Math.sign(offset - previousOffset)
+      if (offset <= 0) direction = 0
+      else if (previousOffset !== undefined && offset !== previousOffset) direction = Math.sign(offset - previousOffset)
       previousOffset = offset
       const ahead = overscan ?? Math.max(buffer, Math.ceil((bottom - top) / pitch))
       const first = Math.min(count, Math.max(0, Math.floor(offset / pitch) - (direction < 0 ? ahead : buffer)))
-      const end = Math.max(first, Math.min(count, Math.ceil((bottom - origin) / pitch) + (direction > 0 ? ahead : buffer)))
+      const visibleEnd = Math.ceil((bottom - start) / pitch)
+      const end = Math.max(first, Math.min(count, visibleEnd + (direction > 0 ? ahead : buffer)))
       setRange(previous => previous.first === first && previous.end === end ? previous : { first, end })
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure) }

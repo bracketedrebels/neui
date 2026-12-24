@@ -4,7 +4,6 @@
   --ls-sag: 3;
   --neui-pin-top: max(14px, env(safe-area-inset-top));
   --neui-pin-bottom: max(14px, env(safe-area-inset-bottom));
-  --neui-radius: 26px;
   --neui-bg: #e6ecf1;
   --neui-accent: #99441a;
   --neui-text: #283945;
@@ -29,7 +28,7 @@
 .digest-top, .digest-logo { display: flex; align-items: center }
 .digest-top { justify-content: space-between }
 .digest-top .neui-pill { width: 44px; height: 44px; color: var(--neui-accent) }
-.digest-top .neui-pill::before { inset: 3px }
+.digest-top .neui-pill::before { inset: 3px; border-radius: 50% }
 .digest-top .neui-icon { width: 21px; height: 21px }
 .digest-logo { font-size: 21px; letter-spacing: -.7px; gap: 9px; font-weight: 500 }
 .digest-logo svg { color: var(--neui-accent) }

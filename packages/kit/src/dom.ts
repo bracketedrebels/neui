@@ -69,10 +69,10 @@ function install(doc: Document) {
     // A scrollTo in an earlier animation callback updates the DOM immediately,
     // but its scroll event won't run until the next rendering opportunity.
     if (win.scrollY !== pageY) scroll()
-    else if (frame) {
-      // A resize or nested scroll can leave the page offset unchanged.
-      // Resolve the gap and lamps against the same box Landscape will see.
-      win.cancelAnimationFrame(frame)
+    else {
+      // A CSS transition may have advanced since the last ResizeObserver
+      // callback. Measure its new perimeter before consuming gap percentages.
+      if (frame) win.cancelAnimationFrame(frame)
       flush()
     }
   }
@@ -157,6 +157,7 @@ function install(doc: Document) {
 }
 
 function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedule: () => void) {
+  const trim = win.CSS?.supports('text-box', 'trim-end cap alphabetic')
   let port = scrollport(node)
   const added = markers.filter(marker => !node.classList.contains(marker))
   const previous = new Map<string, string>()
@@ -189,10 +190,14 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const top = head?.getBoundingClientRect()
       const bottom = foot?.getBoundingClientRect()
       const label = caption?.getBoundingClientRect()
-      const tip = (label?.height ?? 0) / 2
+      // With text-box trimming the last line ends at its alphabetic baseline.
+      // Older engines retain half the leading and a font-dependent descent.
+      const type = !trim && caption && win.getComputedStyle(caption)
+      const descent = type ? (parseFloat(type.lineHeight) || 1.5 * parseFloat(type.fontSize)) / 2 - parseFloat(type.fontSize) * 0.3 : 0
+      const tip = label && top ? label.bottom - top.top - descent : 0
       const css = win.getComputedStyle(node)
       const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
-      const radius = Math.max(0, Math.min(px('border-top-left-radius'), root.width / 2, (root.height - tip) / 2))
+      const radius = Math.max(0, Math.min(px('border-top-right-radius'), root.width / 2, (root.height - tip) / 2))
       const header = top?.height ?? radius
       const footer = bottom?.height ?? radius
       const style = port && win.getComputedStyle(port)
@@ -203,7 +208,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const bounds = port && (!top || !bottom) ? port.getBoundingClientRect() : null
       const start = bounds && port ? bounds.top + port.clientTop + above : 0
       const end = bounds && port ? bounds.top + port.clientTop + port.clientHeight - below : win.innerHeight
-      const { minimum, joint, upper, lower } = frameLayout({
+      const { minimum, upper, lower } = frameLayout({
         height: root.height, header, footer, tip, radius,
         start: (top?.top ?? start + px('--neui-pin-top')) - root.top,
         end: root.bottom - (bottom?.bottom ?? end - px('--neui-pin-bottom')),
@@ -215,8 +220,8 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const padding = px('--neui-gap-padding')
       const path = contour({
         width: root.width, height, radius,
-        labelStart: label ? label.left - root.left - padding : 0,
-        labelWidth: label ? label.width + padding * 2 : 0,
+        actionRadius: px('border-bottom-right-radius'),
+        caption: label ? { right: label.right - root.left + padding, drop: padding } : undefined,
       })
       const active = px('--neui-focus-active') > 0
       // The tracker's local coordinates for a sticky control are updated in
@@ -233,8 +238,9 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         put('--_neui-before', minimum - footer + 'px')
         put('--_neui-after', minimum - header + 'px')
         put('--_neui-tip', tip + 'px')
-        put('--_neui-upper', joint + 'px')
-        put('--_neui-lower', minimum - joint + 'px')
+        // The sticky travel changes with a growing header. The corner textures do not.
+        put('--_neui-upper', tip + radius + 'px')
+        put('--_neui-lower', radius + 'px')
         put('--_neui-pad', pad + 'px')
         put('--ls-inset-top', inset + 'px')
         put('--ls-inset-bottom', lower + 'px')
@@ -262,30 +268,66 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
 
 function installRipple(doc: Document) {
   const win = doc.defaultView!
+  // Engines that ignore pseudoElement would animate the entire control.
+  if (!win.KeyframeEffect || !('pseudoElement' in win.KeyframeEffect.prototype)) return () => {}
   const controller = new win.AbortController()
   const options = { signal: controller.signal, capture: true }
-  const waves = new Map<number, Animation>()
+  const motion = win.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)')
+  const waves = new Map<number | string, { node: HTMLElement; animation: Animation }>()
+  const timing = { pseudoElement: '::after', easing: 'ease-out' }
+  const held = { scale: 1, opacity: 1 }
+
+  function cancel(id: number | string) {
+    const wave = waves.get(id)
+    if (!wave) return
+    waves.delete(id)
+    wave.animation.cancel()
+  }
+  function clear() {
+    for (const id of waves.keys()) cancel(id)
+  }
   function start(event: PointerEvent | KeyboardEvent) {
     const node = event.target instanceof win.Element && event.target.closest<HTMLElement>('.neui-ripple')
-    if (!node || node.matches(':disabled, [inert] *, :has(:disabled)') ||
-      win.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const rect = node.getBoundingClientRect()
+    if (!node || motion.matches || node.closest(':disabled, [inert], [aria-disabled=true]') || node.matches(':has(:disabled)')) return
     const keyboard = 'key' in event
-    const id = keyboard ? -1 : event.pointerId
-    node.style.setProperty('--neui-wave-x', (keyboard ? rect.width / 2 : event.clientX - rect.left) + 'px')
-    node.style.setProperty('--neui-wave-y', (keyboard ? rect.height / 2 : event.clientY - rect.top) + 'px')
-    waves.get(id)?.cancel()
-    const wave = node.animate([{ '--neui-wave-progress': 0 }, { '--neui-wave-progress': 1 }],
-      { duration: 540, easing: 'ease-out' })
-    waves.set(id, wave)
-    const done = () => { if (waves.get(id) === wave) waves.delete(id) }
-    wave.onfinish = wave.oncancel = done
+    const id = keyboard ? event.key : event.pointerId
+    for (const [key, wave] of waves) if (key === id || wave.node === node) cancel(key)
+    if (keyboard) {
+      node.style.removeProperty('--neui-wave-x')
+      node.style.removeProperty('--neui-wave-y')
+    } else {
+      const rect = node.getBoundingClientRect()
+      node.style.setProperty('--neui-wave-x', event.clientX - rect.left + 'px')
+      node.style.setProperty('--neui-wave-y', event.clientY - rect.top + 'px')
+    }
+    const animation = node.animate([{ scale: .26, opacity: 0 }, held],
+      { ...timing, duration: 180, fill: 'forwards' })
+    waves.set(id, { node, animation })
   }
+  function release(id: number | string) {
+    const wave = waves.get(id)
+    if (!wave) return
+    const spread = () => {
+      if (waves.get(id) !== wave) return
+      wave.animation.cancel()
+      wave.animation = wave.node.animate([held, { scale: 1.8, opacity: 0 }],
+        { ...timing, duration: 480 })
+      wave.animation.onfinish = () => { if (waves.get(id) === wave) waves.delete(id) }
+    }
+    // Even a quick tap reaches the same depth as a sustained press.
+    if (wave.animation.playState === 'finished') spread()
+    else wave.animation.onfinish = spread
+  }
+
   doc.addEventListener('pointerdown', e => { if (e.button === 0) start(e) }, options)
   doc.addEventListener('keydown', e => { if (!e.repeat && [' ', 'Enter'].includes(e.key)) start(e) }, options)
-  doc.addEventListener('pointercancel', e => waves.get(e.pointerId)?.cancel(), options)
+  doc.addEventListener('pointerup', e => release(e.pointerId), options)
+  doc.addEventListener('keyup', e => release(e.key), options)
+  doc.addEventListener('pointercancel', e => cancel(e.pointerId), options)
+  win.addEventListener('blur', clear, { signal: controller.signal })
+  motion.addEventListener('change', clear, options)
   return () => {
     controller.abort()
-    for (const wave of waves.values()) wave.cancel()
+    clear()
   }
 }

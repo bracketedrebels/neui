@@ -37,7 +37,7 @@ function lamps(read, width) {
       r: Math.max(1, num('r')),
       in: pct('in'),
       out: pct('out'),
-      soft: Math.max(0.001, pct('soft')),
+      soft: pct('soft'),
       offset: (n === 1 ? -1 : 1) * ((width - w) / 2 + num('offset')),
     }
   })

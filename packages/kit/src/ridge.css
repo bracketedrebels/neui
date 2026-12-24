@@ -5,30 +5,52 @@
 @property --neui-caret-y { syntax: "<length>"; inherits: false; initial-value: 0px }
 
 .neui-ridge {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+  @apply relative flex flex-col;
   min-width: 0;
-  border-radius: var(--neui-radius, 24px);
-  --neui-head-size: 0px;
-  --neui-foot-size: 0px;
-  --ls-elevation: var(--neui-depth, -1.6);
+  --_inner: var(--neui-row-radius, 24px);
+  --_radius: var(--neui-radius, calc(var(--_inner) + var(--neui-inset, 11px)));
+  border-radius: var(--_radius);
+  --ls-elevation: var(--neui-depth, -0.8);
   --ls-width: var(--neui-width, 2px);
   --ls-edge: var(--neui-edge, 48%);
   --ls-bevel: 1px;
+}
+.neui-ridge:has(.neui-choice, .neui-choice-search) { --_inner: var(--neui-choice-radius, 32px) }
+.neui-ridge:has(> header .neui-caption) { border-top-left-radius: 0 }
+.neui-ridge:has(> header .neui-caption):has(> footer .neui-pill) {
+  border-bottom-right-radius: min(var(--_radius), calc(var(--neui-pill-radius, 12px) + var(--neui-inset, 11px)));
+}
+
+.neui-ridge {
+  --neui-head-size: 0px;
+  --neui-foot-size: 0px;
   --ls-lamp-1-w: var(--neui-light-width, 1.5px);
   --ls-lamp-2-w: var(--neui-light-width, 1.5px);
   --ls-lamp-1-offset: calc(var(--neui-light-width, 1.5px) - var(--neui-width, 2px));
   --ls-lamp-1-color: var(--neui-core, #ffca8a);
   --ls-lamp-2-color: var(--neui-core, #ffca8a);
-  --ls-lamp-1-r: 24px;
-  --ls-lamp-2-r: 24px;
+  --ls-lamp-1-r: var(--neui-light-radius, 24px);
+  --ls-lamp-2-r: var(--neui-light-radius, 24px);
   --ls-lamp-1-power: calc(var(--neui-focus-active, 0) * var(--neui-focus-strength, 1.6));
   --ls-lamp-2-power: calc(var(--neui-focus-active, 0) * var(--neui-focus-strength, 1.6));
   transition-property: --ls-lamp-1-at, --ls-lamp-2-at, --ls-lamp-1-len, --ls-lamp-2-len, --ls-lamp-1-power, --ls-lamp-2-power;
   transition-duration: var(--neui-focus-duration, 180ms);
   transition-timing-function: ease-out;
 }
+/* The positive normal of a clockwise box points into the field. */
+:where(.neui-surface[data-theme="dark"]) {
+  --ls-bounce: 0;
+  --neui-light-radius: 44px;
+}
+:where(.neui-surface[data-theme="dark"]) .neui-ridge {
+  --ls-lamp-1-in: 0%;
+  --ls-lamp-2-in: 0%;
+  --ls-lamp-1-out: 100%;
+  --ls-lamp-2-out: 100%;
+  --ls-lamp-1-soft: 0%;
+  --ls-lamp-2-soft: 0%;
+}
+
 /* The light layer can follow the same scroll translation between frames.
    Leave a control's own named anchor alone. */
 :where(.neui-ridge.ls-freeze :focus) { anchor-name: --ls-focus }
@@ -48,13 +70,17 @@
 .neui-ridge > header {
   top: var(--neui-pin-top, 8px);
   margin-bottom: var(--_neui-after, var(--neui-foot-size));
-  padding-bottom: 4px;
 }
+.neui-ridge > header:not(:has(.neui-caption)) { padding-top: var(--neui-inset, 11px) }
 .neui-caption {
+  position: relative;
+  z-index: 1;
   display: block;
   width: fit-content;
-  margin-inline-start: calc(var(--neui-radius, 24px) - var(--neui-inset, 11px) + var(--neui-gap-padding) + 4px);
-  max-width: calc(100% - 2 * (var(--neui-radius, 24px) + var(--neui-gap-padding) + 4px - var(--neui-inset, 11px)));
+  margin-inline-start: calc(-1 * var(--neui-inset, 11px));
+  max-width: calc(100% + 2 * var(--neui-inset, 11px) - var(--_radius) - var(--neui-gap-padding) - 4px);
+  margin-bottom: var(--neui-inset, 11px);
+  text-box: trim-end cap alphabetic;
   overflow-wrap: anywhere;
   font-size: 1rem;
   font-weight: 500;
@@ -67,13 +93,17 @@
   flex-flow: row-reverse wrap-reverse;
   align-items: end;
   gap: 0 var(--neui-inset, 11px);
-  padding-bottom: 3px;
+  padding-bottom: max(0px, var(--neui-inset, 11px) - var(--neui-pill-inset, 10px));
   min-height: 12px;
 }
 /* Give each sticky cap room for its opposite number, without adding wrappers or scroll boxes. */
 .neui-ridge > :not(header, footer) {
   min-width: 0;
   padding-inline: var(--neui-inset, 11px);
+}
+.neui-ridge > .neui-row {
+  margin-inline: var(--neui-inset, 11px);
+  width: auto;
 }
 .neui-ridge > header + :not(footer),
 .neui-ridge:not(:has(> header)) > :first-child { margin-top: calc(-1 * var(--_neui-after, var(--neui-foot-size))) }
@@ -96,8 +126,8 @@
 .neui-ridge.ls-freeze {
   --_neui-pad: 4px;
   --_neui-tip: 0px;
-  --_neui-upper: var(--neui-radius, 24px);
-  --_neui-lower: var(--neui-radius, 24px);
+  --_neui-upper: var(--_radius);
+  --_neui-lower: var(--_radius);
   --_cover-start: calc(var(--neui-pin-top, 8px) + var(--_neui-scroll-padding-top, 0px) + var(--_neui-pad));
   --_cover-end: calc(var(--neui-pin-bottom, 8px) + var(--_neui-scroll-padding-bottom, 0px) + var(--_neui-pad));
   --ls-freeze-top: calc(var(--_neui-upper) - var(--_neui-tip));
@@ -161,21 +191,42 @@
   flex: none;
   align-self: stretch;
   margin-inline: var(--_neui-outset);
-  background: var(--_cap, none) var(--_align) / 100% var(--_cap-height) no-repeat var(--_neui-fabric);
+  /* Leave the adjacent row visible up to the inner radius. Only the area
+     beyond its two corners needs to cover passing rows when pinned. */
+  --_inner-arc: max(0px, var(--_neui-lower) - var(--neui-inset, 11px));
+  --_mask: transparent var(--_inner-arc), var(--_neui-fabric) calc(var(--_inner-arc) + 1px);
+  --_corner: var(--_cap-height) 100% no-repeat;
+  /* Block hits above and below the visible list. Leave the first and last
+     rows clickable through the transparent, inset part of a corner. */
+  --_edge: calc(var(--_cap-height) - var(--_inner-arc));
+  clip-path: polygon(0 var(--_outer-y), 100% var(--_outer-y), 100% var(--_row-y),
+    calc(100% - var(--_edge)) var(--_row-y), calc(100% - var(--_cap-height)) var(--_inset-y),
+    var(--_cap-height) var(--_inset-y), var(--_edge) var(--_row-y), 0 var(--_row-y));
+  background:
+    var(--_cap, none) var(--_align) / 100% var(--_cap-height) no-repeat,
+    radial-gradient(circle at right var(--_align), var(--_mask)) left / var(--_corner),
+    radial-gradient(circle at left var(--_align), var(--_mask)) right / var(--_corner),
+    linear-gradient(to var(--_align), var(--_neui-fabric) calc(100% - var(--_inner-arc)), transparent 0);
 }
 .neui-ridge.ls-freeze:not(:has(> header))::before {
   --_cap: var(--ls-frame-top, none);
   --_cap-height: calc(var(--_neui-upper) + var(--_neui-pad));
   --_align: bottom;
+  --_outer-y: 0%;
+  --_row-y: 100%;
+  --_inset-y: calc(100% - var(--_inner-arc));
   top: calc(var(--neui-pin-top, 8px) - var(--_cover-start));
   height: calc(var(--_neui-upper) + var(--_cover-start));
-  margin-block: calc(-1 * var(--_cover-start)) var(--_neui-lower);
+  margin-block: calc(-1 * var(--_cover-start)) calc(var(--_neui-after, var(--_neui-lower)) - var(--_inner-arc));
 }
 .neui-ridge.ls-freeze:not(:has(> footer))::after {
   --_cap: var(--ls-frame-bottom, none);
   --_cap-height: calc(var(--_neui-lower) + var(--_neui-pad));
   --_align: top;
+  --_outer-y: 100%;
+  --_row-y: 0%;
+  --_inset-y: var(--_inner-arc);
   bottom: calc(var(--neui-pin-bottom, 8px) - var(--_cover-end));
   height: calc(var(--_neui-lower) + var(--_cover-end));
-  margin-block: var(--_neui-upper) calc(-1 * var(--_cover-end));
+  margin-block: calc(var(--_neui-before, var(--_neui-upper)) - var(--_inner-arc)) calc(-1 * var(--_cover-end));
 }

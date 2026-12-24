@@ -148,7 +148,7 @@ void main(){
  vec4 support=texelFetch(meta,ivec2(2,item),0);
  int k=2*(int(cfg.z)+(visibleRun<0?int(arc.z):visibleRun));
  vec4 bounds=cfg.w<0.?vec4(0.,L,1.,1.):texelFetch(meta,ivec2(k%8,count+k/8),0);
- float fade=taper(s,bounds,cfg.xy);
+ float fade=tile.w<0.?1.:taper(s,bounds,cfg.xy);
  float z=support.y*fade,energy=weight*fade*lightColor.a;
  if(count>1&&support.y>0.){
   float height=(textureLod(field,(center/3.+.5)/vec2(textureSize(field,0)),0.).r-.5)*32.;
@@ -174,7 +174,7 @@ void main(){
  float r=length(d),t=r/emitter.w;
  if(t>=1.)discard;
  float dir=dot(d,axis.xy)/max(r,1.);
- float side=mix(axis.z,axis.w,smoothstep(-params.x,params.x,dir));
+ float side=mix(axis.z,axis.w,params.x>0.?smoothstep(-params.x,params.x,dir):step(0.,dir));
  float power=flux.a*side*(1.-t)*(1.-t)/(1.+2.*t*t);
  vec3 m=surface(p),N=normalize(vec3(-m.yz,1.));
  vec3 L=normalize(vec3(-d,emitter.z+response.y-m.x)+vec3(0.,0.,.001));
@@ -244,6 +244,7 @@ precision highp int;
 uniform highp sampler2D field, curve, meta, directMap, bounceMap;
 uniform vec2 extent,texels,sunDir;
 uniform vec3 gain,sunColor;
+uniform vec4 glowBox,glowRadii;
 uniform float noiseLevel;
 uniform ivec3 gridInfo;
 uniform int count;
@@ -262,6 +263,22 @@ float arcAt(vec2 v,vec2 side,vec2 corner,vec2 flatSize,float L){
  }
  if(side.x>side.y)return v.x>0.?2.*x+quarter+y+v.y:L-quarter-y-v.y;
  return v.y<0.?v.x+x:L*.5+x-v.x;
+}
+// With a square start the top and left distances begin at the seam.
+// Count clockwise on the right, and back from L on the bottom and left.
+float cornerArcAt(vec2 v,vec2 side,vec2 corner,vec2 size,float r,vec3 cfg){
+ float br=cfg.x,quarter=cfg.y,L=cfg.z;
+ float top=2.*size.x-r, left=2.*size.y-r;
+ float end=L-left-quarter;
+ if(min(corner.x,corner.y)>0.){
+  float t=atan(corner.x,corner.y)*.63661977237;
+  if(v.y<0.)return top+t*quarter;
+  if(v.x<0.)return end+t*quarter;
+  float start=top+quarter+left-br;
+  return mix(end-top+br,start,t);
+ }
+ if(side.x>side.y)return v.x>0.?top+quarter+size.y+v.y-r:L-size.y-v.y;
+ return v.y<0.?size.x+v.x:end-size.x-v.x+r;
 }
 vec4 info(int j,int k){return texelFetch(meta,ivec2(k,j),0);}
 // Quadratic B-spline reconstruction of the half-resolution irradiance.
@@ -315,25 +332,40 @@ void main(){
    vec2 side=abs(v)-region.zw;
    float reach=support.x*.5+max(8.,support.w);
    if(max(side.x,side.y)>reach)continue;
-   vec2 corner=side+tile.x;
+   bool cutCorner=tile.w< -2.5;
+   vec2 local=v+region.zw;
+   float radius=tile.x;
+   if(cutCorner){
+    tile.w+=2.;
+    if(v.x<0.&&v.y<0.)radius=0.;
+    else if(v.x>=0.&&v.y>=0.)radius=info(j,7).x;
+   }
+   vec2 corner=side+radius;
    vec2 outer=max(corner,vec2(0.));
    float len=length(outer);
-   float dist=len+min(max(corner.x,corner.y),0.)-tile.x;
+   float dist=len+min(max(corner.x,corner.y),0.)-radius;
    if(abs(dist)>reach)continue;
    vec2 axis=len>0.?outer/len:(corner.x>corner.y?vec2(1.,0.):vec2(0.,1.));
    q=vec4(dist,0.,axis*sign(v));
    // The top straight can have one removed interval. Its two round ends
    // use the same radial normal as the distance pass on a clipped segment.
-   if(p.x>tile.y&&p.x<tile.z&&v.y<0.){
-    vec2 delta=vec2(p.x-(p.x<.5*(tile.y+tile.z)?tile.y:tile.z),v.y+region.w);
+   if(cutCorner?all(lessThan(local,tile.yz)):(p.x>tile.y&&p.x<tile.z&&v.y<0.)){
+    vec2 delta;
+    if(cutCorner){
+     vec2 top=local-vec2(tile.y,0.),left=local-vec2(0.,tile.z);
+     delta=dot(top,top)<dot(left,left)?top:left;
+    }else{
+     delta=vec2(p.x-(p.x<.5*(tile.y+tile.z)?tile.y:tile.z),local.y);
+    }
     float d=length(delta);
     if(d>reach)continue;
     q=vec4(d,0.,delta/max(d,.00001));
    }else if(tile.w< -1.5){
     // Keep the wall normal unchanged even on the exact centreline.
-    tile.z=info(j,7).z;
+    vec3 cfg=info(j,7).xyz;
+    tile.z=cfg.z;
     tile.w=1.;
-    q.y=arcAt(v,side,corner,region.zw-tile.x,tile.z);
+    q.y=cutCorner?cornerArcAt(v,side,corner,region.zw,tile.x,cfg):arcAt(v,side,corner,region.zw-tile.x,tile.z);
     box=false;
    }
   }else{
@@ -472,6 +504,14 @@ void main(){
   glow+=gain.x*directLight(uv);
  }
  if(gain.y>0.)glow+=texture(bounceMap,uv).rgb*gain.y*(1.-occlusion);
+ // Mask after the half-resolution light map is reconstructed. The
+ // filament and sun-lit bevel keep their own subpixel coverage.
+ if(glowBox.z>0.){
+  vec2 v=p-glowBox.xy;
+  float r=v.y<0.?(v.x<0.?glowRadii.x:glowRadii.y):(v.x<0.?glowRadii.w:glowRadii.z);
+  vec2 q=max(abs(v)-glowBox.zw+r,vec2(0.));
+  if(dot(q,q)>r*r)glow=vec3(0.);
+ }
  // Premultiplied transparent overlay. Neutral parts leave the DOM untouched.
  float shadow=clamp(-min(l,0.)*.65*gain.z,0.,.95);
  shadow+=(1.-shadow)*occlusion*gain.z/(1.+gain.z);

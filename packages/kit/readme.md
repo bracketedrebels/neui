@@ -23,7 +23,13 @@ The installer registers the combined Vite plugin and imports the Tailwind entry.
 </main>
 ```
 
-A section with only content can pin both ends. Use a direct header for a caption or search control and a direct footer for actions. Keep the section in the surrounding scroll flow. The measured caption cuts an interval along the original contour. Focus follows the nearest marked target. Use `data-theme="dark"` for luminous check marks. Defaults for the band are 24px in light mode and 64px in dark mode. Set `--neui-band`, `--neui-radius` (24px uniform), `--neui-gap-padding` (9px), `--neui-width` (2px) and `--neui-light-width` (1.5px) as lengths. Top and bottom offsets use `--neui-pin-top` and `--neui-pin-bottom` (8px plus safe areas). Supply controls with native labels and actions. Reduced motion disables animated disclosure.
+A section with only content can pin both ends. Use a direct header for a caption or search control and a direct footer for actions. Keep the section in the surrounding scroll flow. Focus follows the nearest marked target. Use `data-theme="dark"` for luminous check marks. Top and bottom offsets use `--neui-pin-top` and `--neui-pin-bottom` (8px plus safe areas). Supply controls with native labels and actions. Reduced motion disables animated disclosure.
+
+The caption starts at the left rail. The gap runs up that rail and across the square top-left corner to the end of the caption, with `--neui-gap-padding` (9px) at each end. The top rail follows the last alphabetic baseline. Browsers without CSS text box trimming estimate the descent from the font size and line height.
+
+Rounded corners add `--neui-inset` (11px) to the row radius (24px, or 32px for choices). In a labelled field the bottom-right corner follows a footer pill (12px plus the inset). Set `--neui-radius` to override the main radius. The groove defaults to `--neui-depth: -0.8` and `--neui-width: 2px`. The shipped styles include the compiled Tailwind utilities.
+
+Adjust `--neui-light-width` (1.5px), `--neui-band` (24px light, 64px dark) and `--neui-light-radius` (24px light, 44px dark) independently. Dark surfaces direct light inward with a hard cutoff and disable reflected glow on the scene. The `neui-ripple` press follows the pointer, holds a soft indentation and spreads on release. Keyboard activation uses the centre. Reduced motion, forced colours and engines without pseudo-element animation skip the wave.
 
 For a frame alone, put `neui-ridge` on a section containing the rows. The binding leaves the child list untouched. A CSS border image spans the straight sides. Each end uses a cached background on the corresponding control or a sticky pseudo-element when the control is absent. The browser moves each end and covers the rows beneath it in one step, even between JavaScript frames. There is no viewport height in the side length calculation.
 

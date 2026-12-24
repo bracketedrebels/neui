@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { grooveBox } from '../src/boxes.js'
+import { glowClip, grooveBox } from '../src/boxes.js'
 import { exclude } from '../src/intervals.js'
 import { strokes } from '../src/rays.js'
 
@@ -16,4 +16,22 @@ test('only a single untapered gap on the top straight edge can use the box short
   expect(grooveBox(exclude(g, [[0.1, 0.23]]))).toBeNull()
   expect(grooveBox(exclude(g, [[0, 0.1], [0.2, 0.21]]))).toBeNull()
   expect(grooveBox(exclude(g, [[0.01, 0.05], [0.1, 0.2]]))).toBeNull()
+})
+
+test('only hard inward light from a single frame clips the combined glow to its outer lip', () => {
+  const lamp = { power: 1, in: 0, out: 1, soft: 0 }
+  const dark = { power: 0, in: 1, out: 0, soft: 0.3 }
+  const frame = {
+    source: { closed: true, box: [180, 110, 150, 90, 43, true, 23] },
+    paths: [{ start: 18, end: 901 }], L: 910, width: 2, z: -0.8, lamps: [lamp, dark],
+  }
+  expect(glowClip([frame, { lamps: [dark] }])).toEqual({
+    rect: [180, 110, 151, 91], radii: [1, 44, 24, 44],
+  })
+  expect(glowClip([{ ...frame, lamps: [lamp, lamp] }])).not.toBeNull()
+  expect(glowClip([frame, { ...frame }])).toBeNull()
+  for (const other of [{ soft: 0.01 }, { in: 0.5 }]) {
+    expect(glowClip([{ ...frame, lamps: [lamp, { ...lamp, ...other }] }])).toBeNull()
+  }
+  expect(glowClip([{ lamps: [dark] }])).toBeNull()
 })

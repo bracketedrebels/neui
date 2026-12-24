@@ -12,7 +12,12 @@
   margin: 0;
   opacity: 0;
 }
-.neui-choice-search.neui-entry { padding-block: 0 }
+/* Search occupies the same top-right corner as the first choice on close. */
+.neui-choice-search.neui-entry {
+  padding-block: 0;
+  border-top-right-radius: var(--neui-choice-radius, 32px);
+  border-bottom-right-radius: max(0px, var(--neui-hit, 48px) - var(--neui-choice-radius, 32px));
+}
 .neui-choice-search input[type="search"],
 .neui-choice-search input::-webkit-search-cancel-button { appearance: none }
 .neui-choice-clear {
@@ -27,6 +32,12 @@
   cursor: pointer;
 }
 .neui-choice-chevron { margin-inline-start: 6px }
+
+/* During disclosure the perimeter changes every frame. Fade the light, but
+   keep its ends attached to the focused control instead of easing their percentages. */
+.neui-ridge:has(> footer :focus > .neui-choice-chevron, > header .neui-choice-search:focus-within) {
+  transition-property: --ls-lamp-1-power, --ls-lamp-2-power;
+}
 
 /* Animate the visible part only. The tail disappears immediately on close and arrives after expansion. */
 .neui-catalog {
