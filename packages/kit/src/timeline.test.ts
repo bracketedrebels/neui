@@ -8,7 +8,9 @@ test('anchors each submission to its own sample and updates the scroll range wit
   const canvas = document.createElement('canvas')
   const cancel = vi.fn()
   const setKeyframes = vi.fn()
-  const animate = vi.fn(() => ({ cancel, effect: { setKeyframes } }))
+  const animation = { cancel, effect: { setKeyframes }, rangeEnd: '' }
+  const animate = vi.fn(() => animation)
+  vi.stubGlobal('Animation', class { get rangeEnd() { return 'normal' } })
   Object.assign(canvas, { animate })
   Object.defineProperty(document, 'scrollingElement', { value: source, configurable: true })
   vi.stubGlobal('ScrollTimeline', class {})
@@ -23,11 +25,12 @@ test('anchors each submission to its own sample and updates the scroll range wit
     const first = sample()
     source.scrollTop = 140
     first()
-    expect(animate).toHaveBeenCalledWith([{ translate: '0 80px' }, { translate: '0 -920px' }], expect.anything())
+    expect(animate).toHaveBeenCalledWith([{ translate: '0 80px' }, { translate: '0 -1520px' }], expect.objectContaining({ rangeEnd: '1600px' }))
     source.scrollHeight += 120
     sample()()
     sample()()
-    expect(setKeyframes).toHaveBeenCalledExactlyOnceWith([{ translate: '0 140px' }, { translate: '0 -980px' }])
+    expect(setKeyframes).toHaveBeenCalledExactlyOnceWith([{ translate: '0 140px' }, { translate: '0 -1580px' }])
+    expect(animation.rangeEnd).toBe('1720px')
     source.scrollHeight = source.clientHeight
     sample()()
     expect(cancel).toHaveBeenCalledTimes(1)

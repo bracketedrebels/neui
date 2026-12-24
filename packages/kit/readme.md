@@ -44,9 +44,9 @@ scroll.dispose()
 release()
 ```
 
-Use a fixed viewport canvas at top zero outside the observed root. Reserve its CSS `translate` for the plugin. The browser moves the last submitted image by the difference between the measured and current document offsets. The buffer stays viewport-sized. A fast swipe can expose an unpainted strip until the next submission.
+Use a fixed viewport canvas at top zero outside the observed root. Reserve its CSS `translate` for the plugin. The browser moves the last submitted image by the difference between the measured and current document offsets. An explicit animation range maps each document pixel to one CSS pixel of translation, even when mobile browser controls resize the viewport. The buffer stays viewport-sized. A fast swipe can expose an unpainted strip until the next submission.
 
-Nested scrolling and browsers without ScrollTimeline use regular scene updates. The plugin targets vertical document scrolling only.
+Nested scrolling and browsers without ScrollTimeline or pixel animation ranges use regular scene updates. The plugin targets vertical document scrolling only.
 
 ## Controlled behavior
 

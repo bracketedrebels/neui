@@ -51,3 +51,44 @@ test('browsers without ScrollTimeline retain the fixed canvas', async ({ page })
   await page.evaluate(() => scrollTo(0, 40))
   expect(await canvas.evaluate((el) => [el.getBoundingClientRect().top, el.getAnimations().length])).toEqual([0, 0])
 })
+
+test('a changing mobile scrollport preserves the caption baseline throughout the document', async ({ browser }) => {
+  test.setTimeout(60_000)
+  const page = await browser.newPage({ viewport: { width: 390, height: 758 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+  try {
+    // Model a layout viewport that differs from the native scroll timeline.
+    await page.addInitScript(() => {
+      const read = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight')!.get!
+      Object.defineProperty(Element.prototype, 'clientHeight', {
+        configurable: true,
+        get() {
+          const h = read.call(this)
+          return this === document.scrollingElement ? h - 67 : h
+        },
+      })
+      Object.defineProperty(navigator, 'gpu', { value: undefined })
+    })
+    await page.goto(url)
+    const canvas = page.locator('canvas.digest-material')
+    await expect.poll(() => canvas.evaluate(el => el.getAnimations().length)).toBe(1)
+    await page.evaluate(() => document.fonts.ready)
+    for (const [height, y] of [[758, 800], [825, 1350], [758, 2000], [825, 800], [758, 0]]) {
+      await page.setViewportSize({ width: 390, height })
+      await page.evaluate(y => scrollTo(0, y), y)
+      await expect.poll(() => canvas.evaluate(el => {
+        const animation = el.getAnimations()[0]
+        const effect = animation.effect as KeyframeEffect
+        const anchor = parseFloat(String(effect.getKeyframes()[0].translate).split(' ').at(-1)!)
+        const label = [...document.querySelectorAll('.neui-caption')].find(node => {
+          const top = node.getBoundingClientRect().top
+          return top > 0 && top < innerHeight
+        })!
+        const top = label.closest('.neui-ridge')!.getBoundingClientRect().top
+        const edge = top + el.getBoundingClientRect().top
+        return Math.max(Math.abs(anchor - scrollY), Math.abs(edge - label.getBoundingClientRect().bottom))
+      }), { timeout: 10000 }).toBeLessThan(1)
+    }
+  } finally {
+    await page.close()
+  }
+})

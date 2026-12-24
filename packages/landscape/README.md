@@ -65,6 +65,8 @@ Each middle operator receives a stream containing one scene and completion. It m
 
 During translation, local segment lengths and gap boundaries stay reusable. Resizing a border reuses sampled corners with unchanged radii. Editing one SVG subpath preserves samples for unchanged subpaths with the same starting coordinates. The GPU can reuse a distance atlas when every tile keeps its size, clipping, packing and subpixel alignment. Moving lights and changes in overlap still use current screen coordinates.
 
+WebGPU and WebGL 2 can also index small scenes by screen region. For two to eight atlas-backed contours, the renderer uses the index when it can skip at least half the contour checks across the grid. Dense small scenes keep the direct loop. This works automatically without extra markup or configuration.
+
 Only one frame runs at a time. Requests during a solve coalesce into one fresh measurement on the next animation tick. Call `invalidate()` after changing external inputs. Solver cache hits still run field operators on fresh copies. Without field operators, the renderer receives the original cached storage.
 
 ## Renderer selection and loading
