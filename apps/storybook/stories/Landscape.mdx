@@ -54,6 +54,14 @@ The application owns the service worker. Precaching every JavaScript file downlo
 
 Test after the service worker takes control. Load a scene online, switch to offline mode and reload. Repeat after an update to catch missing chunks. See [Workbox precaching](https://developer.chrome.com/docs/workbox/modules/workbox-precaching) and [runtime caching](https://developer.chrome.com/docs/workbox/caching-resources-during-runtime).
 
+## Motion benchmark
+
+[Open the motion benchmark](./iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Size and elevation vary independently of the motion.
+
+Use **Run 10 s** for a new layout. Switch from **Auto** to **WebGL 2** and choose **Replay seed** to compare the same trajectories. Check the active renderer first. Auto can already be using WebGL 2. Repeat with deformation off to isolate its cost. Keep the viewport and element count fixed. Larger counts use smaller contours and dimmer lamps.
+
+After one second of warm-up, Page FPS counts animation callbacks and Scene FPS counts submissions of newly solved frames. Frame p95 measures the interval between scene submissions in milliseconds. These are end-to-end browser measurements, including the solver, rather than GPU timings.
+
 ## Geometry from the DOM
 
 The `ls` marker opts an element into tracking. The default source follows the element box or an SVG path. Set `--ls-source: text` on a single line of direct text. For outlines use `surface`. For a single stroke use `skeleton`. Text uses the bundled Ubuntu Sans Thin face. Match it in CSS and set text colour to transparent if only the relief should show.

@@ -143,3 +143,49 @@ function backends(page: Page) {
   })
   return requests
 }
+
+test('motion benchmark replays both lamp orbits and optional deformation on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story')
+  const board = page.locator('.ls-bench')
+  const elements = board.getByLabel('Elements')
+  await expect(elements.locator('option')).toHaveText(['32', '64', '128', '256', '512', '1024'])
+  await expect(board.locator('header span')).toHaveText('WebGPU', { timeout: 15000 })
+  const paths = board.locator('path.ls')
+  await expect(paths).toHaveCount(32)
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
+  const pose = () => paths.first().evaluate(p => {
+    const read = (key: string) => getComputedStyle(p).getPropertyValue('--ls-' + key)
+    return {
+      transform: p.getAttribute('transform'), z: read('elevation'),
+      first: read('lamp-1-at'), second: read('lamp-2-at'),
+      lengths: [read('lamp-1-len'), read('lamp-2-len')].map(parseFloat),
+    }
+  })
+  const start = await pose()
+  expect(start.lengths[0]).toBeGreaterThanOrEqual(20)
+  expect(start.lengths[1]).toBeLessThanOrEqual(70)
+  expect(start.lengths[0]).toBeLessThan(start.lengths[1])
+  const replay = board.getByRole('button', { name: 'Replay seed' })
+  await replay.click()
+  await expect.poll(async () => (await pose()).z).not.toBe(start.z)
+  const moved = await pose()
+  expect(moved.transform).not.toBe(start.transform)
+  expect(moved.first).not.toBe(start.first)
+  expect(moved.second).not.toBe(start.second)
+  await expect(board.locator('.ls-meter strong').nth(1)).toHaveText(/\d+\.\d/, { timeout: 10000 })
+  await board.getByRole('button', { name: 'Stop' }).click()
+  await board.getByLabel('Renderer').selectOption('WebGL 2')
+  await expect(board.locator('header span')).toHaveText('WebGL 2', { timeout: 15000 })
+  expect(await pose()).toEqual(start)
+  await elements.selectOption('64')
+  await board.getByLabel('Shape').selectOption('Star')
+  await board.getByLabel('Vary size and elevation').uncheck()
+  await expect(paths).toHaveCount(64)
+  await expect(board.getByRole('status')).toHaveText('Ready')
+  const fixed = await pose()
+  await replay.click()
+  await expect.poll(async () => (await pose()).first).not.toBe(fixed.first)
+  expect((await pose()).z).toBe(fixed.z)
+  await board.getByRole('button', { name: 'Stop' }).click()
+})
