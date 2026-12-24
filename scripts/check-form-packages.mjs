@@ -1,15 +1,30 @@
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** Install the three release archives together so the first release needs no published sibling. */
+/** Check installation, public types and server rendering on both supported React majors. */
 export function checkForms(folder, archives) {
-  const dependencies = { react: '18.3.1', 'react-dom': '18.3.1', '@types/react': '^18.3.0', '@types/react-dom': '^18.3.0', typescript: '7.1.2' }
+  for (const major of [18, 19]) {
+    const consumer = join(folder, 'react-' + major)
+    mkdirSync(consumer)
+    checkConsumer(consumer, archives, major)
+  }
+}
+
+function checkConsumer(folder, archives, major) {
+  const version = String(major)
+  const dependencies = {
+    react: version,
+    'react-dom': version,
+    '@types/react': version,
+    '@types/react-dom': version,
+    typescript: '7.1.2',
+  }
   for (const [name, path] of archives) dependencies['@neui-tools/' + name] = 'file:' + path
   const write = (name, data) => writeFileSync(join(folder, name), data)
   const run = (bin, ...args) => execFileSync(bin, args, { cwd: folder, stdio: 'inherit' })
   write('package.json', JSON.stringify({ private: true, type: 'module', dependencies }))
-  run('npm', 'install', '--ignore-scripts', '--no-fund', '--no-audit')
+  run('npm', 'install', '--strict-peer-deps', '--ignore-scripts', '--no-fund', '--no-audit')
   write('consumer.mts', `
     import { createElement } from 'react'
     import { renderToStaticMarkup } from 'react-dom/server'
