@@ -25,6 +25,7 @@ try {
   }
   await writeFile(join(consumer, 'package.json'), JSON.stringify({
     private: true,
+    devDependencies: { ajv: require('../package.json').devDependencies.ajv },
     dependencies: { '@neui-tools/json-schema': 'file:' + archive },
   }))
   execFileSync('npm', ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund'], {

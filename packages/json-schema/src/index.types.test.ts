@@ -28,3 +28,13 @@ if (typeof projected.model !== 'boolean') {
 projected.branches[0].path.push(1)
 // @ts-expect-error The active tree cannot contain a nested alternative.
 const unresolved: ResolvedSchema = { type: 'object', properties: { x: { anyOf: [true] } } }
+
+const repaired = traversal(validate).redefine({ enum: ['a', 'b'] })(42)
+if (repaired) {
+  const value: 'a' | 'b' = repaired.value
+  const active: ResolvedSchema = repaired.model
+  // @ts-expect-error The value follows the schema even for an invalid edit.
+  const number: number = repaired.value
+  // @ts-expect-error Branch decisions are immutable.
+  repaired.branches[0].decisions.push('else')
+}
