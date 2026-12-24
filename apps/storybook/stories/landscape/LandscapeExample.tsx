@@ -252,6 +252,7 @@ export function LandscapeShowcase() {
           <span className={`ls-word ${lettering}`}>landscape</span>
         </div>
         <canvas ref={canvas} aria-hidden="true" />
+        <progress aria-label="Preparing relief" />
       </div>
       <div className="ls-foot">
         <details>

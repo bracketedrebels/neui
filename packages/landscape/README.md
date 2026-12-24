@@ -32,7 +32,11 @@ Replace the previous React refs, contours, glyph registry, benchmark import, sty
 
 Vite injects the client into HTML by default. It uses a canvas with id `neui-landscape`, or appends a fixed viewport overlay with pointer events disabled. For your own canvas set its size, position, pointer behaviour and stacking in CSS. The drawing buffer follows its CSS rectangle and device pixel ratio. Set the scene properties on the root HTML element.
 
-For direct WebGL 2 rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
+Vite splits the renderers into asynchronous modules. The injected client and manual mounts use the same selection logic. On a secure origin, the client requests a WebGPU adapter and device before importing the WebGPU renderer. If unavailable, it checks WebGL 2 with floating-point render targets, then falls back to Canvas 2D with simpler lighting. A failed initialization can load a fallback chunk. Scenes share a device and compiled pipelines. The membrane solver still runs in workers.
+
+Mounting returns immediately. To show a loading indicator, set `auto: false`, supply your own status element and hide it in the first `onFrame` callback. Keep the content accessible if initialization fails. The reported renderer is `WebGPU`, `WebGL 2` or `CPU`.
+
+For direct GPU rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
 
 For separate scenes, SSR applications or a custom entry, switch off injection and mount from client code after the DOM exists. Pass a dedicated canvas aligned with each root, outside the tracked subtree. Call `invalidate()` after layout changes that do not resize a tracked node. Call `dispose()` on unmount.
 
@@ -144,7 +148,7 @@ Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path
 | spec / lift | 0.8 / 3px | highlight strength and lamp height relative to the relief (unitless values also denote CSS pixels) |
 | amp | 1 | grain amplitude in 8-bit levels, weighted by overlay opacity |
 
-For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments sit on their default walls. On WebGL 2 each filament ends at its own offset. The glow uses samples along the lit interval. The groove walls limit spill according to depth, width and filament offset. Tapering reduces both depth and light intensity without adding a light or boosting the glow at the tip. Overlapping supports share membrane tension and retain individual bevels and edge highlights. Set both `--ls-bevel: 0px` and `--ls-edge: 0%` to isolate the shared relief.
+For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments sit on their default walls. On WebGPU and WebGL 2 each filament ends at its own offset. The glow uses samples along the lit interval. The groove walls limit spill according to depth, width and filament offset. Tapering reduces both depth and light intensity without adding a light or boosting the glow at the tip. Overlapping supports share membrane tension and retain individual bevels and edge highlights. Set both `--ls-bevel: 0px` and `--ls-edge: 0%` to isolate the shared relief.
 
 ## Limits
 
