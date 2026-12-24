@@ -19,7 +19,7 @@ export async function testVersions(cli) {
         ? ['@other/unsafe', '@neui-tools/cli', '@neui-tools/new-one']
         : ['@neui-tools/new-one', '@neui-tools/unsupported', name]
       res.end(JSON.stringify({ total: 6, objects: names.map(name => ({ package: { name } })) }))
-    } else if (path === '/@neui-tools/new-one/latest' || path === '/' + name + '/latest') {
+    } else if (['/@neui-tools/new-one/latest', '/@neui-tools/cli/latest', '/' + name + '/latest'].includes(path)) {
       res.end(JSON.stringify({ ...manifests['2.0.0'], name: path.slice(1, -7) }))
     } else if (path === '/@neui-tools/unsupported/latest') {
       res.end(JSON.stringify({ name: '@neui-tools/unsupported', version: '1.0.0' }))
@@ -55,7 +55,10 @@ export async function testVersions(cli) {
     assert.equal((await run('list')).stdout, 'leaving\nnew-one\n')
     assert.equal((await run('readme', 'new-one')).stdout, '# New utility\n')
     await assert.rejects(run('readme', '../other'), /Expected a utility name/)
-    await assert.rejects(add('cli'), /Expected name/)
+    for (const spec of ['cli', 'cli@latest', 'cli@0.4.1', '@neui-tools/cli']) {
+      await assert.rejects(add(spec), /Expected name/)
+    }
+    await assert.rejects(run('readme', 'cli'), /Expected a utility name/)
     await assert.rejects(add('leaving@0.1.0'), /no supported neui.install/)
     assert.equal(readFileSync(join(app, 'package.json'), 'utf8'), '{"name":"consumer","private":true}')
     await add('leaving@1.0.0')

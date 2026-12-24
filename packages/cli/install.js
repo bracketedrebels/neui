@@ -83,6 +83,7 @@ export function install(args, appManifest) {
 }
 
 const scope = '@neui-tools/'
+// Never treat the legacy scoped installer as an application utility, even if its metadata changes.
 const validName = short => typeof short === 'string' && short !== 'cli' && /^[a-z0-9][a-z0-9._-]*$/.test(short)
 function registryUrl() {
   const scoped = npm(['config', 'get', '@neui-tools:registry', '--workspaces=false'], true).trim()

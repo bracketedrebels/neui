@@ -11,13 +11,20 @@ npx neuicli add icons icons-iconify
 npx neuicli add icon-transition-dissolve icon-transition-shift
 ```
 
-Run `npx neuicli list` to print one package name per line, even outside a project. Use `add morph@latest` to update an existing dependency to the version tagged latest on npm. You can combine several explicit updates in one command.
+Use these commands from any directory with Node.js 24+ and npm.
 
-For Bash completion, define a shortcut in your shell. This reads the list once and leaves completion for other npx commands unchanged.
+```sh
+npx neuicli list
+npx neuicli readme morph
+```
+
+`list` discovers @neui-tools packages and checks their latest installation metadata. The legacy `@neui-tools/cli` installer is excluded from discovery, completion, `add` and `readme`. Use `readme` for raw Markdown from npm. To bypass indexing delays, run `add morph` directly. Use `add morph@latest` to update an installed version.
+
+For Bash, load the names once per shell. Repeat the second line to refresh completion.
 
 ```bash
-neui() { npx neuicli "$@"; }
-complete -W "add list $(neui list)" neui
+neuicli() { npx neuicli "$@"; }
+complete -W "add list readme $(neuicli list)" neuicli
 ```
 
 Names can be combined in any order. npm installs i18n as a development dependency and the other utilities as application dependencies. In an npm workspace, run the command in the application directory so npm updates its manifest and the root lockfile.

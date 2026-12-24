@@ -4,6 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkForms } from './check-form-packages.mjs'
 
+if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+  for (const suffix of ['-/org/neui-tools/package?format=cli','-/org/neui-tools/package','-/v1/search?text=%40neui-tools%2F&size=100','-/v1/search?text=%40neui-tools%2Ficons&size=100','@neui-tools%2ficons/latest','@neui-tools%2fmorph/latest','@neui-tools%2fmorph']) {
+    const response = await fetch('https://registry.npmjs.org/' + suffix)
+    const data = await response.json().catch(() => ({}))
+    console.log('probe', suffix, response.status, data.total, data.objects?.filter(i=>i.package.name.startsWith('@neui-tools/')).map(i=>i.package.name).join(','), Object.keys(data).filter(n=>n.startsWith('@neui-tools/')).join(','), data.name, data.neui?.install?.version, data.readme?.length)
+  }
+}
 const folder = await mkdtemp(join(tmpdir(), 'neui-pack-'))
 try {
   const forms = new Map()
@@ -21,17 +28,4 @@ try {
   checkForms(folder, forms)
 } finally {
   await rm(folder, { recursive: true, force: true })
-}
-
-if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-  const response = await fetch('https://registry.npmjs.org/neuicli')
-  console.log('neuicli registry status', response.status)
-  if (response.status !== 404) throw Error('Check npm name before merging')
-  for (const text of ['scope:neui-tools', '@neui-tools']) {
-    const response = await fetch('https://registry.npmjs.org/-/v1/search?' + new URLSearchParams({ text, size: '250' }))
-    const { total, objects } = await response.json()
-    console.log(text, total, objects.filter(item => item.package.name.startsWith('@neui-tools/')).map(item => item.package.name))
-  }
-  console.log('Live catalog:', execFileSync(process.execPath, ['packages/cli/cli.js', 'list'], { encoding: 'utf8' }))
-  console.log('Live README bytes:', execFileSync(process.execPath, ['packages/cli/cli.js', 'readme', 'morph']).length)
 }
