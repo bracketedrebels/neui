@@ -19,18 +19,26 @@ test('anchors each submission to its own sample and updates the scroll range wit
     const sample = () => {
       const frame: FrameContext = { canvas, bounds: new DOMRect(8, -20, 300, 600), start: performance.now() }
       const origin = plugin.beforeMeasure!(frame, frame.bounds)!
-      expect(origin).toEqual({ left: 8, top: 0 })
+      expect(origin).toEqual({ left: 8, top: canvas.offsetTop })
       return () => plugin.afterRender!({ frame, origin, renderer: 'CPU', boxes: 1, ms: 1, reused: false })
     }
     const first = sample()
     source.scrollTop = 140
     first()
-    expect(animate).toHaveBeenCalledWith([{ translate: '0 80px' }, { translate: '0 -1520px' }], expect.objectContaining({ rangeEnd: '1600px' }))
+    expect(animate).toHaveBeenCalledWith([{ offset: 0, translate: '0 80px' }, { offset: 1, translate: '0 -1520px' }], expect.objectContaining({ rangeEnd: '1600px' }))
     source.scrollHeight += 120
     sample()()
     sample()()
-    expect(setKeyframes).toHaveBeenCalledExactlyOnceWith([{ translate: '0 140px' }, { translate: '0 -1580px' }])
+    expect(setKeyframes).toHaveBeenCalledExactlyOnceWith([{ offset: 0, translate: '0 140px' }, { offset: 1, translate: '0 -1580px' }])
     expect(animation.rangeEnd).toBe('1720px')
+    Object.defineProperty(canvas, 'offsetTop', { value: -96 })
+    sample()()
+    expect(setKeyframes).toHaveBeenLastCalledWith([
+      { offset: 0, translate: '0 96px' },
+      { offset: 44 / 1720, translate: '0 96px' },
+      { offset: 236 / 1720, translate: '0 -96px' },
+      { offset: 1, translate: '0 -96px' },
+    ])
     source.scrollHeight = source.clientHeight
     sample()()
     expect(cancel).toHaveBeenCalledTimes(1)

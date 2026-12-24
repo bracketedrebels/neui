@@ -72,3 +72,4 @@
   --neui-choice-height: 56px;
   --neui-choice-radius: 28px;
 }
+.digest-material.digest-bleed { --bleed: 96px; top: calc(-1 * var(--bleed)); height: calc(100% + 2 * var(--bleed)) }

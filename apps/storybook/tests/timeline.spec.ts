@@ -23,7 +23,7 @@ test('the last submitted canvas follows the document while the next animation ca
         scrollTo(0, y)
         await next()
         await next()
-        errors.push(Math.abs(first + el.getBoundingClientRect().top - field.getBoundingClientRect().top))
+        errors.push(Math.abs(first + el.getBoundingClientRect().top + 96 - field.getBoundingClientRect().top))
       }
       return errors
     } finally {
@@ -32,7 +32,7 @@ test('the last submitted canvas follows the document while the next animation ca
     }
   })
   expect(Math.max(...offsets)).toBeLessThan(1)
-  await expect.poll(() => canvas.evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(1)
+  await expect.poll(() => canvas.evaluate((el) => Math.abs(el.getBoundingClientRect().top + 96))).toBeLessThan(1)
   await page.locator('#projects footer button').first().press('Enter')
   await expect(page.locator('#projects .neui-catalog')).toHaveCSS('height', '8064px')
   await page.evaluate(() => scrollTo(0, 3200))
@@ -41,6 +41,36 @@ test('the last submitted canvas follows the document while the next animation ca
   await page.evaluate(() => scrollTo(0, 0))
   await page.locator('#projects input[type=search]').press('Escape')
   await expect.poll(() => canvas.evaluate((el) => el.getAnimations().length)).toBe(1)
+})
+
+test('a held frame covers both viewport edges through fast flings and reversals', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-kit--frame&viewMode=story')
+  const canvas = page.locator('canvas.digest-material')
+  await expect(page.locator('.neui-ridge > label')).toHaveCount(144)
+  await page.evaluate(() => scrollTo(0, 3200))
+  await expect.poll(() => canvas.evaluate(el =>
+    (el.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes().length)).toBe(4)
+  const positions = await canvas.evaluate(async el => {
+    const raf = window.requestAnimationFrame
+    const next = () => new Promise(resolve => raf.call(window, resolve))
+    const held: FrameRequestCallback[] = []
+    window.requestAnimationFrame = cb => held.push(cb)
+    try {
+      const results = []
+      for (const delta of [72, 350, -350, -72, 0]) {
+        scrollTo(0, 3200 + delta)
+        await next()
+        await next()
+        const rect = el.getBoundingClientRect()
+        results.push([Math.round(rect.top), Math.round(rect.bottom - innerHeight)])
+      }
+      return results
+    } finally {
+      window.requestAnimationFrame = raf
+      held.forEach(cb => raf.call(window, cb))
+    }
+  })
+  expect(positions).toEqual([[-168, 24], [-192, 0], [0, 192], [-24, 168], [-96, 96]])
 })
 
 test('browsers without ScrollTimeline retain the fixed canvas', async ({ page }) => {
@@ -78,13 +108,15 @@ test('a changing mobile scrollport preserves the caption baseline throughout the
       await expect.poll(() => canvas.evaluate(el => {
         const animation = el.getAnimations()[0]
         const effect = animation.effect as KeyframeEffect
-        const anchor = parseFloat(String(effect.getKeyframes()[0].translate).split(' ').at(-1)!)
+        const first = effect.getKeyframes().find(k => k.computedOffset > 0)!
+        const anchor = first.computedOffset * document.scrollingElement!.scrollHeight +
+          parseFloat(String(first.translate).split(' ').at(-1)!)
         const label = [...document.querySelectorAll('.neui-caption')].find(node => {
           const top = node.getBoundingClientRect().top
           return top > 0 && top < innerHeight
         })!
         const top = label.closest('.neui-ridge')!.getBoundingClientRect().top
-        const edge = top + el.getBoundingClientRect().top
+        const edge = top + el.getBoundingClientRect().top + 96
         return Math.max(Math.abs(anchor - scrollY), Math.abs(edge - label.getBoundingClientRect().bottom))
       }), { timeout: 10000 }).toBeLessThan(1)
     }

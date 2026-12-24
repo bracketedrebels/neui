@@ -148,11 +148,15 @@ function useScene() {
   useEffect(() => {
     const host = root.current!
     const unbind = mountKit(host.ownerDocument)
-    const binding = new URLSearchParams(location.search).get('timeline') === 'off' ? null : scrollTimeline(host)
-    const scene = mountLandscape(host, { canvas: canvas.current!, plugins: binding ? [binding] : [] })
+    const mode = new URLSearchParams(location.search).get('timeline')
+    const binding = mode === 'off' ? null : scrollTimeline(host)
+    const layer = canvas.current!
+    layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
+    const scene = mountLandscape(host, { canvas: layer, plugins: binding ? [binding] : [] })
     return () => {
       scene.dispose()
       binding?.dispose()
+      layer.classList.remove('digest-bleed')
       unbind()
     }
   }, [])

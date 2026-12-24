@@ -223,7 +223,9 @@ for (const backend of ['WebGL 2', 'CPU']) {
         copy.width = innerWidth
         copy.height = innerHeight
         const ctx = copy.getContext('2d')!
-        ctx.drawImage(document.querySelector<HTMLCanvasElement>('.digest-material')!, 0, 0, innerWidth, innerHeight)
+        const layer = document.querySelector<HTMLCanvasElement>('.digest-material')!
+        const bounds = layer.getBoundingClientRect()
+        ctx.drawImage(layer, bounds.left, bounds.top, bounds.width, bounds.height)
         return [rect.left, rect.right].every(x => {
           const pixels = ctx.getImageData(x - 4, row.top + row.height / 2, 8, 1).data
           return pixels.some((channel, i) => i % 4 === 0 && channel > 160 && pixels[i + 3] > 64)
