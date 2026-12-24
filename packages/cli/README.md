@@ -1,22 +1,22 @@
-# @neui-tools/cli
+# Install and configure utilities
 
 From a Vite application with a local package.json, using Node.js 24+ and npm:
 
 ```sh
-npx @neui-tools/cli add i18n
-npx @neui-tools/cli add morph morph-branching json-schema
-npx @neui-tools/cli add leaving landscape focus-tracker
-npx @neui-tools/cli add icons
-npx @neui-tools/cli add icons icons-iconify
-npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
+npx neuicli add i18n
+npx neuicli add morph morph-branching json-schema
+npx neuicli add leaving landscape focus-tracker
+npx neuicli add icons
+npx neuicli add icons icons-iconify
+npx neuicli add icon-transition-dissolve icon-transition-shift
 ```
 
-Run `npx @neui-tools/cli list` to print one package name per line, even outside a project. Use `add morph@latest` to update an existing dependency to the version tagged latest on npm. You can combine several explicit updates in one command.
+Run `npx neuicli list` to print one package name per line, even outside a project. Use `add morph@latest` to update an existing dependency to the version tagged latest on npm. You can combine several explicit updates in one command.
 
 For Bash completion, define a shortcut in your shell. This reads the list once and leaves completion for other npx commands unchanged.
 
 ```bash
-neui() { npx @neui-tools/cli "$@"; }
+neui() { npx neuicli "$@"; }
 complete -W "add list $(neui list)" neui
 ```
 

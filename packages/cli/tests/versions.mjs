@@ -13,7 +13,19 @@ export async function testVersions(cli) {
   const manifests = {}, archives = {}
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url)
-    if (path === '/' + name) {
+    if (path.startsWith('/-/v1/search?')) {
+      const query = new URL(req.url, 'http://localhost').searchParams
+      const names = query.get('from') === '0'
+        ? ['@other/unsafe', '@neui-tools/cli', '@neui-tools/new-one']
+        : ['@neui-tools/new-one', '@neui-tools/unsupported', name]
+      res.end(JSON.stringify({ total: 6, objects: names.map(name => ({ package: { name } })) }))
+    } else if (path === '/@neui-tools/new-one/latest' || path === '/' + name + '/latest') {
+      res.end(JSON.stringify({ ...manifests['2.0.0'], name: path.slice(1, -7) }))
+    } else if (path === '/@neui-tools/unsupported/latest') {
+      res.end(JSON.stringify({ name: '@neui-tools/unsupported', version: '1.0.0' }))
+    } else if (path === '/@neui-tools/new-one') {
+      res.end(JSON.stringify({ name: '@neui-tools/new-one', readme: '# New utility\n' }))
+    } else if (path === '/' + name) {
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ name, 'dist-tags': { latest: '2.0.0' }, versions: manifests }))
     } else if (archives[path]) res.end(archives[path])
@@ -36,9 +48,14 @@ export async function testVersions(cli) {
       archives[path] = readFileSync(join(root, tar.filename))
       manifests[version] = { ...manifest, dist: { tarball: registry + path, integrity: tar.integrity, shasum: tar.shasum } }
     }
-    const add = (...args) => promisify(execFile)(process.execPath, [cli, 'add', ...args], {
+    const run = (...args) => promisify(execFile)(process.execPath, [cli, ...args], {
       cwd: app, env: { ...process.env, npm_config_registry: registry, npm_config_audit: 'false', npm_config_cache: join(root, 'cache') },
     })
+    const add = (...args) => run('add', ...args)
+    assert.equal((await run('list')).stdout, 'leaving\nnew-one\n')
+    assert.equal((await run('readme', 'new-one')).stdout, '# New utility\n')
+    await assert.rejects(run('readme', '../other'), /Expected a utility name/)
+    await assert.rejects(add('cli'), /Expected name/)
     await assert.rejects(add('leaving@0.1.0'), /no supported neui.install/)
     assert.equal(readFileSync(join(app, 'package.json'), 'utf8'), '{"name":"consumer","private":true}')
     await add('leaving@1.0.0')

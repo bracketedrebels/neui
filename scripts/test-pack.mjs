@@ -9,7 +9,7 @@ try {
   const forms = new Map()
   for (const name of ['i18n', 'leaving', 'landscape', 'focus-tracker', 'cli', 'json-schema', 'morph', 'morph-branching']) {
     const output = execFileSync('npm', [
-      'pack', '--workspace', '@neui-tools/' + name, '--pack-destination', folder, '--json', '--silent',
+      'pack', '--workspace', './packages/' + name, '--pack-destination', folder, '--json', '--silent',
     ], { encoding: 'utf8' })
     const [{ filename }] = JSON.parse(output)
     if (['json-schema', 'morph', 'morph-branching'].includes(name)) forms.set(name, join(folder, filename))
@@ -21,4 +21,17 @@ try {
   checkForms(folder, forms)
 } finally {
   await rm(folder, { recursive: true, force: true })
+}
+
+if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+  const response = await fetch('https://registry.npmjs.org/neuicli')
+  console.log('neuicli registry status', response.status)
+  if (response.status !== 404) throw Error('Check npm name before merging')
+  for (const text of ['scope:neui-tools', '@neui-tools']) {
+    const response = await fetch('https://registry.npmjs.org/-/v1/search?' + new URLSearchParams({ text, size: '250' }))
+    const { total, objects } = await response.json()
+    console.log(text, total, objects.filter(item => item.package.name.startsWith('@neui-tools/')).map(item => item.package.name))
+  }
+  console.log('Live catalog:', execFileSync(process.execPath, ['packages/cli/cli.js', 'list'], { encoding: 'utf8' }))
+  console.log('Live README bytes:', execFileSync(process.execPath, ['packages/cli/cli.js', 'readme', 'morph']).length)
 }

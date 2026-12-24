@@ -6,17 +6,52 @@ import semver from 'semver'
 import ts from 'typescript'
 import { app, read } from './config.js'
 
-export const available = ['i18n', 'leaving', 'landscape', 'focus-tracker', 'icons', 'icon-transition-shift', 'icon-transition-dissolve', 'icons-iconify',
-  'json-schema', 'morph', 'morph-branching']
+export async function list() {
+  const registry = registryUrl()
+  const names = new Set()
+  for (let from = 0; ; ) {
+    const query = new URLSearchParams({ text: 'scope:neui-tools', size: '250', from: String(from) })
+    const { objects, total } = await request(registry, '-/v1/search?' + query)
+    if (!Array.isArray(objects) || !Number.isInteger(total)) throw Error('Invalid npm search response')
+    for (const { package: pkg } of objects) {
+      if (pkg?.name?.startsWith(scope) && validName(pkg.name.slice(scope.length))) names.add(pkg.name)
+    }
+    from += objects.length
+    if (!objects.length || from >= total) break
+  }
+  const available = []
+  const pending = [...names]
+  async function check() {
+    while (pending.length) {
+      const name = pending.pop()
+      const manifest = await request(registry, name.replace('/', '%2f') + '/latest')
+      if (!manifest) continue
+      try { strategy(manifest, name) } catch { continue }
+      available.push(name.slice(scope.length))
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, names.size) }, check))
+  return available.sort()
+}
+
+export async function readme(short) {
+  if (!validName(short)) throw Error('Expected a utility name. Run list for available packages.')
+  const name = scope + short
+  const pkg = await request(registryUrl(), name.replace('/', '%2f'))
+  if (pkg?.name !== name || typeof pkg.readme !== 'string' || !pkg.readme.trim() || pkg.readme === 'ERROR: No README data found!') {
+    throw Error('No README available on npm for ' + name)
+  }
+  return pkg.readme
+}
 
 export function install(args, appManifest) {
   const requests = new Map()
   for (const arg of args) {
     const [short, version, ...extra] = arg.split('@')
-    if (!available.includes(short) || extra.length || (version !== undefined && version !== 'latest' && (!semver.valid(version) || semver.valid(version) !== version))) {
-      throw Error('Expected one of ' + available.join(', ') + ', optionally followed by @ and an exact version or latest.')
+    if (!validName(short) || extra.length || (version !== undefined && version !== 'latest' && (!semver.valid(version) || semver.valid(version) !== version))) {
+      throw Error('Expected name, name@version or name@latest. Run list for available packages.')
     }
-    const name = '@neui-tools/' + short
+    const name = scope + short
     if (requests.has(name) && requests.get(name) !== version) throw Error('Conflicting versions for ' + name)
     requests.set(name, version)
   }
@@ -45,6 +80,21 @@ export function install(args, appManifest) {
     if (actual?.version !== plan.version || !isDeepStrictEqual(plan.spec, strategy(actual, plan.name))) throw Error('Installed manifest differs from the installation plan for ' + plan.name)
     return plan.spec
   })
+}
+
+const scope = '@neui-tools/'
+const validName = short => typeof short === 'string' && short !== 'cli' && /^[a-z0-9][a-z0-9._-]*$/.test(short)
+function registryUrl() {
+  const scoped = npm(['config', 'get', '@neui-tools:registry', '--workspaces=false'], true).trim()
+  const registry = scoped && scoped !== 'undefined' ? scoped : npm(['config', 'get', 'registry', '--workspaces=false'], true).trim()
+  return registry.replace(/\/?$/, '/')
+}
+
+async function request(registry, path) {
+  const response = await fetch(new URL(path, registry), { signal: AbortSignal.timeout(15000) })
+  if (response.status === 404 && !path.startsWith('-/')) return
+  if (!response.ok) throw Error('npm registry returned HTTP ' + response.status)
+  return response.json()
 }
 
 // Earlier releases of these runtime libraries shipped without installation metadata.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { available, install } from './install.js'
+import { install, list, readme } from './install.js'
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { createRequire } from 'node:module'
@@ -85,13 +85,14 @@ function setupCss(operations, shared, edits, manual) {
   if (missing.length) edits.set(file, css.toString())
 }
 
-function main() {
+async function main() {
   const [command, ...args] = process.argv.slice(2)
-  const usage = 'Usage: neui list | neui add <name>[@version|@latest] [...]\nPackages: ' + available.join(', ')
+  const usage = 'Usage: neuicli list | neuicli readme <name> | neuicli add <name>[@version|@latest] [...]'
   if (command === '--help' || command === '-h' || (command === 'add' && args[0] === '--help')) {
     return console.log(usage)
   }
-  if (command === 'list' && !args.length) return console.log(available.join('\n'))
+  if (command === 'list' && !args.length) return console.log((await list()).join('\n'))
+  if (command === 'readme' && args.length === 1) return process.stdout.write(await readme(args[0]))
   if (command !== 'add' || !args.length) throw Error(usage)
   if (!existsSync('package.json') || !owned('package.json')) throw Error('Run this command in the application folder containing its package.json.')
   const manifest = JSON.parse(read('package.json'))
@@ -106,4 +107,4 @@ function main() {
   for (const message of manual) console.warn('Manual setup:', message)
 }
 
-try { main() } catch (error) { console.error(error.message); process.exitCode = 1 }
+try { await main() } catch (error) { console.error(error.message); process.exitCode = 1 }
