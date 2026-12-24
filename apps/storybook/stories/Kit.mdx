@@ -57,12 +57,12 @@ const { selection, choose } = useChoice({
 
 [Compare the same form without compensation](./iframe.html?id=utilities-kit--form&viewMode=story&timeline=off)
 
-Place one fixed canvas outside the observed root and reserve its CSS `translate` for the plugin. Each pixel of document scroll moves the last image one pixel, including when mobile browser controls resize the viewport.
+Place one fixed canvas outside the observed root and reserve its CSS `translate` for the plugin. Within the available margins, each pixel of document scroll moves the last image one pixel. Anchor the canvas at the top only. Size it for the large viewport so hiding the mobile browser toolbar can reveal already rendered pixels without resizing the bitmap.
 
 For fast flings, extend the canvas equally above and below the viewport. The plugin reads the fixed canvas's untransformed top offset. Once the image has moved by that distance, it waits for the next submission. This keeps both edges covered but can briefly leave the image behind the content. Larger margins cost more pixels per frame.
 
 ```css
-canvas.material { position: fixed; left: 0; width: 100%; top: -96px; height: calc(100% + 192px); pointer-events: none }
+canvas.material { position: fixed; left: 0; width: 100%; top: -96px; height: calc(100lvh + 192px); pointer-events: none }
 ```
 
 With `top: 0; height: 100%`, translation remains unrestricted and a fast swipe can expose an unpainted strip.

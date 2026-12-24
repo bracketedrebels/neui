@@ -50,6 +50,14 @@ test('a held frame covers both viewport edges through fast flings and reversals'
   await page.evaluate(() => scrollTo(0, 3200))
   await expect.poll(() => canvas.evaluate(el =>
     (el.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes().length)).toBe(4)
+  // Simulate a fixed containing block still sized for a visible 56px toolbar
+  // while the browser is already displaying the full viewport.
+  await canvas.evaluate(el => {
+    const block = document.createElement('div')
+    block.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:calc(100% - 56px);transform:translateZ(0)'
+    el.before(block)
+    block.append(el)
+  })
   const positions = await canvas.evaluate(async el => {
     const raf = window.requestAnimationFrame
     const next = () => new Promise(resolve => raf.call(window, resolve))
@@ -59,8 +67,8 @@ test('a held frame covers both viewport edges through fast flings and reversals'
       const results = []
       for (const delta of [72, 350, -350, -72, 0]) {
         scrollTo(0, 3200 + delta)
-        await next()
-        await next()
+        // Let the compositor sample the new scroll position while rendering is held.
+        for (let i = 0; i < 4; i++) await next()
         const rect = el.getBoundingClientRect()
         results.push([Math.round(rect.top), Math.round(rect.bottom - innerHeight)])
       }

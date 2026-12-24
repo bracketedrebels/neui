@@ -65,11 +65,17 @@
 .digest-projects { max-width: 652px; margin: auto; padding: 28px 16px 48px }
 .digest-projects h1 { margin: 0 0 22px; font-size: 26px; font-weight: 500; letter-spacing: -.025em }
 
-.digest-material { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none }
+.digest-material { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none }
 
 /* Keep the 144-row demo within the current renderer's contour length limit. */
 .digest :is(#projects, .digest-projects) {
   --neui-choice-height: 56px;
   --neui-choice-radius: 28px;
 }
-.digest-material.digest-bleed { --bleed: 96px; top: calc(-1 * var(--bleed)); height: calc(100% + 2 * var(--bleed)) }
+/* The browser can expose the area behind its toolbar before the next layout. */
+.digest-material.digest-bleed {
+  --bleed: 96px;
+  top: calc(-1 * var(--bleed));
+  height: calc(100vh + 2 * var(--bleed));
+  height: calc(100lvh + 2 * var(--bleed));
+}
