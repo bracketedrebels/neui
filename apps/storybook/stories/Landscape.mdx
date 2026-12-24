@@ -54,6 +54,20 @@ The application owns the service worker. Precaching every JavaScript file downlo
 
 Test after the service worker takes control. Load a scene online, switch to offline mode and reload. Repeat after an update to catch missing chunks. See [Workbox precaching](https://developer.chrome.com/docs/workbox/modules/workbox-precaching) and [runtime caching](https://developer.chrome.com/docs/workbox/caching-resources-during-runtime).
 
+## Motion benchmark
+
+[Open the motion benchmark](./iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Five switches isolate different workloads.
+
+- **Travel** moves the figures. A translation changes the field and the positions in the distance atlas. SVG contours reuse local samples across transforms until the effective path data changes.
+- **Shape** stretches and compresses the contours around their centres.
+- **Elevation** changes the height or depth of each figure.
+- **Orbit** moves the lamps along the contours.
+- **Power** changes lamp brightness while keeping the pair’s total power constant.
+
+Choose **All off** and **Replay seed** for a static redraw baseline. Enable one switch at a time and replay at the same viewport, element count and preset. The initial pose stays the same. **Run 10 s** generates a new seed. Compare **Auto** with **WebGL 2** only if the active renderers differ.
+
+After one second of warm-up, Page FPS counts animation callbacks and Scene FPS counts every submitted frame, including frames that reuse the solved surface. Field reuse shows the share of those submissions that skipped a new solve. Engine avg includes the wait for workers up to submission. Frame p95 measures the interval between submissions. These figures do not measure GPU execution time.
+
 ## Geometry from the DOM
 
 The `ls` marker opts an element into tracking. The default source follows the element box or an SVG path. Set `--ls-source: text` on a single line of direct text. For outlines use `surface`. For a single stroke use `skeleton`. Text uses the bundled Ubuntu Sans Thin face. Match it in CSS and set text colour to transparent if only the relief should show.
@@ -188,7 +202,7 @@ Set `auto: false` on the Vite plugin. Keep the canvas outside the observed root 
 
 Mounting returns immediately. To show a loading indicator, set `auto: false`, supply your own status element and hide it in the first `onFrame` callback. Keep the content accessible if initialization fails. The reported renderer is `WebGPU`, `WebGL 2` or `CPU`.
 
-For direct GPU rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. To inspect pixels after mounting, draw the canvas onto a separate 2D canvas.
+For direct GPU rendering, give each scene a dedicated canvas and let the renderer acquire its context. If you already opened a 2D context, the renderer keeps it and copies the frame into it. For a magnifier or snapshot, call `drawImage` on a separate 2D canvas inside `onFrame`. Waiting for another animation frame can yield transparent pixels after WebGPU presents the image. When the crop moves or resizes, call `scene.invalidate()` to request a fresh frame.
 
 ```js
 import { mountLandscape } from '@neui-tools/landscape'
