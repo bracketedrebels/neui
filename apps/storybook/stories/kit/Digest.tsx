@@ -3,6 +3,7 @@ import { mountLandscape } from '@neui-tools/landscape'
 import { mountKit, scrollTimeline } from '@neui-tools/kit/dom'
 import { calendarDraft } from '@neui-tools/kit'
 import type { CalendarRangeDraft, Option } from '@neui-tools/kit'
+import { stickyContour } from './sticky.js'
 import { Icon, Pill, Reveal } from './primitives.js'
 import { CalendarField, CalendarRangeField } from './calendar/fields.js'
 import { ChoicePicker, OptionRow, RadioField } from './choice/picker.js'
@@ -142,7 +143,37 @@ export function Bare() {
   <canvas className="digest-material" ref={canvas} aria-hidden="true" /></>
 }
 
-function useScene() {
+/** Native sticky ends, with the three application-owned outlines cut before solving. */
+export function StickyProjects() {
+  const { root, canvas } = useScene(true)
+  const [selected, setSelected] = useState(['0-0', '1-1'])
+  const [query, search] = useState('')
+  const filtered = projects.filter(([, title]) => title.toLowerCase().includes(query.trim().toLowerCase()))
+  const toggle = (id: string) => setSelected(keys => keys.includes(id) ? keys.filter(k => k !== id) : [...keys, id])
+  return <><main className="neui-surface digest" ref={root} lang="ru" data-theme="dark">
+    <div className="digest-projects digest-experiment">
+      <h1>Сводка</h1>
+      <section className="neui-ridge digest-sticky" aria-labelledby="sticky-title">
+        <header className="ls">
+          <label id="sticky-title" htmlFor="sticky-search">Проекты в сводке</label>
+          <input id="sticky-search" type="search" value={query} placeholder="Поиск проектов"
+            onChange={event => search(event.currentTarget.value)} />
+        </header>
+        {filtered.map(option => <OptionRow key={option[0]} option={option} multiple
+          selected={selected.includes(option[0])} onChoose={toggle} />)}
+        {!filtered.length && <p>Проектов не найдено</p>}
+        <footer className="ls">
+          <button type="button" className="neui-pill" disabled={!selected.length}
+            onClick={() => setSelected([])}>Сбросить</button>
+          <output>Выбрано {selected.length} из {projects.length}</output>
+        </footer>
+      </section>
+    </div>
+  </main>
+  <canvas className="digest-material" ref={canvas} aria-hidden="true" /></>
+}
+
+function useScene(sticky = false) {
   const root = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -150,18 +181,19 @@ function useScene() {
     const unbind = mountKit(host.ownerDocument)
     const mode = new URLSearchParams(location.search).get('timeline')
     const nativeScroll = mode !== 'fixed' && mode !== 'bare'
-    const binding = mode === 'off' ? null : scrollTimeline(host, nativeScroll ? 'document' : 'fixed')
+    const binding = sticky || mode === 'off' ? null : scrollTimeline(host, nativeScroll ? 'document' : 'fixed')
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const scene = mountLandscape(host, { canvas: layer, plugins: binding ? [binding] : [] })
+    const plugins = sticky ? [stickyContour(host.querySelector<HTMLElement>('.digest-sticky')!)] : binding ? [binding] : []
+    const scene = mountLandscape(host, { canvas: layer, plugins })
     return () => {
       scene.dispose()
       binding?.dispose()
       layer.classList.remove('digest-bleed', 'digest-document')
       unbind()
     }
-  }, [])
+  }, [sticky])
   return { root, canvas }
 }
 
