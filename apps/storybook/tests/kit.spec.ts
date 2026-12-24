@@ -252,14 +252,16 @@ test('the focused footer and its light move together while the mobile toolbar ch
   const overlay = page.locator('[data-neui-landscape-auto]')
   if (!await page.evaluate(() => CSS.supports('position-anchor', '--ls-focus'))) return
   await expect(overlay).toHaveCSS('position-anchor', '--ls-focus')
-  const snapshot = await overlay.boundingBox()
   await pause()
+  const snapshot = (await overlay.boundingBox())!
   for (const height of [898, 820, 844]) {
     await page.setViewportSize({ width: 390, height })
-    const box = (await overlay.boundingBox())!
-    expect(box.height).toBe(snapshot!.height)
-    expect(box.y - snapshot!.y).toBeCloseTo(height - 844)
+    // The resize command can resolve before Chromium presents the new size.
+    // Inspect the composited pixels first, with JS frames still suspended.
     await checkFramePixels(field, { lamps: true })
+    const box = (await overlay.boundingBox())!
+    expect(box.height).toBe(snapshot.height)
+    expect(box.y - snapshot.y).toBeCloseTo(height - 844)
   }
 })
 
