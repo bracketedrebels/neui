@@ -82,6 +82,39 @@ Each `BranchPoint` groups the decisions at one location in traversal order. The 
 
 Keep the original schema for validation, inserting items or switching branches. Project again after changing the value. The traversal does not dereference `$ref` or expand other validation keywords such as `patternProperties`, `additionalProperties`, `contains` or `not`. An unmatched alternative at a visited location throws just as it does in `resolve`.
 
+## Inspect an object discriminator
+
+Use `hoist` to discover the possible values of a shared property before selecting a branch. It works without a validator. Pass the original schema to validation and traversal.
+
+```ts
+const delivery = {
+  oneOf: [
+    {
+      type: 'object', title: 'Local file',
+      properties: { kind: { const: 'file' }, path: { type: 'string' } },
+      required: ['kind', 'path'],
+    },
+    {
+      type: 'object', title: 'Remote host',
+      properties: { kind: { const: 'host' }, port: { type: 'integer', default: 443 } },
+      required: ['kind', 'port'],
+    },
+  ],
+} as const satisfies Draft7Schema
+
+const lookup = hoist(delivery)
+const tag = lookup(delivery)
+if (tag) {
+  // tag.key is 'kind' and tag.field.enum is ['file', 'host']
+  const title = tag.titles.get('host') // 'Remote host'
+  const target = tag.targets.get('host') // original constraints with oneOf narrowed to the host branch
+}
+```
+
+The lookup returns a `Discriminator` or `undefined`. It inspects object alternatives in `oneOf` and chooses the first property in the first branch that is required throughout and has distinct scalar constants. The parent can supply the requirement. The lookup skips read-only tags, fixed or forbidden parent properties and parent enumerations that exclude a tag. It keeps `false`, `0`, `'0'` and `null` distinct. It does not infer a discriminator from `anyOf`, resolve references or check whether every target is satisfiable.
+
+The field inherits the parent title and description unless the property overrides them. Its enumeration follows branch order. Only titled branches contribute to `titles`. The lookup preserves the input schema, including the original constants. Treat inputs and results as immutable. Each lookup caches results by schema identity. Use `hoist()` for lazy discovery or pass a root to prime the cache. Either form accepts new nodes later.
+
 ## Repair an edit after a branch change
 
 Use `redefine` when an edit selects a different branch while some fields still belong to the previous one. Pass the original schema and the proposed data. Check for `undefined` before committing a change.
