@@ -22,6 +22,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-i18next": "18.0.3",
+    "rxjs": "7.8.2",
     "@neui-tools/icons": "*",
     "@neui-tools/icon-transition-dissolve": "*",
     "@neui-tools/icon-transition-shift": "*"

@@ -28,6 +28,43 @@ The CLI installs the dependency, registers `neuiLandscape()` and imports `@neui-
 
 Replace the previous React refs, contours, glyph registry, benchmark import, styles.css, Vite flags and `--neui-*` settings. There are no compatibility aliases. Move the actual DOM element to position a support. Use `ls` on an element or SVG path and two numbered lamp groups on the same node. The page supplies the base colours. Landscape draws transparent relief and lighting.
 
+## Frame pipeline in 3.0
+
+Existing 2.x CSS, Vite modifiers, manual mounts and `onFrame` still work. The CPU pipeline now uses RxJS 7.8.2. For custom operators, declare RxJS in your application and pass an ordered `plugins` array to a manual mount with Vite injection disabled. Keep CSS gaps in the Vite configuration.
+
+[Try the frame pipeline](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--frame-pipeline&viewMode=story)
+
+| Phase | Contract |
+| --- | --- |
+| `beforeMeasure` | Read the frame context synchronously. Return an origin in viewport CSS pixels or keep the current one by returning undefined. |
+| `afterMeasure` | Transform the scene before solving. Preserve the frame, support order and elements. Adjust elevations or normalized gap intervals on the original arc. Split a wrapping cut at 1. |
+| `afterSolve` | Transform a working copy of the CPU height tiles before lighting. Keep tile order and dimensions. Samples are row-major. Grid coordinates times step give CSS pixels. A groove-only scene can have no tiles. |
+| `afterRender` | Run synchronously after submission and before the frame observer. GPU work may still be in flight. |
+
+```ts
+import { map, tap } from 'rxjs'
+
+const plugin: LandscapePlugin = {
+  afterMeasure: map(scene => ({
+    ...scene,
+    supports: scene.supports.map(s => ({ ...s, elevation: s.elevation * 1.2 })),
+  })),
+  afterSolve: tap(({ fields }) => {
+    for (const { heights } of fields) {
+      for (let i = 0; i < heights.length; i++) heights[i] *= 0.8
+    }
+  }),
+}
+
+const scene = mountLandscape(root, { canvas, plugins: [plugin] })
+```
+
+Import the mount function and the `LandscapePlugin` type from the public entry point. Hooks run in registration order within each phase. Use the same `frame` object as a WeakMap key for values shared across phases.
+
+Each middle operator receives a stream containing one scene and completion. It may emit immediately or later. The first result wins. Empty completion or an error drops that attempt and reports a console error. An operator that never emits blocks subsequent frames until cancellation. Use a timeout for external work. Disposal and canvas replacement unsubscribe pending work. A promise already started may still finish.
+
+Only one frame runs at a time. Requests during a solve coalesce into one fresh measurement on the next animation tick. Call `invalidate()` after changing external inputs. Solver cache hits still run field operators on fresh copies. Without field operators, the renderer receives the original cached storage.
+
 ## Renderer selection and loading
 
 The Vite client and manual mounts use the same checks. The first usable option wins. The `renderer` value in `onFrame` identifies the active renderer.

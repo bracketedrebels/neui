@@ -1,5 +1,10 @@
 /** Resolve all enabled exclusions against the same source arc, before solving. */
 export function modify(g, read, modifiers) {
+  return exclude(g, exclusions(g, read, modifiers))
+}
+
+/** Read CSS cuts before any asynchronous operator. */
+export function exclusions(g, read, modifiers) {
   const ranges = []
   for (const { marker, at, len } of modifiers) {
     if (!g.el.classList.contains(marker)) continue
@@ -9,7 +14,7 @@ export function modify(g, read, modifiers) {
     ranges.push([start, Math.min(1, start + length)])
     if (g.closed && start + length > 1) ranges.push([0, start + length - 1])
   }
-  return exclude(g, ranges)
+  return ranges
 }
 
 /** Build the visible runs. Uncut segments and their source distances stay shared. */
