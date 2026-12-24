@@ -607,8 +607,12 @@ test('SVG transforms reuse local samples while attribute and CSS path edits resa
       const edited = await draw(() => path.setAttribute('d', 'M40 100 Q180 170 330 110'))
       const attribute = calls
       const styled = await draw(() => path.style.setProperty('d', 'path("M40 100 Q180 10 330 110")'))
+      const css = calls
+      await draw(() => path.style.setProperty('d', 'path("M40 100 Q180 10 330 110 M10 10 L80 10")'))
+      const appended = calls - css
+      await draw(() => path.style.setProperty('d', 'path("M40 100 Q180 10 330 110 M10 10 L120 10")'))
       return {
-        initial, transformed, attribute, css: calls,
+        initial, transformed, attribute, css, appended, stretched: calls - css - appended,
         moved: moved !== original, scaled: scaled !== moved, restored: restored === original,
         edited: edited !== original, styled: styled === original,
       }
@@ -620,5 +624,8 @@ test('SVG transforms reuse local samples while attribute and CSS path edits resa
   expect(result.transformed).toBe(result.initial)
   expect(result.attribute).toBeGreaterThan(result.transformed)
   expect(result.css).toBeGreaterThan(result.attribute)
+  // One endpoint per edited line. The unchanged quadratic keeps its samples.
+  expect(result.appended).toBe(1)
+  expect(result.stretched).toBe(1)
   expect(result).toMatchObject({ moved: true, scaled: true, restored: true, edited: true, styled: true })
 })

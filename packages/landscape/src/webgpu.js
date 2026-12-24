@@ -1,5 +1,5 @@
 import { sunVector } from 'virtual:landscape'
-import { margin, metadata, needsAtlas } from './atlas.js'
+import { margin, metadata, needsAtlas, rasterKey } from './atlas.js'
 import { screenGrid } from './grid.js'
 import { step } from './kernel.js'
 import { layout, sources } from './material.js'
@@ -105,7 +105,7 @@ function createScene(pipelines, context) {
   const { device, sampler } = pipelines
   const limit = device.limits.maxTextureDimension2D
   const resources = new Map()
-  let lastField, atlasKey, atlas, grid, lightKey, bounced, filtered
+  let lastField, atlasKey, curveKey, atlas, grid, lightKey, bounced, filtered
 
   function buffer(label, usage, data) {
     const size = typeof data === 'number' ? data : data.byteLength
@@ -176,13 +176,15 @@ function createScene(pipelines, context) {
 
     const sampled = items.filter(needsAtlas)
     const key = JSON.stringify([W, H, w, h, sampled.map(g => [g.geomKey, margin(g)])])
+    let raster = curveKey
     if (key !== atlasKey) {
       atlas = layout(sampled, W, w, h, limit, margin)
       grid = screenGrid(atlas.tiles, w, h, limit)
+      raster = rasterKey(sampled, atlas, W / w)
     }
     const { aw, ah, tiles } = atlas
     const curve = texture('curve', aw, ah, 'rgba32float')
-    if (key !== atlasKey && sampled.length) {
+    if (raster !== curveKey && sampled.length) {
       const depth = texture('depth', aw, ah, 'depth24plus')
       const scale = buffer('atlas', GPUBufferUsage.UNIFORM, new Float32Array([aw, ah, W / w, 0]))
       const segments = buffer('segments', GPUBufferUsage.VERTEX, packSegments(sampled, tiles))
@@ -201,6 +203,7 @@ function createScene(pipelines, context) {
       }
       pass.end()
     }
+    curveKey = raster
     atlasKey = key
     const { packed, indexed, rows } = metadata(items, atlas, grid, limit)
     const records = buffer('records', GPUBufferUsage.STORAGE, packed)

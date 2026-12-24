@@ -63,6 +63,10 @@ Import the mount function and the `LandscapePlugin` type from the public entry p
 
 Each middle operator receives a stream containing one scene and completion. It may emit immediately or later. The first result wins. Empty completion or an error drops that attempt and reports a console error. An operator that never emits blocks subsequent frames until cancellation. Use a timeout for external work. Disposal and canvas replacement unsubscribe pending work. A promise already started may still finish.
 
+During translation, local segment lengths and gap boundaries stay reusable. Resizing a border reuses sampled corners with unchanged radii. Editing one SVG subpath preserves samples for unchanged subpaths with the same starting coordinates. The GPU can reuse a distance atlas when every tile keeps its size, clipping, packing and subpixel alignment. Moving lights and changes in overlap still use current screen coordinates.
+
+WebGPU and WebGL 2 can also index small scenes by screen region. For two to eight atlas-backed contours, the renderer uses the index when it can skip at least half the contour checks across the grid. Dense small scenes keep the direct loop. This works automatically without extra markup or configuration.
+
 Only one frame runs at a time. Requests during a solve coalesce into one fresh measurement on the next animation tick. Call `invalidate()` after changing external inputs. Solver cache hits still run field operators on fresh copies. Without field operators, the renderer receives the original cached storage.
 
 ## Renderer selection and loading
@@ -195,6 +199,17 @@ All keys below take the `--ls-` prefix. Set support and lamp values directly on 
 | bevel / edge | 1.5px / 85% | rim extent and highlight strength |
 | end / shape | 0px / 0 | taper distance and profile from −3 to 3, positive reaches the plateau sooner |
 | end-scope | path | path uses the outermost tips, stroke uses each free tip and skips joins and loops |
+
+With `--ls-width: auto`, each side follows its own CSS border width. Each corner follows its horizontal and vertical radii, scaled together when they overlap. Width interpolates clockwise along the rounded corner by arc length. The existing `--ls-shape` controls both free ends and corner transitions. Zero is linear, positive approaches the next side sooner and negative holds the previous width longer. A square corner has no transition interval. An explicit `--ls-width` sets one band width for the entire path.
+
+```css
+.sample {
+  border: solid transparent;
+  border-width: 4px 16px 8px 0;
+  border-radius: 0 48px 24px 12px / 0 32px 16px 12px;
+  --ls-shape: 1;
+}
+```
 
 Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path length. Moves add no distance. A closed track wraps and an open track clips.
 

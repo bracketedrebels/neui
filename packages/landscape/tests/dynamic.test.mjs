@@ -32,3 +32,21 @@ test('screen cells preserve order, clip at viewport edges and fall back for dens
   assert.equal(screenGrid([tile], 64, 64, 1024), null)
   assert.equal(screenGrid(tiles, 1024, 1024, 16), null)
 })
+
+test('sparse scenes keep the index across the eight-to-nine boundary and dense small scenes skip it', () => {
+  const tiles = Array.from({ length: 9 }, (_, i) => ({ x: 0, y: i * 32, tw: 96, th: 32 }))
+  for (const count of [2, 4, 7, 8, 9]) {
+    const grid = screenGrid(tiles.slice(0, count), 96, 256, 1024)
+    assert.ok(grid)
+    for (let i = 0; i < 24; i++) {
+      const row = Math.floor(i / 3)
+      assert.equal(grid.data[i * 8], row < count ? row + 1 : 0)
+      assert.equal(grid.data[i * 8 + 1], 0)
+    }
+  }
+  const full = { x: 0, y: 0, tw: 96, th: 256 }
+  assert.equal(screenGrid(Array(8).fill(full), 96, 256, 1024), null)
+  assert.equal(screenGrid([full, tiles[0]], 96, 256, 1024), null)
+  assert.ok(screenGrid([full, { ...full, y: 300 }], 96, 256, 1024))
+  assert.equal(screenGrid(tiles.slice(0, 7), 96, 256, 5), null)
+})

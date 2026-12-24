@@ -45,6 +45,28 @@ export function sampleCubic(path, count, parts) {
   return true
 }
 
+// Only collapse a single straight run. Collinear controls can still reverse direction.
+export function straightPath(path, parts) {
+  const match = line.exec(path) || cubic.exec(path)
+  if (!match) return false
+  const coords = match.slice(1).map(Number)
+  const [x, y] = coords
+  const u = coords.at(-2), v = coords.at(-1)
+  const dx = u - x, dy = v - y
+  const length2 = dx * dx + dy * dy
+  if (!length2 || !Number.isFinite(length2)) return false
+  let prior = 0
+  for (let i = 2; i < coords.length - 2; i += 2) {
+    const a = coords[i] - x, b = coords[i + 1] - y
+    const t = a * dx + b * dy
+    if (a * dy !== b * dx || t < prior || t > length2) return false
+    prior = t
+  }
+  parts.push([x, y, u, v, false])
+  return true
+}
+
 // Canonical absolute M/C subpaths only. Native SVG handles all other syntax.
 const number = '(-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:e[+-]?[0-9]+)?)'
 const cubic = new RegExp('^M\\s*' + number + '\\s+' + number + '\\s*C\\s*' + Array(6).fill(number).join('\\s+') + '$')
+const line = new RegExp('^M\\s*' + number + '\\s+' + number + '\\s*L\\s*' + number + '\\s+' + number + '$')

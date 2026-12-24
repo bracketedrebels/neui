@@ -1,5 +1,5 @@
 import { strokes, breaks } from './rays.js'
-import { taper } from './profile.js'
+import { taper, widthAt } from './profile.js'
 import { raster, step } from './kernel.js'
 
 export function heights(fields, W, H) {
@@ -32,7 +32,7 @@ export function distances(items, W, H, w, h, limit, cache) {
   atlas.tiles.forEach((entry, index) => {
     const g = items[index],
       { x, y, tw, th, pad } = entry
-    const key = JSON.stringify([g.geomKey, pix, tw, th, x, y, pad])
+    const key = JSON.stringify([pix, tileIdentity(g, entry, pix)])
     let tile = cache.get(g.el)
     if (tile?.key !== key) {
       const local = g.segments.map(([a, b, ...rest]) => [a - x * pix, b - y * pix, ...rest])
@@ -45,6 +45,12 @@ export function distances(items, W, H, w, h, limit, cache) {
   })
   return atlas
 }
+// A distance tile is reusable only at the identical subpixel phase and clip.
+// Position-dependent lighting and solver keys still use world coordinates.
+export function tileIdentity(g, { x, y, tw, th, pad }, pix) {
+  return [g.shapeKey ?? g.geomKey, (g.tx ?? 0) - x * pix, (g.ty ?? 0) - y * pix, tw, th, pad]
+}
+
 export function padding(g) {
   return Math.ceil(g.width / 2 + Math.max(10, g.bevel, ...g.lamps.map((a) => Math.abs(a.offset) + 6)))
 }
@@ -93,8 +99,8 @@ export function sources(items, field) {
   const samples = []
   const { data, w, h } = field ?? {}
   for (const g of items)
-    for (const lamp of g.lamps) {
-      const { power, r, color, offset, soft } = lamp
+    for (const [index, lamp] of g.lamps.entries()) {
+      const { power, r, color, soft } = lamp
       if (!power) continue
       intervals(g, lamp, (j, s, weight, path) => {
         const [a, b, u, v, d, k] = g.segments[j],
@@ -103,6 +109,9 @@ export function sources(items, field) {
           y = b + v * t,
           nx = -v / d,
           ny = u / d
+        const width = widthAt(g, s)
+        if (!width) return
+        const offset = width === g.width ? lamp.offset : lamp.offset + (index ? 1 : -1) * (Math.max(0, width - lamp.w) - (g.width - lamp.w)) / 2
         const fade = taper(g, s, path),
           z = g.z * fade
         let energy = power * fade * weight
@@ -134,8 +143,8 @@ export function sources(items, field) {
           ...color,
           energy,
           soft,
-          clamp(-z / Math.max(1, g.width / 2)),
-          g.width / 2,
+          clamp(-z / Math.max(1, width / 2)),
+          width / 2,
           offset,
         )
       })
