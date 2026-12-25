@@ -484,3 +484,41 @@ test('frame samples the delivery footer after mixed scroll and viewport events',
     el.getBoundingClientRect().bottom - el.querySelector('footer')!.getBoundingClientRect().bottom,
   ))).toBeLessThan(1)
 })
+
+test('either sticky arc holds the submitted frame without a footer and releases in flow', async ({ page }) => {
+  await page.goto(url + '&timeline=edges')
+  const field = page.locator('#schedule .neui-ridge').first()
+  await expect(field).toHaveClass(/ls-sticky/)
+  await expect(field.locator('footer')).toHaveCount(0)
+  // Leave room on both sides so a neighbouring sticky field cannot pin the layer.
+  await field.evaluate(el => { el.style.marginBlock = '1000px' })
+  const layer = page.locator('.digest-material')
+  for (const top of [670, -30]) {
+    await field.evaluate((el, y) => scrollBy(0, el.getBoundingClientRect().top - y), top)
+    await expect(layer).toHaveClass(/digest-pinned/)
+    const offsets = await layer.evaluate(async el => {
+      const raf = window.requestAnimationFrame
+      const queued: FrameRequestCallback[] = []
+      const next = () => new Promise(resolve => raf.call(window, resolve))
+      await next()
+      const origin = el.getBoundingClientRect().top
+      window.requestAnimationFrame = cb => queued.push(cb)
+      try {
+        const deltas = []
+        for (const dy of [20, -20]) {
+          scrollBy(0, dy)
+          await next()
+          await next()
+          deltas.push(el.getBoundingClientRect().top - origin)
+        }
+        return deltas
+      } finally {
+        window.requestAnimationFrame = raf
+        queued.forEach(cb => raf.call(window, cb))
+      }
+    })
+    expect(offsets).toEqual([0, 0])
+    await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 240))
+    await expect(layer).not.toHaveClass(/digest-pinned/)
+  }
+})

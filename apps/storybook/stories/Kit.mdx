@@ -43,6 +43,7 @@ Compare the same gesture with the same canvas size, scroll timeline and overscan
 
 - [double](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1) draws each strip and its wall extension from the scene canvas.
 - [single](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1&timeline=single) extends the wall from the strip’s own last scanline.
+- [edges](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1&timeline=edges) pins the canvas whenever either contour edge sticks, including fields without footer buttons. As in Frame, moving neighbours update on the next scene submission. Compare both ends of “Как часто присылать сводку?”.
 - [frame](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1&timeline=frame) samples the visible viewport and footer heights before sticky geometry. The form pins one canvas while a sticky action footer holds the lower edge. Other contours then follow the next scene submission. Compare “Добавить шаг” while showing and hiding the browser toolbar.
 - [top](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1&timeline=top) compares the two project lists with Sync. Their sticky footers use the painted bottom coordinate measured from the top of the viewport. Toggle the browser toolbar while scrolling to check the gap beneath the buttons.
 - [sync](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1&timeline=sync) uses one scene without strip copies. Toolbar and keyboard changes update native sticky controls when the matching scene is submitted. Controls can briefly wait for that frame.

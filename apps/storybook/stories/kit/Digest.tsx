@@ -195,13 +195,14 @@ function useScene(sticky = false) {
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const framed = mode === 'frame' && !!binding?.beforeMeasure
+    const framed = (mode === 'frame' || mode === 'edges') && !!binding?.beforeMeasure
     const sync = (framed || mode === 'sync' || mode === 'top') && !!binding?.beforeMeasure
     const viewport = bindViewport(host, lower.current, sync, framed)
     const plugins = [stickyRidges(host)]
     if (framed) plugins.unshift(viewport.plugin)
     const caps = [upper.current, lower.current]
-    const presentation = pinMaterial(host, caps, framed ? 'frame' : sync || mode === 'direct' ? 'direct' : mode === 'single' ? 'single' : 'double')
+    const strategy = framed ? mode : sync || mode === 'direct' ? 'direct' : mode === 'single' ? 'single' : 'double'
+    const presentation = pinMaterial(host, caps, strategy)
     if (binding?.beforeMeasure) plugins.push(binding, presentation)
     if (sync && !framed) plugins.push(viewport.plugin)
     const probe = meter.current ? measureForm(host, meter.current, mode ?? 'double') : undefined
