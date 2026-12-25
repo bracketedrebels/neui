@@ -14,7 +14,7 @@ export function geometry(el, read, origin, descriptor = describe(el, read)) {
   const size = width && width !== 'auto' ? num(width) : fallback || 1
   const pathData = kind === 'path' ? serialize(descriptor) : null
   const corners = descriptor.corners?.map((c) => (c.x === c.y ? c.x : c.x + ' ' + c.y)) ?? Array(4).fill('50%')
-  const shapes = descriptor.corners?.map((c) => c.shape) ?? []
+  const shapes = descriptor.corners?.map((c) => normalizeCorner(c.shape)) ?? []
   const key =
     pathData !== null
       ? 'path:' + pathData
@@ -271,6 +271,12 @@ function length(value, size) {
 
 // Cache relative vectors, not screen positions. Bound retention for animated radii.
 const quarters = new Map()
+// Engines serialize the initial CSS corner as either round or superellipse(1).
+// Canonicalize before the shared cache, SVG generation and analytic box test.
+function normalizeCorner(shape) {
+  return shape === 'superellipse(1)' ? 'round' : shape
+}
+
 function quarter(index, rx, ry, dx, dy, shape = 'round') {
   const k =
     { round: 1, bevel: 0, squircle: 2, scoop: -1, notch: -Infinity, square: Infinity }[shape] ??

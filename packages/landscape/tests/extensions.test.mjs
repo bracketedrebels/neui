@@ -3,7 +3,7 @@ import { test } from 'vitest'
 import { delay, map } from 'rxjs'
 import { prepareGeometry } from '../src/pipeline.js'
 import { describe, pathData } from '../src/descriptor.js'
-import { borderPath } from '../src/geometry.js'
+import { borderPath, geometry } from '../src/geometry.js'
 import sticky from '../src/plugins/sticky.js'
 import { gap, stickyGeometry } from '../vite.mjs'
 import { registry } from '../src/modules.mjs'
@@ -48,4 +48,21 @@ test('only enabled modules contribute CSS, runtime imports and prefixed markers'
   assert.doesNotMatch(files.native, /@utility|--ls-gap-at/)
   assert.match(files.client('tw:'), /tw:ls-second/)
   assert.doesNotMatch(registry([]).client(''), /sticky|gap/)
+})
+
+test('round and computed superellipse(1) share the analytic ring and cached segments', () => {
+  const el = document.createElement('div')
+  const bounds = { top: 0, left: 0, width: 134, height: 134 }
+  const compile = (shape) => geometry(el, () => 'auto', bounds, {
+    bounds,
+    kind: 'rectangle',
+    widths: [1, 1, 1, 1],
+    corners: Array(4).fill({ x: '50%', y: '50%', shape }),
+  })
+  const ring = compile('round')
+  const serialized = compile('superellipse(1)')
+  assert.ok(serialized.box)
+  assert.deepEqual(serialized.box, ring.box)
+  assert.equal(serialized.localSegments, ring.localSegments)
+  assert.equal(compile('superellipse(2)').box, undefined)
 })
