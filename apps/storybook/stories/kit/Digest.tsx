@@ -224,7 +224,7 @@ function bindViewport(host: HTMLElement) {
   return controller
 }
 
-// Only the fully pinned contour is stationary between frame submissions.
+// A single sticky edge already anchors the bitmap between frame submissions.
 // Keep the document timeline running for a seamless return to normal fields.
 function pinMaterial(host: HTMLElement): LandscapePlugin {
   let pinned = false
@@ -232,7 +232,20 @@ function pinMaterial(host: HTMLElement): LandscapePlugin {
     beforeMeasure() {
       pinned = Array.from(host.querySelectorAll('.ls-sticky')).some(field => {
         const bounds = field.getBoundingClientRect()
-        return bounds.top <= 0 && bounds.bottom >= innerHeight
+        if (bounds.bottom <= 0 || bounds.top >= innerHeight) return false
+        if (bounds.top <= 0 && bounds.bottom >= innerHeight) return true
+        // A released capsule still has a displaced header or footer. Only lock
+        // while the native edge actually sits at its sticky inset.
+        const head = field.querySelector(':scope > header')
+        if (head) {
+          const top = head.getBoundingClientRect().top
+          if (top > bounds.top && Math.abs(top - parseFloat(getComputedStyle(head).top)) < 0.5) return true
+        }
+        const foot = field.querySelector(':scope > footer')
+        if (!foot) return false
+        const bottom = foot.getBoundingClientRect().bottom
+        const inset = parseFloat(getComputedStyle(foot).bottom)
+        return bottom < bounds.bottom && Math.abs(document.documentElement.clientHeight - bottom - inset) < 0.5
       })
     },
     afterRender({ frame }) {

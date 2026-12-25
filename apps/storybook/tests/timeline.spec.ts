@@ -145,3 +145,42 @@ test('a changing mobile scrollport preserves the caption baseline throughout the
     await page.close()
   }
 })
+
+test('the frequency caption and its arc stay together between frames on a landscape phone', async ({ page }) => {
+  await page.setViewportSize({ width: 672, height: 360 })
+  await page.goto(url)
+  const field = page.locator('.neui-ridge:has(input[name="frequency"])')
+  const head = field.locator('header')
+  await expect(head).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await field.locator('input').nth(1).focus()
+  await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().top + 36))
+  await expect.poll(() => head.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(40)
+  const canvas = page.locator('canvas.digest-material')
+  await expect.poll(() => canvas.evaluate(el => Math.abs(el.getBoundingClientRect().top + 96))).toBeLessThan(1)
+  const drift = await head.evaluate(async el => {
+    const layer = document.querySelector('canvas.digest-material')!
+    const raf = window.requestAnimationFrame
+    const next = () => new Promise(resolve => raf.call(window, resolve))
+    const held: FrameRequestCallback[] = []
+    const start = scrollY
+    const errors = []
+    window.requestAnimationFrame = cb => held.push(cb)
+    try {
+      for (const delta of [32, -28, 12, 0]) {
+        scrollTo(0, start + delta)
+        await next()
+        await next()
+        errors.push(Math.abs(layer.getBoundingClientRect().top + 96 + 40 - el.getBoundingClientRect().top))
+      }
+    } finally {
+      window.requestAnimationFrame = raf
+      held.forEach(cb => raf.call(window, cb))
+    }
+    return errors
+  })
+  expect(Math.max(...drift)).toBeLessThan(1)
+  await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - 66))
+  await expect.poll(() => head.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(40)
+  await expect(canvas).not.toHaveClass(/digest-pinned/)
+})
