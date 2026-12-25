@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
-import type { LandscapePlugin } from '@neui-tools/landscape'
 import { mountKit, scrollTimeline, stickyRidges } from '@neui-tools/kit/dom'
 import { calendarDraft } from '@neui-tools/kit'
 import type { CalendarRangeDraft, Option } from '@neui-tools/kit'
+import { pinMaterial } from './presentation.js'
 import { Icon, Pill, Reveal } from './primitives.js'
 import { CalendarField, CalendarRangeField } from './calendar/fields.js'
 import { ChoicePicker, OptionRow, RadioField } from './choice/picker.js'
@@ -18,7 +18,7 @@ import './digest.css'
 
 /** Interactive local example. Values stay in the mounted form. */
 export function Digest() {
-  const { root, canvas } = useScene()
+  const { root, canvas, upper, lower } = useScene()
   const [dark, setDark] = useState(true)
   const [active, setActive] = useState('catalog')
   const [selected, setSelected] = useState(['0-0', '1-1'])
@@ -123,7 +123,9 @@ export function Digest() {
       </form>
     </div>
   </main>
-  <canvas className="digest-material" ref={canvas} aria-hidden="true" /></>
+  <canvas className="digest-material" ref={canvas} aria-hidden="true" />
+  <div className="digest-cap" ref={upper} aria-hidden="true" hidden><div><canvas /></div></div>
+  <div className="digest-cap digest-lower" ref={lower} aria-hidden="true" hidden><div><canvas /></div></div></>
 }
 
 /** All 144 choices are direct children, with no sticky controls or virtual spacers. */
@@ -176,6 +178,8 @@ export function StickyProjects() {
 function useScene(sticky = false) {
   const root = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const upper = useRef<HTMLDivElement>(null)
+  const lower = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const host = root.current!
     const unbind = mountKit(host.ownerDocument)
@@ -187,17 +191,20 @@ function useScene(sticky = false) {
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
     const viewport = bindViewport(host)
     const plugins = [stickyRidges(host)]
-    if (binding) plugins.push(binding, pinMaterial(host))
+    const caps = [upper.current, lower.current]
+    if (binding) plugins.push(binding, pinMaterial(host, caps))
     const scene = mountLandscape(host, { canvas: layer, plugins })
     return () => {
       scene.dispose()
       viewport.abort()
       binding?.dispose()
+      layer.style.removeProperty('clip-path')
+      for (const cap of caps) if (cap) cap.hidden = true
       layer.classList.remove('digest-bleed', 'digest-document', 'digest-pinned')
       unbind()
     }
   }, [sticky])
-  return { root, canvas }
+  return { root, canvas, upper, lower }
 }
 
 // A toolbar or on-screen keyboard can change the visible area without
@@ -222,36 +229,6 @@ function bindViewport(host: HTMLElement) {
   window.addEventListener('resize', update, options)
   update()
   return controller
-}
-
-// A single sticky edge already anchors the bitmap between frame submissions.
-// Keep the document timeline running for a seamless return to normal fields.
-function pinMaterial(host: HTMLElement): LandscapePlugin {
-  let pinned = false
-  return {
-    beforeMeasure() {
-      pinned = Array.from(host.querySelectorAll('.ls-sticky')).some(field => {
-        const bounds = field.getBoundingClientRect()
-        if (bounds.bottom <= 0 || bounds.top >= innerHeight) return false
-        if (bounds.top <= 0 && bounds.bottom >= innerHeight) return true
-        // A released capsule still has a displaced header or footer. Only lock
-        // while the native edge actually sits at its sticky inset.
-        const head = field.querySelector(':scope > header')
-        if (head) {
-          const top = head.getBoundingClientRect().top
-          if (top > bounds.top && Math.abs(top - parseFloat(getComputedStyle(head).top)) < 0.5) return true
-        }
-        const foot = field.querySelector(':scope > footer')
-        if (!foot) return false
-        const bottom = foot.getBoundingClientRect().bottom
-        const inset = parseFloat(getComputedStyle(foot).bottom)
-        return bottom < bounds.bottom && Math.abs(document.documentElement.clientHeight - bottom - inset) < 0.5
-      })
-    },
-    afterRender({ frame }) {
-      frame.canvas.classList.toggle('digest-pinned', pinned)
-    },
-  }
 }
 
 const sections = [

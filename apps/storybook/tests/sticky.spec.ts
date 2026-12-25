@@ -145,7 +145,7 @@ test('pinned focus stays on the same arc during scroll and reversals', async ({ 
   await action.press('Enter')
   await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
   await page.evaluate(() => scrollTo(0, 2000))
-  await expect(page.locator('canvas')).toHaveClass(/digest-pinned/)
+  await expect(page.locator('canvas.digest-material')).toHaveClass(/digest-pinned/)
   for (const control of [field.getByRole('searchbox'), action]) {
     await control.evaluate((node: HTMLElement) => node.focus({ preventScroll: true }))
     await expect(control).toBeFocused()

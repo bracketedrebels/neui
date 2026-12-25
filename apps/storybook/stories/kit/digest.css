@@ -131,3 +131,18 @@
 .digest .ls-sticky > footer::before { bottom: 100%; background: linear-gradient(transparent, var(--neui-bg)) }
 
 .digest:has(.digest-sticky) + .digest-material { height: 100lvh }
+
+/* These clips move with the document. Only the arc inside each clip sticks. */
+.digest-cap {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 2;
+}
+.digest-cap:not([hidden]) { display: flex; flex-direction: column }
+.digest-cap > div { position: sticky; flex: none }
+.digest-cap canvas { position: absolute; width: 100%; top: 0 }
+.digest-lower { justify-content: flex-end }
+.digest-lower canvas { top: auto; bottom: 0 }

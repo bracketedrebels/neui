@@ -146,41 +146,71 @@ test('a changing mobile scrollport preserves the caption baseline throughout the
   }
 })
 
-test('the frequency caption and its arc stay together between frames on a landscape phone', async ({ page }) => {
-  await page.setViewportSize({ width: 672, height: 360 })
-  await page.goto(url)
-  const field = page.locator('.neui-ridge:has(input[name="frequency"])')
-  const head = field.locator('header')
-  await expect(head).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  await field.locator('input').nth(1).focus()
-  await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().top + 36))
-  await expect.poll(() => head.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(40)
-  const canvas = page.locator('canvas.digest-material')
-  await expect.poll(() => canvas.evaluate(el => Math.abs(el.getBoundingClientRect().top + 96))).toBeLessThan(1)
-  const drift = await head.evaluate(async el => {
-    const layer = document.querySelector('canvas.digest-material')!
-    const raf = window.requestAnimationFrame
-    const next = () => new Promise(resolve => raf.call(window, resolve))
-    const held: FrameRequestCallback[] = []
-    const start = scrollY
-    const errors = []
-    window.requestAnimationFrame = cb => held.push(cb)
-    try {
-      for (const delta of [32, -28, 12, 0]) {
-        scrollTo(0, start + delta)
-        await next()
-        await next()
-        errors.push(Math.abs(layer.getBoundingClientRect().top + 96 + 40 - el.getBoundingClientRect().top))
+for (const height of [360, 706]) {
+  test('sticky arcs and moving dates stay aligned on a held frame at height ' + height, async ({ page }) => {
+    await page.setViewportSize({ width: height === 360 ? 672 : 390, height })
+    await page.goto(url)
+    const field = page.locator('.neui-ridge:has(input[name="frequency"])')
+    const head = field.locator('header')
+    await expect(head).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await field.locator('input').nth(1).focus()
+    await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().top + 36))
+    await expect.poll(() => head.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(40)
+    const canvas = page.locator('canvas.digest-material')
+    await expect.poll(() => canvas.evaluate(el => Math.abs(el.getBoundingClientRect().top + 96))).toBeLessThan(1)
+    await expect(page.locator('.digest-cap:not(.digest-lower)')).toBeVisible()
+    if (height === 706) await expect(page.locator('.digest-lower')).toBeVisible()
+    // Verify that the copied arc and the wall extension carry real material,
+    // including the scanlines on either side of the scrolling cut.
+    await expect.poll(() => head.evaluate(el => {
+      const { left, right } = el.getBoundingClientRect()
+      const strips = document.querySelectorAll<HTMLCanvasElement>('.digest-cap:not([hidden]) canvas')
+      return Array.from(strips).every(strip => {
+        const lower = !!strip.closest('.digest-lower')
+        const ctx = strip.getContext('2d')!
+        const ink = (x: number, y: number) => ctx.getImageData(x - 3, y, 7, 1).data.some((v, i) => i % 4 === 3 && v > 4)
+        const arc = lower ? strip.height - 12 : 12
+        const seam = lower ? 96 : strip.height - 96
+        return [-1, 0, 1].some(d => ink(right - 70, arc + d)) &&
+          [-2, -1, 0, 1].every(d => ink(left, seam + d) && ink(right, seam + d))
+      })
+    })).toBe(true)
+    const drift = await head.evaluate(async el => {
+      const cap = document.querySelector('.digest-cap canvas')!
+      const foot = document.querySelector('#channels footer')!
+      const lower = document.querySelector('.digest-lower canvas')!
+      const date = document.querySelector('#date')!
+      const initial = date.getBoundingClientRect().top
+      const layer = document.querySelector('canvas.digest-material')!
+      const raf = window.requestAnimationFrame
+      const next = () => new Promise(resolve => raf.call(window, resolve))
+      const held: FrameRequestCallback[] = []
+      const start = scrollY
+      const errors = []
+      window.requestAnimationFrame = cb => held.push(cb)
+      try {
+        for (const delta of [32, -28, 12, 0]) {
+          scrollTo(0, start + delta)
+          await next()
+          await next()
+          errors.push(Math.abs(cap.getBoundingClientRect().top + 12 - el.getBoundingClientRect().top))
+          errors.push(Math.abs(layer.getBoundingClientRect().top + 96 + initial - date.getBoundingClientRect().top))
+          errors.push(Math.abs(cap.parentElement!.parentElement!.getBoundingClientRect().bottom -
+            layer.getBoundingClientRect().top - parseFloat((layer as HTMLElement).style.clipPath.slice(6))))
+          if (innerHeight === 706) {
+            errors.push(Math.abs(lower.getBoundingClientRect().bottom - 12 - foot.getBoundingClientRect().bottom))
+          }
+        }
+      } finally {
+        window.requestAnimationFrame = raf
+        held.forEach(cb => raf.call(window, cb))
       }
-    } finally {
-      window.requestAnimationFrame = raf
-      held.forEach(cb => raf.call(window, cb))
-    }
-    return errors
+      return errors
+    })
+    expect(Math.max(...drift)).toBeLessThan(1)
+    await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - 66))
+    await expect.poll(() => head.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(40)
+    await expect(page.locator('.digest-cap:not(.digest-lower)')).toBeHidden()
   })
-  expect(Math.max(...drift)).toBeLessThan(1)
-  await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - 66))
-  await expect.poll(() => head.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(40)
-  await expect(canvas).not.toHaveClass(/digest-pinned/)
-})
+}
