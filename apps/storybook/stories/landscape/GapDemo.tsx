@@ -26,6 +26,7 @@ export function GapDemo() {
       ? 'ls ls-gap ls-gap-2 ls-gap-2-at-[40%] ls-gap-2-len-[10%] ls-gap-3 ls-gap-3-at-[70%] ls-gap-3-len-[10%]'
       : 'ls ls-gap'
   const style = {
+    ...(mode === 'Cut' && { '--ls-gap-mode': 'cut' }),
     '--ls-lamp-1-at': at + '%',
     '--ls-lamp-1-len': span + '%',
     ...(interval && { '--ls-gap-at': start + '%', '--ls-gap-len': length + '%' }),
@@ -174,6 +175,7 @@ export function GapDemo() {
             }}
           >
             <option>Interval</option>
+            <option>Cut</option>
             <option>Three gaps</option>
             <option>Rewrite SVG</option>
           </select>

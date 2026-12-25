@@ -1,0 +1,8 @@
+@property --ls-sticky-top { syntax: "<length>"; initial-value: 0px; inherits: false }
+@property --ls-sticky-bottom { syntax: "<length>"; initial-value: 0px; inherits: false }
+@property --ls-sticky-strength { syntax: "<number>"; initial-value: 1; inherits: false }
+@utility ls-sticky { --_ls-sticky: 1 }
+@utility ls-sticky-top-* { --ls-sticky-top: --value([length], [*]) }
+@utility ls-sticky-bottom-* { --ls-sticky-bottom: --value([length], [*]) }
+@utility ls-sticky-strength-* { --ls-sticky-strength: --value([number], [*]) }
+@utility ls-sticky-off { --ls-sticky-strength: 0 }

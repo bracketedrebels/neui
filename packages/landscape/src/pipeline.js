@@ -16,6 +16,44 @@ import {
 } from 'rxjs'
 import { step } from './kernel.js'
 
+/** DOM input and compilation must belong to a single browser frame. */
+export function prepareGeometry(plugins) {
+  const ops = plugins.filter((p) => p.beforeGeometry).map((p) => p.beforeGeometry)
+  if (!ops.length) return (scene) => scene.shapes
+  return (scene) => {
+    let result,
+      failure,
+      count = 0
+    const sub = of(scene)
+      .pipe(...ops)
+      .subscribe({
+        next: (v) => {
+          result = v
+          count++
+        },
+        error: (e) => {
+          failure = e
+        },
+      })
+    sub.unsubscribe()
+    if (failure) throw failure
+    if (count !== 1 || result?.frame !== scene.frame || result?.shapes?.length !== scene.shapes.length)
+      throw new TypeError('beforeGeometry requires one synchronous scene')
+    result.shapes.forEach(({ element, kind, bounds }, i) => {
+      const source = scene.shapes[i]
+      if (
+        element !== source.element ||
+        kind !== source.kind ||
+        ![bounds.left, bounds.top, bounds.width, bounds.height].every(Number.isFinite) ||
+        bounds.width < 0 ||
+        bounds.height < 0
+      )
+        throw new TypeError('Invalid semantic shape')
+    })
+    return result.shapes
+  }
+}
+
 /** One scene, one active frame and at most one trailing animation tick. */
 export function frameLoop({
   measure,
@@ -94,17 +132,30 @@ function phase(plugins, key, expose, apply) {
 }
 
 function exposeSupports({ frame, items }) {
-  return { frame, supports: items.map((g) => ({ element: g.el, elevation: g.z, length: g.L, gaps: g.gaps ?? [] })) }
+  return {
+    frame,
+    supports: items.map((g) => ({
+      element: g.el,
+      elevation: g.z,
+      length: g.L,
+      closed: g.closed,
+      properties: g.properties,
+      markers: g.markers,
+      masks: [],
+      cuts: [],
+    })),
+  }
 }
 
 function applySupports(state, { supports }) {
   if (supports.length !== state.items.length) throw new TypeError('Expected one result per support')
-  supports.forEach(({ element, elevation, gaps }, i) => {
+  supports.forEach(({ element, elevation, masks, cuts }, i) => {
     const g = state.items[i]
     if (element !== g.el || !Number.isFinite(elevation)) throw new TypeError('Invalid support')
-    if (!gaps.every(([a, b]) => a >= 0 && a <= b && b <= 1)) throw new RangeError('Invalid gap')
+    if (![...masks, ...cuts].every(([a, b]) => a >= 0 && a <= b && b <= 1)) throw new RangeError('Invalid interval')
     g.z = elevation
-    g.gaps = gaps
+    g.masks = masks
+    g.cuts = cuts
   })
   return state
 }

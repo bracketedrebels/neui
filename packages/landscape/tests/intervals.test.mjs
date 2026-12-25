@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { gap, neuiLandscape } from '../vite.mjs'
-import { exclude, modify } from '../src/intervals.js'
+import { exclude, trim } from '../src/intervals.js'
+import { of } from 'rxjs'
+import create from '../src/plugins/gap.js'
 import { intervals } from '../src/material.js'
 import { taper } from '../src/profile.js'
 import { strokes } from '../src/rays.js'
@@ -16,9 +18,9 @@ const samples = (g, at, len = 0) => {
 
 test('gap markers opt in separately and configuration rejects conflicting properties', () => {
   assert.throws(() => gap(''))
-  assert.deepEqual(gap(), { marker: 'ls-gap', at: '--ls-gap-at', len: '--ls-gap-len' })
-  assert.throws(() => neuiLandscape({ modifiers: [gap(), gap()] }))
-  assert.throws(() => neuiLandscape({ modifiers: [gap('lamp-1')] }))
+  assert.equal(gap().name, 'ls-gap')
+  assert.throws(() => neuiLandscape({ plugins: [gap(), gap()] }))
+  assert.throws(() => neuiLandscape({ plugins: [gap('lamp-1')] }))
   const g = { ...line, el: { classList: { contains: (m) => m === 'ls-gap' } } }
   const keys = [{ marker: 'ls-gap', at: 'gap-at', len: 'gap-len' }]
   assert.equal(
@@ -121,4 +123,39 @@ test('closed paths retain wrapping lamp time and continuous taper across the ori
   assert.equal(samples(wrap, 0.95).length, 0)
   assert.equal(samples(wrap, 0.05).length, 0)
   assert.equal(samples(wrap, 0.25).length, 1)
+})
+
+function modify(g, read, keys) {
+  let result
+  const support = {
+    ...g,
+    markers: keys.filter((k) => g.el.classList.contains(k.marker)).map(() => 'ls-gap'),
+    masks: [],
+    cuts: [],
+    properties: keys.length ? { '--ls-gap-at': read(keys[0].at), '--ls-gap-len': read(keys[0].len) } : {},
+  }
+  of({ supports: [support] })
+    .pipe(create({ name: 'ls-gap', marker: 'ls-gap' }).afterMeasure)
+    .subscribe((v) => (result = v.supports[0]))
+  return result.masks.length ? trim({ ...g, masks: result.masks, cuts: result.cuts }) : g
+}
+test('overlapping removals compact the timeline once while masks keep their distance', () => {
+  const g = trim({
+    ...line,
+    cuts: [
+      [0.2, 0.4],
+      [0.3, 0.5],
+    ],
+    masks: [[0.6, 0.7]],
+  })
+  assert.equal(g.L, 70)
+  assert.deepEqual(
+    g.paths.map((p) => [p.start, p.end]),
+    [
+      [0, 20],
+      [20, 30],
+      [40, 70],
+    ],
+  )
+  assert.equal(samples(g, 0.5).length, 0)
 })

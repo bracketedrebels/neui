@@ -33,7 +33,7 @@ test('applies each phase in order and isolates the raw field on cache hits', () 
         },
         afterMeasure: map((value) => {
           order.push('first')
-          return { ...value, supports: value.supports.map((s) => ({ ...s, elevation: 4, gaps: [[0, 0.2]] })) }
+          return { ...value, supports: value.supports.map((s) => ({ ...s, elevation: 4, masks: [[0, 0.2]] })) }
         }),
         afterSolve: tap((value) => {
           order.push('field')

@@ -2,7 +2,7 @@
 @import "../neui-icons.generated.css";
 @import "@neui-tools/leaving/tailwind.css";
 @import "@neui-tools/landscape/tailwind.css";
-@plugin "@neui-tools/landscape/gap" { names: gap, gap-2, gap-3; }
+@import "../neui-landscape.generated.css";
 @source "./landscape";
 
 .neui-reference-table { max-width: 100%; overflow-x: auto; }
