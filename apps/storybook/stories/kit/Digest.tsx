@@ -3,6 +3,7 @@ import { mountLandscape } from '@neui-tools/landscape'
 import { mountKit, scrollTimeline, stickyRidges } from '@neui-tools/kit/dom'
 import { calendarDraft } from '@neui-tools/kit'
 import type { CalendarRangeDraft, Option } from '@neui-tools/kit'
+import { measureForm } from './performance.js'
 import { pinMaterial } from './presentation.js'
 import { Icon, Pill, Reveal } from './primitives.js'
 import { CalendarField, CalendarRangeField } from './calendar/fields.js'
@@ -18,7 +19,7 @@ import './digest.css'
 
 /** Interactive local example. Values stay in the mounted form. */
 export function Digest() {
-  const { root, canvas, upper, lower } = useScene()
+  const { root, canvas, upper, lower, meter } = useScene()
   const [dark, setDark] = useState(true)
   const [active, setActive] = useState('catalog')
   const [selected, setSelected] = useState(['0-0', '1-1'])
@@ -123,6 +124,8 @@ export function Digest() {
       </form>
     </div>
   </main>
+  {new URLSearchParams(location.search).get('perf') === '1' &&
+    <div className="digest-perf" aria-hidden="true" ref={meter} />}
   <canvas className="digest-material" ref={canvas} aria-hidden="true" />
   <div className="digest-cap" ref={upper} aria-hidden="true" hidden><div><canvas /></div></div>
   <div className="digest-cap digest-lower" ref={lower} aria-hidden="true" hidden><div><canvas /></div></div></>
@@ -178,6 +181,7 @@ export function StickyProjects() {
 function useScene(sticky = false) {
   const root = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const meter = useRef<HTMLDivElement>(null)
   const upper = useRef<HTMLDivElement>(null)
   const lower = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -194,8 +198,10 @@ function useScene(sticky = false) {
     const caps = [upper.current, lower.current]
     const presentation = pinMaterial(host, caps)
     if (binding?.beforeMeasure) plugins.push(binding, presentation)
-    const scene = mountLandscape(host, { canvas: layer, plugins })
+    const probe = meter.current ? measureForm(host, meter.current) : undefined
+    const scene = mountLandscape(host, { canvas: layer, plugins, onFrame: probe?.onFrame })
     return () => {
+      probe?.dispose()
       scene.dispose()
       viewport.abort()
       presentation.dispose()
@@ -206,7 +212,7 @@ function useScene(sticky = false) {
       unbind()
     }
   }, [sticky])
-  return { root, canvas, upper, lower }
+  return { root, canvas, upper, lower, meter }
 }
 
 // A toolbar or on-screen keyboard can change the visible area without

@@ -90,10 +90,29 @@
 .digest-material.digest-pinned { position: fixed; translate: none !important }
 .digest-experiment .digest-sticky { border-radius: 0 39px 23px 39px }
 .digest {
-  --neui-sticky-top: calc(40px + var(--digest-top, 0px));
+  --digest-head: 40px;
+  --neui-sticky-top: calc(var(--digest-head) + var(--digest-top, 0px));
   --digest-foot: max(12px, env(safe-area-inset-bottom, 0px));
   --neui-sticky-bottom: calc(var(--digest-foot) + var(--digest-frame-bottom, 0px));
   --neui-sticky-foot: calc(var(--digest-foot) + var(--digest-bottom, 0px));
+}
+/* Viewport offsets move the controls. Only paint the visible gutters, or
+   the keyboard-sized backplates cover the contents of adjacent fields. */
+.digest .neui-ridge.ls-sticky > header::after { top: calc(-1 * var(--digest-head)) }
+.digest .neui-ridge.ls-sticky > footer::after { bottom: calc(-1 * var(--digest-foot)) }
+.digest-perf {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  right: 4px;
+  top: 4px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #101923e8;
+  color: #fff;
+  white-space: pre;
+  font: 11px/1.35 monospace;
+  font-variant-numeric: tabular-nums;
 }
 .digest .digest-sticky.ls-sticky > header {
   padding-top: 0;

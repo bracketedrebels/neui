@@ -201,3 +201,53 @@ test('a focused row beyond either edge stays collapsed without restarting the la
     await expect(row).toBeFocused()
   }
 })
+
+test('keyboard pan moves sticky controls without painting over adjacent fields', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-kit--form&viewMode=story')
+  await expect(page.locator('.digest-perf')).toHaveCount(0)
+  await page.locator('#tags input:not([type=hidden])').focus()
+  const field = page.locator('#priority.ls-sticky')
+  await field.evaluate(node => scrollBy(0, node.getBoundingClientRect().top - 223))
+  for (const [offsetTop, height] of [[160, 390], [0, 390], [0, 758]]) {
+    const metrics = await field.evaluate((node, viewport) => {
+      const visual = window.visualViewport!
+      Object.defineProperties(visual, {
+        offsetTop: { configurable: true, value: viewport.offsetTop },
+        height: { configurable: true, value: viewport.height },
+      })
+      visual.dispatchEvent(new Event('resize'))
+      const header = node.querySelector('header')!
+      const footer = node.querySelector('footer')!
+      return [
+        getComputedStyle(header).top, getComputedStyle(footer).bottom,
+        getComputedStyle(header, '::after').top, getComputedStyle(footer, '::after').bottom,
+      ]
+    }, { offsetTop, height })
+    expect(metrics).toEqual([(40 + offsetTop) + 'px', (770 - offsetTop - height) + 'px', '-40px', '-12px'])
+  }
+})
+
+test('opt-in form meter retains both disclosure measurements', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-kit--form&viewMode=story&perf=1')
+  const meter = page.locator('.digest-perf')
+  const button = page.locator('#projects footer button')
+  await expect(meter).toHaveText(/WebGPU|WebGL 2|CPU/)
+  await button.click()
+  await expect(meter).toHaveText(/Раскрыть [\d.]+\/[\d.]+/)
+  await button.click()
+  await expect(meter).toHaveText(/Раскрыть .*\nСвернуть [\d.]+\/[\d.]+/)
+})
+
+test('one continuous scroll reports both sides of the navigation boundary', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-kit--form&viewMode=story&perf=1')
+  const meter = page.locator('.digest-perf')
+  await expect(meter).toHaveText(/WebGPU|WebGL 2|CPU/)
+  await page.evaluate(async () => {
+    const bottom = document.querySelector('.digest-nav')!.getBoundingClientRect().bottom
+    for (const fraction of [.25, .75, 1.25, 1.5]) {
+      await new Promise(requestAnimationFrame)
+      scrollTo(0, bottom * fraction)
+    }
+  })
+  await expect(meter).toHaveText(/Шапка .*\nНиже /)
+})
