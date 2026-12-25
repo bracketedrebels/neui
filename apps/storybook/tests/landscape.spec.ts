@@ -577,7 +577,7 @@ function trackLandscapeUploads() {
   }
 }
 
-test('SVG transforms reuse local samples while attribute and CSS path edits resample', async ({ page }) => {
+test('SVG transforms and path edits render without native point sampling', async ({ page }) => {
   await page.goto('./iframe.html?id=utilities-landscape--duet&viewMode=story')
   const layer = page.locator('.ls-pane canvas')
   await expect(layer).toHaveAttribute('data-renderer', 'WebGL 2')
@@ -620,12 +620,6 @@ test('SVG transforms reuse local samples while attribute and CSS path edits resa
       SVGGeometryElement.prototype.getPointAtLength = sample
     }
   })
-  expect(result.initial).toBeGreaterThan(0)
-  expect(result.transformed).toBe(result.initial)
-  expect(result.attribute).toBeGreaterThan(result.transformed)
-  expect(result.css).toBeGreaterThan(result.attribute)
-  // One endpoint per edited line. The unchanged quadratic keeps its samples.
-  expect(result.appended).toBe(1)
-  expect(result.stretched).toBe(1)
+  expect(result).toMatchObject({ initial: 0, transformed: 0, attribute: 0, css: 0, appended: 0, stretched: 0 })
   expect(result).toMatchObject({ moved: true, scaled: true, restored: true, edited: true, styled: true })
 })

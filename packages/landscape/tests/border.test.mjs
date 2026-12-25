@@ -4,10 +4,13 @@ import { borderSample, widthAt } from '../src/profile.js'
 
 it('uses a common overlap factor, elliptical axes, percentages and independent edge insets', () => {
   const shape = borderPath(100, 100, ['75% 30px', '75px 30%', '0px', '0px'], [4, 10, 6, 8])
-  expect(shape.d).toContain('M50 2H50A45 18 0 0 1 95 20')
-  expect(shape.d).toContain('V97H4V20A46 18 0 0 1 50 2Z')
+  expect(shape.spans[0].curve.from).toEqual([50,2])
+  expect(shape.spans[1]).toMatchObject({x:50,y:20,curve:{rx:45,ry:18}})
+  expect(shape.spans[4].curve.to).toEqual([4,97])
+  expect(shape.spans[7]).toMatchObject({x:50,y:20,curve:{rx:46,ry:18}})
   const mixed = borderPath(200, 80, ['0px', 'calc(25% - 5px) 25%', '0px', '0px'], [4, 10, 6, 0])
-  expect(mixed.d).toContain('M0 2H155A40 18 0 0 1 195 20')
+  expect(mixed.spans[0].curve.to).toEqual([155,2])
+  expect(mixed.spans[1]).toMatchObject({x:155,y:20,curve:{rx:40,ry:18}})
   expect(mixed.box).toBeUndefined()
 })
 

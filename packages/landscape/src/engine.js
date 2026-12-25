@@ -3,6 +3,7 @@ import { executor } from './executor.js'
 import { EMPTY, from, mergeMap, of } from 'rxjs'
 import { describe } from './descriptor.js'
 import { frameLoop, prepareGeometry } from './pipeline.js'
+import { discretize } from './discretize.js'
 import { trim } from './intervals.js'
 import { config, wholePath, modules } from 'virtual:landscape'
 import { defaults, token } from './policy.mjs'
@@ -198,7 +199,10 @@ export function mount(root, report, exec = executor(), supplied, plugins = []) {
     const items = [],
       snapshot = []
     for (const base of state.items) {
-      const g = trim(base)
+      if (base.masks?.some(coversPath) || base.cuts?.some(coversPath)) continue
+      const mesh = discretize(base)
+      if (!mesh) continue
+      const g = trim(mesh)
       if (!g) continue
       if (g.closed || (base.closed && g.whole)) {
         g.end = 0
@@ -314,6 +318,10 @@ export function mount(root, report, exec = executor(), supplied, plugins = []) {
       auto?.remove()
     },
   }
+}
+
+function coversPath([start, end]) {
+  return start === 0 && end === 1
 }
 
 const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),

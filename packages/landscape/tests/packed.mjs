@@ -11,7 +11,7 @@ const write = (name, body) => writeFile(join(root, name), body)
 try {
   await mkdir(dest, { recursive: true })
   execFileSync('tar', ['-xzf', resolve(process.argv[2]), '--strip-components=1', '-C', dest])
-  for (const name of ['vite', 'tailwindcss', '@tailwindcss', 'postcss', 'harfbuzzjs', 'rxjs'])
+  for (const name of ['vite', 'tailwindcss', '@tailwindcss', 'postcss', 'harfbuzzjs', 'rxjs', 'svgpath'])
     await symlink(join(deps, name), join(root, 'node_modules', name))
   await write('package.json', '{"type":"module","private":true}')
   await write('accent.css', `

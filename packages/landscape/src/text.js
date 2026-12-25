@@ -11,14 +11,15 @@ const cssFont = new FontFace('Ubuntu Sans', data, { weight: '100' })
 document.fonts.add(await cssFont.load())
 const outlines = new Map()
 
-export function textPath({text,method,fontSize:size,letterSpacing:spacing,bounds}, dots) {
+export function textPath({ text, method, fontSize: size, letterSpacing: spacing, bounds }) {
   const scale = size / face.upem
   const baseline = bounds.height / 2 + size * 0.35
   const buffer = new Buffer()
   buffer.addText(text)
   buffer.guessSegmentProperties()
   shape(font, buffer)
-  let pen = 0
+  let pen = 0,
+    glyph = 0
   const paths = []
   for (const { codepoint, xAdvance, xOffset, yOffset } of buffer.getGlyphInfosAndPositions()) {
     if (!outlines.has(codepoint)) outlines.set(codepoint, font.glyphToJson(codepoint))
@@ -34,8 +35,9 @@ export function textPath({text,method,fontSize:size,letterSpacing:spacing,bounds
             .join(' '),
       )
       .join(' ')
-    if (path) paths.push(path)
+    if (path) paths.push({ path, glyph })
+    glyph++
     pen += xAdvance * scale + spacing
   }
-  return method === 'skeleton' ? centerline(paths, dots) : paths.join(' ')
+  return method === 'skeleton' ? centerline(paths) : paths
 }

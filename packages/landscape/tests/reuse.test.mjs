@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { rasterKey } from '../src/atlas.js'
-import { straightPath } from '../src/cubic.js'
+import { discretize } from '../src/discretize.js'
 import { geometry } from '../src/geometry.js'
 import { exclude } from '../src/intervals.js'
 import { distances, layout } from '../src/material.js'
@@ -59,15 +59,6 @@ it('reuses distance data only for equivalent tile pixels', () => {
   }
 })
 
-it('collapses a straight SVG run only when its parameters advance monotonically', () => {
-  const parts = []
-  expect(straightPath('M0 0 L50 100', parts)).toBe(true)
-  expect(straightPath('M0 0 C0 0 25 50 50 100', parts)).toBe(true)
-  expect(parts).toEqual(Array(2).fill([0, 0, 50, 100, false]))
-  for (const d of ['M0 0 C70 0 -30 0 50 0', 'M0 0 C10 1 40 0 50 0', 'M0 0 L0 0', 'M0 0 L5 5 Z'])
-    expect(straightPath(d, parts)).toBe(false)
-})
-
 function fixture() {
   const el = document.createElement('div')
   el.style.borderTopRightRadius = '17px 19px'
@@ -75,6 +66,6 @@ function fixture() {
   return (top, height = 100) => {
     el.getBoundingClientRect = () => ({ top, left: 40, width: 120, height })
     const g = geometry(el, k => ({ source: 'shape', width: '2px' })[k], { left: 0, top: 0 })
-    return { ...g, bevel: 1, lamps: [] }
+    return { ...discretize(g), bevel: 1, lamps: [] }
   }
 }

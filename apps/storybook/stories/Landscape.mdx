@@ -67,7 +67,9 @@ Import the mount function and the `LandscapePlugin` type from the public entry p
 
 In the pipeline example, move **Geometry inset** to shorten the rectangle without resizing the DOM element. Only `afterMeasure` and `afterSolve` may emit asynchronously. Each receives one scene and completion. The first result wins. Empty completion or an error drops that attempt and reports a console error. An operator that never emits blocks subsequent frames until cancellation. Use a timeout for external work. Disposal and canvas replacement unsubscribe pending work. A promise already started may still finish.
 
-During translation, local segment lengths and gap boundaries stay reusable. Resizing a border reuses sampled corners with unchanged radii. Editing one SVG subpath preserves samples for unchanged subpaths with the same starting coordinates. The GPU can reuse a distance atlas when every tile keeps its size, clipping, packing and subpixel alignment. Moving lights and changes in overlap still use current screen coordinates.
+Measurement keeps lines, quadratic and cubic Béziers, elliptical arcs and CSS corner profiles in analytic form. Each span retains its origin, such as a side, quadrant, SVG command or glyph. `afterMeasure` receives the original path length in CSS pixels before masks and cuts. Curved lengths use numerical integration where needed and can differ slightly from the old chord sums.
+
+The solver requests an adaptive polyline only when needed. Its distance field, masks and lamps use the same chord distances. Translating a shape reuses its local mesh. Resizing a border reuses unchanged corners. Editing a path reuses unchanged local commands with the same starting points and controls. Scaling or shearing a path remeasures the transformed curves. The GPU can reuse a distance atlas when every tile keeps its size, clipping, packing and subpixel alignment. Moving lights and changes in overlap still use current screen coordinates.
 
 WebGPU and WebGL 2 can also index small scenes by screen region. For two to eight atlas-backed contours, the renderer uses the index when it can skip at least half the contour checks across the grid. Dense small scenes keep the direct loop. This works automatically without extra markup or configuration.
 
@@ -100,7 +102,7 @@ Test after the service worker takes control. Load a scene online, switch to offl
 
 [Open the motion benchmark](./iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Five switches isolate different workloads.
 
-- **Travel** moves the figures. A translation changes the field and the positions in the distance atlas. SVG contours reuse local samples across transforms until the effective path data changes.
+- **Travel** moves the figures. A translation changes the field and the positions in the distance atlas. SVG contours reuse their local curves and only translations can reuse the same projected mesh without remeasurement.
 - **Shape** stretches and compresses the contours around their centres.
 - **Elevation** changes the height or depth of each figure.
 - **Orbit** moves the lamps along the contours.
