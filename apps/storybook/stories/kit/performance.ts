@@ -1,7 +1,7 @@
 import type { Frame } from '@neui-tools/landscape'
 
 /** Sample page callbacks and scene submissions separately, only in the opt-in form preview. */
-export function measureForm(host: HTMLElement, panel: HTMLElement) {
+export function measureForm(host: HTMLElement, panel: HTMLElement, mode: string) {
   const nav = host.querySelector('.digest-nav')!
   const results = new Map<string, Sample>()
   let renderer = ''
@@ -16,7 +16,7 @@ export function measureForm(host: HTMLElement, panel: HTMLElement) {
   let dirty = true
 
   function report() {
-    const lines = [renderer + ' · FPS стр/сцена · пик · ≥50 мс']
+    const lines = [renderer + ' ' + mode + ' · FPS стр/сцена · пик · ≥50 мс']
     for (const [label, { count, drawn, elapsed, peak, slow }] of results) {
       const rate = (n: number) => (1000 * n / elapsed).toFixed(1)
       lines.push(label + ' ' + rate(count) + '/' + rate(drawn) + ' · ' + Math.round(peak) + ' мс · ' + slow + '/' + count)

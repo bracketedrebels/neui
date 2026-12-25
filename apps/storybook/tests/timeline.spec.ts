@@ -337,3 +337,40 @@ for (const pinned of [false, true]) {
     expect(Math.max(...offsets)).toBeLessThan(1)
   })
 }
+
+for (const mode of ['direct', 'single', 'double']) {
+  test(mode + ' keeps the scroll timeline and isolates reads from the scene', async ({ page }) => {
+    await page.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype
+      const draw = proto.drawImage
+      proto.drawImage = function (...args: Parameters<typeof draw>) {
+        const source = args[0]
+        if (this.canvas.closest('.digest-cap') && source instanceof HTMLCanvasElement) {
+          const key = source.matches('.digest-material') ? 'scene' : 'local'
+          this.canvas.dataset[key] = String(Number(this.canvas.dataset[key] ?? 0) + 1)
+        }
+        draw.apply(this, args)
+      }
+    })
+    await page.goto(url + '&perf=1&timeline=' + mode)
+    await expect(page.locator('.digest-perf')).toContainText(mode)
+    const field = page.locator('#projects')
+    await field.locator('footer button').press('Enter')
+    await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+    await field.evaluate(node => scrollBy(0, node.getBoundingClientRect().top + 800))
+    const layer = page.locator('.digest-material')
+    await expect(layer).toHaveClass(/digest-pinned/)
+    expect(await layer.evaluate(el => [el.getBoundingClientRect().height - innerHeight,
+      el.getAnimations()[0]?.timeline?.constructor.name])).toEqual([192, 'ScrollTimeline'])
+    const lower = page.locator('.digest-lower canvas')
+    if (mode === 'direct') {
+      await expect(lower).toBeHidden()
+      await expect(lower).not.toHaveAttribute('data-scene')
+      return
+    }
+    await expect(lower).toBeVisible()
+    const counts = await lower.evaluate(el => [Number(el.dataset.scene), Number(el.dataset.local ?? 0)])
+    expect(counts[0]).toBeGreaterThan(0)
+    expect(counts[1]).toBe(mode === 'single' ? counts[0] : 0)
+  })
+}

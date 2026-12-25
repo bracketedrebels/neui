@@ -196,9 +196,9 @@ function useScene(sticky = false) {
     const viewport = bindViewport(host, lower.current)
     const plugins = [stickyRidges(host)]
     const caps = [upper.current, lower.current]
-    const presentation = pinMaterial(host, caps)
+    const presentation = pinMaterial(host, caps, mode === 'direct' || mode === 'single' ? mode : 'double')
     if (binding?.beforeMeasure) plugins.push(binding, presentation)
-    const probe = meter.current ? measureForm(host, meter.current) : undefined
+    const probe = meter.current ? measureForm(host, meter.current, mode ?? 'double') : undefined
     const scene = mountLandscape(host, { canvas: layer, plugins, onFrame: probe?.onFrame })
     return () => {
       probe?.dispose()

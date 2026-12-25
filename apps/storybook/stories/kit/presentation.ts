@@ -1,7 +1,11 @@
 import type { FrameContext, LandscapePlugin } from '@neui-tools/landscape'
 
 /** Present one solved scene in document space with native sticky end caps. */
-export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]): LandscapePlugin & { dispose(): void } {
+export function pinMaterial(
+  host: HTMLElement,
+  caps: (HTMLDivElement | null)[],
+  mode: 'direct' | 'single' | 'double',
+): LandscapePlugin & { dispose(): void } {
   const plans = new WeakMap<FrameContext, Plan>()
   const followers = new Map<HTMLElement, Follower>()
   function detach(clip: HTMLElement) {
@@ -65,13 +69,15 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
       if (!plan) return
       const layer = frame.canvas
       layer.classList.toggle('digest-pinned', plan.pinned)
+      // Keep the timeline, overscan and whole-list pinning identical in the control.
+      if (mode === 'direct') return
       const cuts = [0, 0]
       const timeline = !plan.pinned && plan.edges.length && plan.bleed && plan.extent
         ? layer.getAnimations()[0]?.timeline : null
       caps.forEach((clip, index) => {
         if (!clip) return
         const edge = plan.edges[index]
-        clip.hidden = (!timeline && !plan.pinned) || !edge || !paint(frame, edge, plan.bleed)
+        clip.hidden = (!timeline && !plan.pinned) || !edge || !paint(frame, edge, plan.bleed, mode)
         if (!clip.hidden && edge) cuts[index] = index ? frame.bounds.height - edge.cut : edge.cut
         if (!clip.hidden && edge && timeline) {
           const previous = followers.get(clip)
@@ -135,7 +141,7 @@ function follow(clip: HTMLElement, timeline: AnimationTimeline, { anchor, extent
   return { animation: clip.animate(frames, timing), anchor, extent, bleed }
 }
 
-function paint({ canvas, bounds }: FrameContext, edge: Edge, bleed: number) {
+function paint({ canvas, bounds }: FrameContext, edge: Edge, bleed: number, mode: 'single' | 'double') {
   const { clip, lower, depth, cut } = edge
   const holder = clip.firstElementChild as HTMLElement
   const strip = holder.firstElementChild as HTMLCanvasElement
@@ -156,7 +162,9 @@ function paint({ canvas, bounds }: FrameContext, edge: Edge, bleed: number) {
   ctx.drawImage(canvas, 0, lower ? line : line - rows, canvas.width, rows, 0, lower ? extra : 0, strip.width, rows)
   // Extend only the last scanline when scrolling opens the straight section.
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(canvas, 0, lower ? line : line - 1, strip.width, 1, 0, lower ? 0 : rows, strip.width, extra)
+  const source = mode === 'single' ? strip : canvas
+  const scanline = mode === 'single' ? (lower ? extra : rows - 1) : (lower ? line : line - 1)
+  ctx.drawImage(source, 0, scanline, strip.width, 1, 0, lower ? 0 : rows, strip.width, extra)
   clip.style.top = edge.y + 'px'
   clip.style.height = edge.height
   if (!lower) holder.style.top = edge.inset + 'px'

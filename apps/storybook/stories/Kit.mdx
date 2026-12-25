@@ -37,7 +37,13 @@ Automatic setup installs the frame hook. In a manual scene pass `stickyRidges(ro
 
 The fixed canvas follows submitted frames. During a main-thread stall a native control can move before the next submission. There is no separate footer image.
 
-The form renders one scene. When a list fills the screen the material stays fixed. When only one end sticks, the application copies that edge into a narrow sticky canvas and clips the same pixels out of the scrolling layer. Two fields can stick at opposite ends of the viewport at once. Neither strip runs a second solver or changes field markup. Each active edge costs one strip copy. Native sticky positioning follows the controls within the painted margin. Beyond that margin, the clips and the scrolling layer use the same scroll timeline to keep the seams joined until the next frame.
+The form renders one scene. The application copies each sticky edge into a narrow canvas and clips the same pixels out of the scrolling layer. Two fields can stick at opposite ends of the viewport. When a list fills the screen the material stays fixed and the lower strip follows the browser toolbar. Neither strip runs a second solver or changes field markup.
+
+Compare the same gesture with the same canvas size, scroll timeline and overscan. The meter shows the selected mode.
+
+- [double](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1) draws each strip and its wall extension from the scene canvas.
+- [single](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1&timeline=single) extends the wall from the strip’s own last scanline.
+- [direct](./iframe.html?id=utilities-kit--form&viewMode=story&perf=1&timeline=direct) skips the strips and their clipping. Partially pinned edges can drift during a fling until the next scene submission.
 
 ## Native Ridge
 
