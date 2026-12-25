@@ -68,3 +68,48 @@ test('native sticky ends join both side walls before solving and release on shor
   await field.locator('button').click()
   await expect(field.locator('output')).toContainText('0 из 144')
 })
+
+for (const id of ['projects', 'priority']) {
+  test('the virtual ' + id + ' contour follows the visible viewport and releases on close', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+    await page.goto('./iframe.html?id=utilities-kit--form&viewMode=story')
+    const field = page.locator('#' + id)
+    const trigger = field.locator('footer button').first()
+    await trigger.press('Enter')
+    await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+    await field.evaluate(node => scrollBy(0, node.getBoundingClientRect().top + 2800))
+    const canvas = page.locator('canvas.digest-material')
+    await expect(canvas).toHaveClass(/digest-pinned/)
+    await expect(canvas).toHaveCount(1)
+    for (const hidden of [0, 67, 24, 0]) {
+      await page.evaluate(h => {
+        const visual = window.visualViewport!
+        Object.defineProperty(visual, 'height', { configurable: true, value: innerHeight - h })
+        visual.dispatchEvent(new Event('resize'))
+      }, hidden)
+      await expect.poll(() => field.evaluate(section => {
+        const head = section.querySelector('header')!.getBoundingClientRect()
+        const label = section.querySelector('.neui-caption')!.getBoundingClientRect()
+        const foot = section.querySelector('footer')!.getBoundingClientRect()
+        const layer = document.querySelector('canvas.digest-material') as HTMLCanvasElement
+        const rect = layer.getBoundingClientRect()
+        const copy = document.createElement('canvas')
+        copy.width = innerWidth
+        copy.height = innerHeight
+        const ctx = copy.getContext('2d')!
+        ctx.drawImage(layer, rect.left, rect.top, rect.width, rect.height)
+        const ink = (y: number) => ctx.getImageData(head.right - 72, y - 2, 1, 5).data.some((v, i) => i % 4 === 3 && v > 4)
+        return {
+          caption: Math.abs(label.bottom - head.top) < 1,
+          footer: Math.abs(foot.bottom - window.visualViewport!.height + 12) < 1,
+          frame: ink(head.top) && ink(foot.bottom),
+        }
+      })).toEqual({ caption: true, footer: true, frame: true })
+    }
+    expect(await field.locator('[data-choice-index]').count()).toBeLessThan(45)
+    await trigger.click()
+    await expect(field).not.toHaveClass(/ls-sticky/)
+    await expect(canvas).not.toHaveClass(/digest-pinned/)
+    await expect(trigger).toBeInViewport()
+  })
+}

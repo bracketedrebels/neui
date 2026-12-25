@@ -4,6 +4,6 @@ The application writes all markup. Use native sections with direct header and fo
 
 ## Sticky controls
 
-The 144 rows, header and footer belong to the application. Apply `ls-sticky` to the section and set `--ls-sticky-top` and `--ls-sticky-bottom` to match the native CSS offsets. Install `stickyRidges(root)` alongside the DOM bindings in the manual scene. One rectangle follows the visible controls. The label and focus lamps use its shorter perimeter. Search for one project to release both ends.
+For an expanded virtual list, add `ls-sticky` to the field and position its direct header and footer with CSS `position: sticky`. Match their insets to `--ls-sticky-top` and `--ls-sticky-bottom`. Keep the caption baseline on the header’s top edge. Install `stickyRidges(root)` alongside the DOM bindings in the manual scene. One contour follows the controls. Both lamps and the caption use the visible perimeter.
 
-The fixed canvas follows submitted frames. During a main-thread stall a native control can move before the next submission. There is no separate footer image.
+Place an absolutely positioned caption just above the header and keep search inside the header. Reserve enough space above the pinned edge for the caption. If the visual viewport shrinks independently of layout, update the insets for both native controls and the canvas. Remove `ls-sticky` on collapse. Keyboard navigation keeps focused rows between the controls. Filtering and closing return to the section’s start even when the header is pinned.

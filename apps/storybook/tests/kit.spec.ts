@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 const url = './iframe.html?id=utilities-kit--form&viewMode=story'
 test.use({ viewport: { width: 390, height: 844 } })
 
-test('in-flow ends bound a virtual form list and keyboard selection survives filtering', async ({ page }) => {
+test('sticky ends bound a virtual form list and keyboard selection survives filtering', async ({ page }) => {
   await page.goto(url)
   const field = page.locator('#projects')
   const trigger = field.locator('footer button')
@@ -19,18 +19,21 @@ test('in-flow ends bound a virtual form list and keyboard selection survives fil
   await expect(field).toHaveCSS('--neui-focus-active', '1')
   await page.evaluate(() => window.scrollTo(0, 3600))
   await expect.poll(() => field.evaluate(node => {
-    const section = node.getBoundingClientRect()
     const head = node.querySelector('header')!.getBoundingClientRect()
     const foot = node.querySelector('footer')!.getBoundingClientRect()
     const label = node.querySelector('.neui-caption')!.getBoundingClientRect()
-    return Math.max(head.bottom, innerHeight - foot.top,
-      Math.abs(section.top - label.bottom),
-      Math.abs(section.bottom - foot.bottom))
+    return Math.max(Math.abs(head.top - 40), Math.abs(foot.bottom - innerHeight + 12),
+      Math.abs(head.top - label.bottom))
   })).toBeLessThan(1)
   await search.press('ArrowDown')
   await page.keyboard.press('End')
   const last = field.locator('[data-choice-index="143"] input')
   await expect(last).toBeFocused()
+  await expect.poll(() => last.evaluate(node => {
+    const field = node.closest('section')!
+    const row = node.closest('label')!.getBoundingClientRect()
+    return row.bottom <= field.querySelector('footer')!.getBoundingClientRect().top + 1
+  })).toBe(true)
   await last.press('Space')
   await expect(last).toBeChecked()
   await search.fill('Атлас')
@@ -214,7 +217,7 @@ for (const backend of ['WebGL 2', 'CPU']) {
         const rect = node.getBoundingClientRect()
         const caption = node.querySelector('.neui-caption')!.getBoundingClientRect()
         const footer = node.querySelector('footer')!.getBoundingClientRect()
-        return Math.max(Math.abs(rect.top - caption.bottom), Math.abs(rect.bottom - footer.bottom))
+        return Math.max(Math.abs(Math.max(rect.top, 40) - caption.bottom), Math.abs(Math.min(rect.bottom, innerHeight - 12) - footer.bottom))
       })).toBeLessThan(1)
       await expect.poll(() => field.evaluate(node => {
         const rect = node.getBoundingClientRect()

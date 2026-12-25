@@ -145,6 +145,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
   focus.observe(node, { attributes: true, attributeFilter: ['style'] })
   let watched: Element[] = []
   let lastHeight = 0
+  let lastOffset = 0
   return {
     measure() {
       const head = node.querySelector<HTMLElement>(':scope > header')
@@ -186,7 +187,9 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const span = fixed ? Math.max(0, band) : measured
       const lights = active && path.lights(y, span)
       return () => {
-        node.toggleAttribute('data-neui-resizing', lastHeight > 0 && height !== lastHeight)
+        const offset = root.top - origin
+        node.toggleAttribute('data-neui-resizing', lastHeight > 0 && (height !== lastHeight || offset !== lastOffset))
+        lastOffset = offset
         lastHeight = height
         put('--_neui-tip', tip + 'px')
         put('--ls-gap-at', path.gapAt)

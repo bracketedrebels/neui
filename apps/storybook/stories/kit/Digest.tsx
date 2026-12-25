@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
+import type { LandscapePlugin } from '@neui-tools/landscape'
 import { mountKit, scrollTimeline, stickyRidges } from '@neui-tools/kit/dom'
 import { calendarDraft } from '@neui-tools/kit'
 import type { CalendarRangeDraft, Option } from '@neui-tools/kit'
@@ -184,16 +185,60 @@ function useScene(sticky = false) {
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const plugin = sticky ? stickyRidges(host) : binding
-    const scene = mountLandscape(host, { canvas: layer, plugins: plugin ? [plugin] : [] })
+    const viewport = bindViewport(host)
+    const plugins = [stickyRidges(host)]
+    if (binding) plugins.push(binding, pinMaterial(host))
+    const scene = mountLandscape(host, { canvas: layer, plugins })
     return () => {
       scene.dispose()
+      viewport.abort()
       binding?.dispose()
-      layer.classList.remove('digest-bleed', 'digest-document')
+      layer.classList.remove('digest-bleed', 'digest-document', 'digest-pinned')
       unbind()
     }
   }, [sticky])
   return { root, canvas }
+}
+
+// A toolbar or on-screen keyboard can change the visible area without
+// resizing the layout viewport used by native position: sticky.
+function bindViewport(host: HTMLElement) {
+  const controller = new AbortController()
+  const visual = window.visualViewport
+  const update = () => {
+    const top = visual?.offsetTop ?? 0
+    const bottom = top + (visual?.height ?? innerHeight)
+    const put = (key: string, value: number) => {
+      const px = Math.max(0, value) + 'px'
+      if (host.style.getPropertyValue(key) !== px) host.style.setProperty(key, px)
+    }
+    put('--digest-top', top)
+    put('--digest-bottom', document.documentElement.clientHeight - bottom)
+    put('--digest-frame-bottom', innerHeight - bottom)
+  }
+  const options = { signal: controller.signal, passive: true }
+  visual?.addEventListener('resize', update, options)
+  visual?.addEventListener('scroll', update, options)
+  window.addEventListener('resize', update, options)
+  update()
+  return controller
+}
+
+// Only the fully pinned contour is stationary between frame submissions.
+// Keep the document timeline running for a seamless return to normal fields.
+function pinMaterial(host: HTMLElement): LandscapePlugin {
+  let pinned = false
+  return {
+    beforeMeasure() {
+      pinned = Array.from(host.querySelectorAll('.ls-sticky')).some(field => {
+        const bounds = field.getBoundingClientRect()
+        return bounds.top <= 0 && bounds.bottom >= innerHeight
+      })
+    },
+    afterRender({ frame }) {
+      frame.canvas.classList.toggle('digest-pinned', pinned)
+    },
+  }
 }
 
 const sections = [

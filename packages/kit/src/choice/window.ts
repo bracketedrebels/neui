@@ -85,7 +85,14 @@ export const useLayout = typeof document === 'undefined' ? useEffect : useLayout
 /** Bring a row into its native viewport. */
 export function revealRow(target: HTMLElement) {
   const container = scrollContainer(target)
-  const { top, bottom } = viewport(container)
+  let { top, bottom } = viewport(container)
+  const field = target.closest('.neui-ridge.ls-sticky')
+  if (field) {
+    const head = field.querySelector(':scope > header')?.getBoundingClientRect()
+    const foot = field.querySelector(':scope > footer')?.getBoundingClientRect()
+    if (head) top = Math.max(top, head.bottom)
+    if (foot) bottom = Math.min(bottom, foot.top)
+  }
   const rect = (target.closest('.neui-choice') ?? target).getBoundingClientRect()
   const shift = rect.top < top ? rect.top - top : Math.max(0, rect.bottom - bottom)
   if (shift) move(container, shift)
@@ -132,7 +139,13 @@ export function followExpansion(list: HTMLElement) {
 }
 
 function fieldTop(field: HTMLElement) {
-  return (field.querySelector(':scope > header') ?? field).getBoundingClientRect().top
+  const header = field.querySelector(':scope > header')
+  if (header && field.classList.contains('ls-sticky')) {
+    // The pinned header stays put even thousands of pixels into the list.
+    const inset = parseFloat(getComputedStyle(header).top) || 0
+    return field.getBoundingClientRect().top - Math.max(0, inset - (window.visualViewport?.offsetTop ?? 0))
+  }
+  return (header ?? field).getBoundingClientRect().top
 }
 
 function scrollContainer(host: Element) {

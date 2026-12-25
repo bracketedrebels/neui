@@ -19,7 +19,7 @@ npx @neui-tools/cli add kit
 
 [Open the full form](./iframe.html?id=utilities-kit--form&viewMode=story)
 
-Expand the first field and scroll through 144 projects. Select another project, search for a different one and press Escape. Reopen to see selected items first. The next field can promote one of them to the top of the digest. The example uses Russian UI copy and keeps changes in memory.
+Expand either project field and scroll through 144 projects. Both lists virtualize rows while keeping search and actions visible. The frame uses one continuous contour. Select another project, search for a different one and press Escape. Reopen to see selected items first. The next field can promote one of them to the top of the digest. The example uses Russian UI copy and keeps changes in memory.
 
 <iframe title="Interactive notification preferences" src="./iframe.html?id=utilities-kit--form&viewMode=story" style={{width: '100%', height: 'min(80dvh, 760px)', border: 0, borderRadius: 16}} />
 
@@ -31,11 +31,11 @@ The 144 rows, header and footer belong to the application. Apply `ls-sticky` to 
 
 The fixed canvas follows submitted frames. During a main-thread stall a native control can move before the next submission. There is no separate footer image.
 
-The main form keeps its document-scrolling canvas and virtual list.
+The form uses one canvas. When a list fills the screen the layer stays fixed, then resumes following the document at either end. The controls and material share the visible viewport, including changes from mobile browser chrome.
 
 ## Native Ridge
 
-The form supplies one canvas to Landscape. The section supplies one full-height contour. The header and footer scroll with the rows. The caption baseline sits on the top edge of the opening.
+By default the section supplies one full-height contour. Add `ls-sticky` while a searchable catalogue is expanded to constrain the outline. The caption baseline sits on the top edge of the opening.
 
 ```html
 <section class="neui-ridge" aria-labelledby="projects-label">

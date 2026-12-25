@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useVirtualWindow } from './window.js'
+import { returnToStart, revealRow, useVirtualWindow } from './window.js'
 
 afterEach(() => {
   cleanup()
@@ -52,4 +52,31 @@ it('holds the first window during disclosure, buffers flings and respects fixed 
   rerender(<Window overscan={0} />)
   expect(scroll(1200)).toBe('30–42')
   expect(scroll(1040)).toBe('26–38')
+})
+
+it('keeps focus between pinned controls and rebases using the original section', () => {
+  const { container } = render(<div style={{ overflowY: 'auto' }}>
+    <section className="neui-ridge ls-sticky">
+      <header style={{ top: '40px' }} />
+      <div className="neui-choice"><input /></div>
+      <footer />
+    </section>
+  </div>)
+  const parent = container.firstElementChild!
+  const field = parent.querySelector('section')!
+  const row = field.querySelector<HTMLElement>('.neui-choice')!
+  const target = row.querySelector('input')!
+  vi.spyOn(parent, 'clientHeight', 'get').mockReturnValue(500)
+  vi.spyOn(field, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -960, 300, 2400))
+  vi.spyOn(field.querySelector('header')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 300, 60))
+  vi.spyOn(field.querySelector('footer')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 440, 300, 48))
+  const bounds = vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 420, 300, 56))
+  parent.scrollTop = 1000
+  revealRow(target)
+  expect(parent.scrollTop).toBe(1036)
+  bounds.mockReturnValue(new DOMRect(0, 64, 300, 56))
+  revealRow(target)
+  expect(parent.scrollTop).toBe(1000)
+  returnToStart(row)
+  expect(parent.scrollTop).toBe(0)
 })
