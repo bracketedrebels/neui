@@ -375,17 +375,18 @@ for (const mode of ['direct', 'single', 'double']) {
   })
 }
 
-for (const pinned of [false, true]) {
-  test('toolbar alone commits the footer with its ' + (pinned ? 'fixed' : 'moving') + ' contour', async ({ page }) => {
+for (const mode of ['sync', 'top']) for (const pinned of [false, true]) {
+  test(mode + ' toolbar alone commits the footer with its ' + (pinned ? 'fixed' : 'moving') + ' contour', async ({ page }) => {
     // Read pixels from the retained WebGL surface after submission.
     await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
-    await page.goto(url + '&timeline=sync')
+    await page.goto(url + '&timeline=' + mode)
     const field = page.locator('#projects')
     await field.locator('footer button').press('Enter')
     await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
     await field.evaluate((el, y) => scrollBy(0, el.getBoundingClientRect().top - y), pinned ? -1200 : 240)
     const layer = page.locator('.digest-material')
     const foot = field.locator('footer')
+    if (mode === 'top') await expect(foot).toHaveCSS('bottom', 'auto')
     const edge = () => foot.evaluate(node => node.getBoundingClientRect().bottom)
     await expect.poll(edge).toBeCloseTo(832)
     if (pinned) await expect(layer).toHaveClass(/digest-pinned/)
@@ -427,3 +428,19 @@ for (const pinned of [false, true]) {
     }
   })
 }
+
+test('top anchored footer releases at the natural end of the second catalogue', async ({ page }) => {
+  await page.goto(url + '&timeline=top')
+  const field = page.locator('#priority')
+  const foot = field.locator('footer')
+  await expect(foot).toHaveCSS('bottom', 'auto')
+  await foot.locator('button').first().press('Enter')
+  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+  for (const target of [1500, 620, 1500]) {
+    await field.evaluate((el, y) => scrollBy(0, el.getBoundingClientRect().bottom - y), target)
+    await expect.poll(() => field.evaluate(el => {
+      const expected = Math.min(832, el.getBoundingClientRect().bottom)
+      return Math.abs(el.querySelector('footer')!.getBoundingClientRect().bottom - expected)
+    })).toBeLessThan(1)
+  }
+})

@@ -104,6 +104,20 @@
 .digest-sync .neui-ridge.ls-sticky > header {
   top: calc(var(--digest-head) + var(--digest-painted-top, 0px));
 }
+/* Both sticky edges now use the same origin as the canvas. Start the
+   footer at the first possible capsule and reserve its space at the end.
+   DOM order, focus order and the list's natural height stay unchanged. */
+.digest-sync .neui-ridge.ls-sticky.digest-top-anchor > footer {
+  order: -1;
+  bottom: auto;
+  top: calc(var(--digest-painted-end, 100%) - var(--digest-foot) - var(--digest-footer-height));
+}
+.digest-sync .neui-ridge.ls-sticky.digest-top-anchor > header {
+  margin-top: calc(-1 * (var(--digest-footer-height) + var(--_neui-foot-reserve, 0px)));
+}
+.digest-sync .neui-ridge.ls-sticky.digest-top-anchor > :has(+ footer) {
+  margin-bottom: var(--digest-footer-height);
+}
 /* Viewport offsets move the controls. Only paint the visible gutters, or
    the keyboard-sized backplates cover the contents of adjacent fields. */
 .digest .neui-ridge.ls-sticky > header::after { top: calc(-1 * var(--digest-head)) }

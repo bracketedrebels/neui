@@ -194,7 +194,7 @@ function useScene(sticky = false) {
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const sync = mode === 'sync' && !!binding?.beforeMeasure
+    const sync = (mode === 'sync' || mode === 'top') && !!binding?.beforeMeasure
     const viewport = bindViewport(host, lower.current, sync)
     const plugins = [stickyRidges(host)]
     const caps = [upper.current, lower.current]
@@ -204,9 +204,11 @@ function useScene(sticky = false) {
     const probe = meter.current ? measureForm(host, meter.current, mode ?? 'double') : undefined
     const scene = mountLandscape(host, { canvas: layer, plugins, onFrame: probe?.onFrame })
     if (sync) viewport.listen(scene.invalidate)
+    const release = sync && mode === 'top' ? anchorFooters(host) : undefined
     return () => {
       probe?.dispose()
       scene.dispose()
+      release?.()
       viewport.abort()
       presentation.dispose()
       binding?.dispose()
@@ -217,6 +219,30 @@ function useScene(sticky = false) {
     }
   }, [sticky])
   return { root, canvas, upper, lower, meter }
+}
+
+// The two catalogues keep their footers mounted even when collapsed.
+function anchorFooters(host: HTMLElement) {
+  const fields = host.querySelectorAll<HTMLElement>(':is(#projects, #priority)')
+  const observer = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const field = entry.target.parentElement
+      const height = entry.borderBoxSize[0]?.blockSize
+      if (field && height) field.style.setProperty('--digest-footer-height', height + 'px')
+      field?.classList.toggle('digest-top-anchor', !!height)
+    }
+  })
+  for (const field of fields) {
+    const footer = field.querySelector(':scope > footer')
+    if (footer) observer.observe(footer, { box: 'border-box' })
+  }
+  return () => {
+    observer.disconnect()
+    for (const field of fields) {
+      field.classList.remove('digest-top-anchor')
+      field.style.removeProperty('--digest-footer-height')
+    }
+  }
 }
 
 // A toolbar or on-screen keyboard can change the visible area without
