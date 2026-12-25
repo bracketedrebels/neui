@@ -1,11 +1,23 @@
 import type { FrameContext, LandscapePlugin } from '@neui-tools/landscape'
 
 /** Present one solved scene in document space with native sticky end caps. */
-export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]): LandscapePlugin {
+export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]): LandscapePlugin & { dispose(): void } {
   const plans = new WeakMap<FrameContext, Plan>()
+  const followers = new Map<HTMLElement, Follower>()
+  function detach(clip: HTMLElement) {
+    followers.get(clip)?.animation.cancel()
+    followers.delete(clip)
+  }
   return {
+    dispose() {
+      for (const clip of followers.keys()) detach(clip)
+    },
     beforeMeasure(frame, origin) {
-      const plan: Plan = { pinned: false, edges: [] }
+      const source = host.ownerDocument.scrollingElement
+      const plan: Plan = {
+        pinned: false, edges: [], anchor: source?.scrollTop ?? 0, extent: source?.scrollHeight ?? 0,
+        bleed: Math.max(0, -origin.top),
+      }
       plans.set(frame, plan)
       for (const field of host.querySelectorAll('.ls-sticky')) {
         const rect = field.getBoundingClientRect()
@@ -16,12 +28,16 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
         }
         const css = getComputedStyle(field)
         const top = parseFloat(css.getPropertyValue('--neui-sticky-top'))
-        const bottom = innerHeight - parseFloat(css.getPropertyValue('--neui-sticky-bottom'))
+        const inset = parseFloat(css.getPropertyValue('--neui-sticky-bottom'))
+        const bottom = innerHeight - inset
         const radius = Math.ceil(parseFloat(css.borderTopRightRadius))
         // The contour releases as a capsule once the native controls meet.
-        const start = rect.top < top && rect.bottom > top + 2 * radius && parseFloat(css.getPropertyValue('--ls-sticky-top')) >= top
+        // Compare insets directly. Subtracting fractional toolbar offsets from
+        // the viewport twice can reverse the comparison at exact equality.
+        const start = rect.top < top && rect.bottom > top + 2 * radius &&
+          parseFloat(css.getPropertyValue('--ls-sticky-top')) >= top
         const end = rect.bottom > bottom && rect.top < bottom - 2 * radius &&
-          parseFloat(css.getPropertyValue('--ls-sticky-bottom')) >= innerHeight - bottom
+          parseFloat(css.getPropertyValue('--ls-sticky-bottom')) >= inset
         if (start && end) {
           plan.pinned = true
           return
@@ -33,12 +49,12 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
         const edge = Math.round(start ? top : bottom)
         const available = Math.floor(start ? rect.bottom - edge : edge - rect.top)
         // Cut on a straight wall, leaving the opposite corner in the moving bitmap.
-        const depth = Math.min(available - radius, radius + bleed)
-        const travel = Math.min(bleed, start ? edge - rect.top : rect.bottom - edge)
+        const depth = Math.min(available - radius, radius + plan.bleed)
+        const travel = Math.min(plan.bleed, start ? edge - rect.top : rect.bottom - edge)
         const seam = edge + (start ? depth : -depth)
         plan.edges[index] = {
           clip, cut: seam - origin.top, depth, radius, lower: end,
-          y: scrollY + (start ? edge - padding - travel : seam),
+          y: plan.anchor + (start ? edge - padding - travel : seam),
           height: depth + padding + travel,
           inset: (start ? edge : document.documentElement.clientHeight - edge) - padding,
         }
@@ -50,14 +66,19 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
       const layer = frame.canvas
       layer.classList.toggle('digest-pinned', plan.pinned)
       const cuts = [0, 0]
+      const timeline = !plan.pinned && plan.edges.length && plan.bleed && plan.extent
+        ? layer.getAnimations()[0]?.timeline : null
       caps.forEach((clip, index) => {
         if (!clip) return
         const edge = plan.edges[index]
-        clip.hidden = plan.pinned || !edge || !paint(frame, edge)
-        if (!clip.hidden && edge) {
+        clip.hidden = !timeline || !edge || !paint(frame, edge, plan.bleed)
+        if (!clip.hidden && edge && timeline) {
+          const previous = followers.get(clip)
+          if (previous?.animation.timeline !== timeline) detach(clip)
+          followers.set(clip, follow(clip, timeline, plan, followers.get(clip)))
           const y = edge.cut
           cuts[index] = index ? frame.bounds.height - y : y
-        }
+        } else detach(clip)
       })
       const crop = cuts.some(Boolean) ? 'inset(' + cuts[0] + 'px 0px ' + cuts[1] + 'px)' : ''
       if (layer.style.clipPath !== crop) layer.style.clipPath = crop
@@ -65,7 +86,17 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
   }
 }
 
-interface Plan {
+interface ScrollSample {
+  anchor: number
+  extent: number
+  bleed: number
+}
+
+interface Follower extends ScrollSample {
+  animation: Animation
+}
+
+interface Plan extends ScrollSample {
   pinned: boolean
   edges: Edge[]
 }
@@ -82,9 +113,30 @@ interface Edge {
 }
 
 const padding = 12
-const bleed = 96
 
-function paint({ canvas, bounds }: FrameContext, edge: Edge) {
+// Native sticky travel ends at the painted margin. Beyond it, move the clip
+// with the main layer until a new frame replaces both halves of the contour.
+function follow(clip: HTMLElement, timeline: AnimationTimeline, { anchor, extent, bleed }: ScrollSample, prior?: Follower) {
+  if (prior && prior.anchor === anchor && prior.extent === extent && prior.bleed === bleed) return prior
+  const start = Math.max(0, anchor - bleed)
+  const end = Math.min(extent, anchor + bleed)
+  const key = (y: number) => ({
+    offset: y / extent,
+    translate: '0 ' + (y - Math.max(start, Math.min(end, y))) + 'px',
+  })
+  const frames = [key(0), key(start), key(end), key(extent)]
+  const rangeEnd = extent + 'px'
+  if (prior) {
+    if (extent !== prior.extent) Reflect.set(prior.animation, 'rangeEnd', rangeEnd)
+    const effect = prior.animation.effect as KeyframeEffect
+    effect.setKeyframes(frames)
+    return { animation: prior.animation, anchor, extent, bleed }
+  }
+  const timing = { timeline, fill: 'both' as const, rangeEnd }
+  return { animation: clip.animate(frames, timing), anchor, extent, bleed }
+}
+
+function paint({ canvas, bounds }: FrameContext, edge: Edge, bleed: number) {
   const { clip, lower, depth, cut } = edge
   const holder = clip.firstElementChild as HTMLElement
   const strip = holder.firstElementChild as HTMLCanvasElement

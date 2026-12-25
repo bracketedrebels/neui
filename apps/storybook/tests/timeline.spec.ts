@@ -214,3 +214,82 @@ for (const height of [360, 706]) {
     await expect(page.locator('.digest-cap:not(.digest-lower)')).toBeHidden()
   })
 }
+
+for (const side of ['lower', 'upper']) {
+  test('the ' + side + ' arc stays attached through a fling beyond the painted margin', async ({ page }) => {
+    await page.goto(url)
+    const field = page.locator('#priority')
+    const lower = side === 'lower'
+    const control = field.locator(lower ? 'footer' : 'header')
+    await field.locator('footer button').first().press('Enter')
+    await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+    await page.evaluate(() => document.fonts.ready)
+    await field.evaluate((el, lower) => {
+      const rect = el.getBoundingClientRect()
+      scrollBy(0, lower ? rect.top - 240 : rect.bottom - innerHeight + 240)
+    }, lower)
+    const selector = lower ? '.digest-lower' : '.digest-cap:not(.digest-lower)'
+    const cap = page.locator(selector)
+    await expect(cap).toBeVisible()
+    await expect.poll(() => cap.evaluate((node, lower) => {
+      const rect = node.querySelector('canvas')!.getBoundingClientRect()
+      return Math.abs(lower ? rect.bottom - innerHeight : rect.top - 28)
+    }, lower)).toBeLessThan(1)
+    const errors = await control.evaluate(async (el, { lower, selector }) => {
+      const cap = document.querySelector<HTMLElement>(selector)!
+      const strip = cap.querySelector('canvas')!
+      const layer = document.querySelector<HTMLElement>('.digest-material')!
+      const raf = window.requestAnimationFrame
+      const next = () => new Promise(resolve => raf.call(window, resolve))
+      const held: FrameRequestCallback[] = []
+      const start = scrollY
+      const errors = []
+      window.requestAnimationFrame = cb => held.push(cb)
+      try {
+        for (const delta of [-64, -160, -340, 140, -120, 0]) {
+          scrollTo(0, start + (lower ? delta : -delta))
+          await next()
+          await next()
+          const crop = layer.style.clipPath.slice(6).split(' ')
+          const bounds = layer.getBoundingClientRect()
+          const seam = lower ? bounds.bottom - parseFloat(crop[2]) : bounds.top + parseFloat(crop[0])
+          const edge = el.getBoundingClientRect()[lower ? 'bottom' : 'top']
+          const arc = strip.getBoundingClientRect()
+          const rect = cap.getBoundingClientRect()
+          errors.push([
+            Math.abs((lower ? arc.bottom - 12 : arc.top + 12) - edge),
+            Math.abs((lower ? rect.top : rect.bottom) - seam),
+            Math.max(0, rect.top - edge, edge - rect.bottom),
+          ])
+        }
+      } finally {
+        window.requestAnimationFrame = raf
+        held.forEach(cb => raf.call(window, cb))
+      }
+      return errors
+    }, { lower, selector })
+    expect(errors.filter(sample => Math.max(...sample) >= 1)).toEqual([])
+  })
+}
+
+test('fractional toolbar offsets keep a short field attached to the visible footer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 706 })
+  await page.goto(url)
+  const field = page.locator('#channels')
+  await expect(field).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 560))
+  const lower = page.locator('.digest-lower')
+  await expect(lower).toBeVisible()
+  for (const hidden of [0.1, 21.3, 0]) {
+    await page.evaluate(height => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight - height })
+      visualViewport!.dispatchEvent(new Event('resize'))
+    }, hidden)
+    await expect.poll(() => field.evaluate(el => {
+      const strip = document.querySelector('.digest-lower canvas')!
+      const foot = el.querySelector('footer')!.getBoundingClientRect().bottom
+      return Math.max(Math.abs(foot - visualViewport!.height + 12), Math.abs(strip.getBoundingClientRect().bottom - 12 - foot))
+    })).toBeLessThan(1)
+  }
+})

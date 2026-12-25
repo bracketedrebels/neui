@@ -192,11 +192,13 @@ function useScene(sticky = false) {
     const viewport = bindViewport(host)
     const plugins = [stickyRidges(host)]
     const caps = [upper.current, lower.current]
-    if (binding) plugins.push(binding, pinMaterial(host, caps))
+    const presentation = pinMaterial(host, caps)
+    if (binding?.beforeMeasure) plugins.push(binding, presentation)
     const scene = mountLandscape(host, { canvas: layer, plugins })
     return () => {
       scene.dispose()
       viewport.abort()
+      presentation.dispose()
       binding?.dispose()
       layer.style.removeProperty('clip-path')
       for (const cap of caps) if (cap) cap.hidden = true
