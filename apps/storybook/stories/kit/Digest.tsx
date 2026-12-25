@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { fromEvent, merge } from 'rxjs'
 import { mountLandscape } from '@neui-tools/landscape'
 import type { FrameContext, LandscapePlugin } from '@neui-tools/landscape'
 import { mountKit, scrollTimeline, stickyRidges } from '@neui-tools/kit/dom'
@@ -194,13 +195,15 @@ function useScene(sticky = false) {
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const sync = (mode === 'sync' || mode === 'top') && !!binding?.beforeMeasure
-    const viewport = bindViewport(host, lower.current, sync)
+    const framed = mode === 'frame' && !!binding?.beforeMeasure
+    const sync = (framed || mode === 'sync' || mode === 'top') && !!binding?.beforeMeasure
+    const viewport = bindViewport(host, lower.current, sync, framed)
     const plugins = [stickyRidges(host)]
+    if (framed) plugins.unshift(viewport.plugin)
     const caps = [upper.current, lower.current]
-    const presentation = pinMaterial(host, caps, sync || mode === 'direct' ? 'direct' : mode === 'single' ? 'single' : 'double')
+    const presentation = pinMaterial(host, caps, framed ? 'frame' : sync || mode === 'direct' ? 'direct' : mode === 'single' ? 'single' : 'double')
     if (binding?.beforeMeasure) plugins.push(binding, presentation)
-    if (sync) plugins.push(viewport.plugin)
+    if (sync && !framed) plugins.push(viewport.plugin)
     const probe = meter.current ? measureForm(host, meter.current, mode ?? 'double') : undefined
     const scene = mountLandscape(host, { canvas: layer, plugins, onFrame: probe?.onFrame })
     if (sync) viewport.listen(scene.invalidate)
@@ -245,9 +248,26 @@ function anchorFooters(host: HTMLElement) {
   }
 }
 
+// Read every footer before writing any offsets. A conditional footer may
+// appear, wrap or disappear between frames without a viewport resize.
+function measureFooters(host: HTMLElement) {
+  const fields = host.querySelectorAll<HTMLElement>(
+    '.neui-ridge.ls-sticky:has(> header + fieldset + footer), .digest-top-anchor',
+  )
+  const sizes = Array.from(fields, field =>
+    field.querySelector(':scope > header + fieldset + footer')?.getBoundingClientRect().height ?? 0)
+  fields.forEach((field, index) => {
+    const height = sizes[index]
+    const value = height ? height + 'px' : ''
+    if (field.style.getPropertyValue('--digest-footer-height') === value) return
+    field.style.setProperty('--digest-footer-height', value)
+    field.classList.toggle('digest-top-anchor', !!height)
+  })
+}
+
 // A toolbar or on-screen keyboard can change the visible area without
 // resizing the layout viewport used by native position: sticky.
-function bindViewport(host: HTMLElement, cap: HTMLElement | null, sync: boolean) {
+function bindViewport(host: HTMLElement, cap: HTMLElement | null, sync: boolean, framed: boolean) {
   const lower = sync ? null : cap
   const controller = new AbortController()
   const visual = window.visualViewport
@@ -277,17 +297,23 @@ function bindViewport(host: HTMLElement, cap: HTMLElement | null, sync: boolean)
     // The toolbar can expose more pixels before innerHeight catches up.
     // Preserve the signed difference so the frame reaches the same edge.
     put('--digest-frame-bottom', sync ? layout - bottom : Math.max(0, layout - bottom))
-    invalidate?.()
+    if (!framed) invalidate?.()
   }
   const options = { signal: controller.signal, passive: true }
-  visual?.addEventListener('resize', update, options)
-  visual?.addEventListener('scroll', update, options)
-  window.addEventListener('resize', update, options)
+  if (!framed) {
+    visual?.addEventListener('resize', update, options)
+    visual?.addEventListener('scroll', update, options)
+    window.addEventListener('resize', update, options)
+  }
   update()
   // Measure the contour against the new viewport. Native controls keep the
   // previous coordinates until that exact submission replaces the bitmap.
   const plugin: LandscapePlugin = {
     beforeMeasure(frame) {
+      if (framed) {
+        update()
+        measureFooters(host)
+      }
       samples.set(frame, latest)
     },
     afterRender({ frame }) {
@@ -301,11 +327,26 @@ function bindViewport(host: HTMLElement, cap: HTMLElement | null, sync: boolean)
   return {
     plugin,
     listen(refresh: () => void) {
+      // Landscape already invalidates on captured scroll (including nested
+      // scrollers), window resize and canvas resize. Add only missing signals.
+      if (framed && visual) {
+        const subscription = merge(
+          fromEvent(visual, 'resize'),
+          fromEvent(visual, 'scroll'),
+        ).subscribe(() => refresh())
+        controller.signal.addEventListener('abort', () => subscription.unsubscribe())
+      }
       invalidate = refresh
       host.classList.add('digest-sync')
     },
     abort() {
       controller.abort()
+      if (framed) {
+        for (const field of host.querySelectorAll<HTMLElement>('.digest-top-anchor')) {
+          field.classList.remove('digest-top-anchor')
+          field.style.removeProperty('--digest-footer-height')
+        }
+      }
       host.classList.remove('digest-sync')
       host.style.removeProperty('--digest-painted-end')
       host.style.removeProperty('--digest-painted-top')

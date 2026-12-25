@@ -444,3 +444,43 @@ test('top anchored footer releases at the natural end of the second catalogue', 
     })).toBeLessThan(1)
   }
 })
+
+test('frame samples the delivery footer after mixed scroll and viewport events', async ({ page }) => {
+  await page.goto(url + '&timeline=frame')
+  const field = page.locator('#sequence')
+  const footer = field.locator('footer')
+  await expect(footer).toHaveCSS('bottom', 'auto')
+  await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 690))
+  const canvas = page.locator('.digest-material')
+  await expect(canvas).toHaveClass(/digest-pinned/)
+  const bottom = () => footer.evaluate(el => el.getBoundingClientRect().bottom)
+  await expect.poll(bottom).toBeCloseTo(832)
+  const held = await footer.evaluate(async el => {
+    const raf = window.requestAnimationFrame
+    const queued: FrameRequestCallback[] = []
+    const next = () => new Promise(resolve => raf.call(window, resolve))
+    await next()
+    window.requestAnimationFrame = cb => queued.push(cb)
+    try {
+      const viewport = visualViewport!
+      Object.defineProperty(viewport, 'height', { configurable: true, value: 800 })
+      viewport.dispatchEvent(new Event('resize'))
+      scrollBy(0, 20)
+      // The final viewport value is available at measure time, before
+      // the browser delivers its next visualViewport notification.
+      Object.defineProperty(viewport, 'height', { configurable: true, value: 786 })
+      await next()
+      await next()
+      return [el.getBoundingClientRect().bottom, document.querySelector('.digest-material')!.getBoundingClientRect().top]
+    } finally {
+      window.requestAnimationFrame = raf
+      queued.forEach(cb => raf.call(window, cb))
+    }
+  })
+  expect(held).toEqual([832, -96])
+  await expect.poll(bottom).toBeCloseTo(774)
+  await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - 600))
+  await expect.poll(() => field.evaluate(el => Math.abs(
+    el.getBoundingClientRect().bottom - el.querySelector('footer')!.getBoundingClientRect().bottom,
+  ))).toBeLessThan(1)
+})

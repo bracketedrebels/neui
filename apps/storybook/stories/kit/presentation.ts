@@ -4,7 +4,7 @@ import type { FrameContext, LandscapePlugin } from '@neui-tools/landscape'
 export function pinMaterial(
   host: HTMLElement,
   caps: (HTMLDivElement | null)[],
-  mode: 'direct' | 'single' | 'double',
+  mode: 'frame' | 'direct' | 'single' | 'double',
 ): LandscapePlugin & { dispose(): void } {
   const plans = new WeakMap<FrameContext, Plan>()
   const followers = new Map<HTMLElement, Follower>()
@@ -41,6 +41,13 @@ export function pinMaterial(
         // A fixed bitmap still needs a live lower edge when the browser
         // changes its toolbar height between two scene submissions.
         plan.pinned = (start && end) || (rect.top <= 0 && rect.bottom >= innerHeight)
+        if (mode === 'frame') {
+          // A document bitmap moves between submissions even when the
+          // footer is already sticky. Keep the lower arc in viewport space.
+          if (end && field.classList.contains('digest-top-anchor')) plan.pinned = true
+          if (plan.pinned) break
+          continue
+        }
         if (!start && !end) continue
         const upper = start && !end
         const index = upper ? 0 : 1
@@ -70,7 +77,7 @@ export function pinMaterial(
       const layer = frame.canvas
       layer.classList.toggle('digest-pinned', plan.pinned)
       // Keep the timeline, overscan and whole-list pinning identical in the control.
-      if (mode === 'direct') return
+      if (mode === 'direct' || mode === 'frame') return
       const cuts = [0, 0]
       const timeline = !plan.pinned && plan.edges.length && plan.bleed && plan.extent
         ? layer.getAnimations()[0]?.timeline : null
