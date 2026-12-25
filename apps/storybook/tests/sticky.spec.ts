@@ -108,8 +108,96 @@ for (const id of ['projects', 'priority']) {
     }
     expect(await field.locator('[data-choice-index]').count()).toBeLessThan(45)
     await trigger.click()
-    await expect(field).not.toHaveClass(/ls-sticky/)
+    await expect(field).toHaveClass(/ls-sticky/)
     await expect(canvas).not.toHaveClass(/digest-pinned/)
     await expect(trigger).toBeInViewport()
   })
 }
+
+test('short fields pin in both directions and leave as a capsule without changing layout', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-kit--form&viewMode=story')
+  await page.evaluate(() => document.fonts.ready)
+  const field = page.locator('#channels')
+  await expect(field).toHaveClass(/ls-sticky/)
+  await expect(page.locator('.neui-ridge:not(.ls-sticky)')).toHaveCount(0)
+  const original = await field.evaluate(node => node.getBoundingClientRect().height)
+  for (const y of [600, 670, 700, 600, 0, -70, -100, -70, 0]) {
+    await field.evaluate((node, top) => scrollBy(0, node.getBoundingClientRect().top - top), y)
+    await expect.poll(() => field.evaluate((node, height) => {
+      const css = getComputedStyle(node)
+      const rect = node.getBoundingClientRect()
+      const upper = node.querySelector('header')!.getBoundingClientRect()
+      const lower = node.querySelector('footer')!.getBoundingClientRect()
+      const min = parseFloat(css.borderTopRightRadius) * 2
+      const top = Math.max(rect.top, Math.min(40, rect.bottom - min))
+      const bottom = Math.min(rect.bottom, Math.max(innerHeight - 12, rect.top + min))
+      return Math.max(Math.abs(height - rect.height), Math.abs(upper.top - top), Math.abs(lower.bottom - bottom),
+        Math.abs(Math.max(rect.top, parseFloat(css.getPropertyValue('--ls-sticky-top'))) - top),
+        Math.abs(Math.min(rect.bottom, innerHeight - parseFloat(css.getPropertyValue('--ls-sticky-bottom'))) - bottom))
+    }, original)).toBeLessThan(1)
+  }
+})
+
+test('pinned focus stays on the same arc during scroll and reversals', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-kit--form&viewMode=story')
+  const field = page.locator('#projects')
+  const action = field.locator('footer button')
+  await action.press('Enter')
+  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+  await page.evaluate(() => scrollTo(0, 2000))
+  await expect(page.locator('canvas')).toHaveClass(/digest-pinned/)
+  for (const control of [field.getByRole('searchbox'), action]) {
+    await control.evaluate((node: HTMLElement) => node.focus({ preventScroll: true }))
+    await expect(control).toBeFocused()
+    const result = await field.evaluate(async node => {
+      const next = () => new Promise(requestAnimationFrame)
+      await next()
+      await next()
+      await Promise.allSettled(node.getAnimations().map(motion => motion.finished))
+      const css = getComputedStyle(node)
+      const read = () => ['1-at', '2-at', '1-len', '2-len'].map(key => parseFloat(css.getPropertyValue('--ls-lamp-' + key)))
+      const initial = read()
+      let drift = 0
+      for (const delta of [30, 70, 110, -18, -95, -60, 42]) {
+        scrollBy(0, delta)
+        await next()
+        await next()
+        drift = Math.max(drift, ...read().map((n, i) => Math.abs(initial[i] - n)))
+      }
+      return { drift, span: initial[2] }
+    })
+    expect(result.span).toBeGreaterThan(1)
+    expect(result.drift).toBeLessThan(0.01)
+  }
+})
+
+test('a focused row beyond either edge stays collapsed without restarting the lamp transition', async ({ page }) => {
+  await page.goto('./iframe.html?id=utilities-kit--form&viewMode=story')
+  const field = page.locator('#projects')
+  await field.locator('footer button').press('Enter')
+  await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+  await page.evaluate(() => scrollTo(0, 2300))
+  const row = field.locator('[data-choice-index="44"] input')
+  await row.evaluate((el: HTMLInputElement) => el.focus({ preventScroll: true }))
+  await expect(row).toBeFocused()
+  await expect.poll(() => field.evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--ls-lamp-1-len')))).toBeGreaterThan(1)
+  for (const y of [3100, 1600]) {
+    const samples = await field.evaluate(async (el, y) => {
+      const css = getComputedStyle(el)
+      const next = () => new Promise(requestAnimationFrame)
+      const values = []
+      for (const delta of [0, 32, 72, 50, 0]) {
+        scrollTo(0, y + delta)
+        await next()
+        await next()
+        values.push(['1-at', '2-at', '1-len', '2-len'].map(key => parseFloat(css.getPropertyValue('--ls-lamp-' + key))))
+      }
+      return values
+    }, y)
+    for (const sample of samples) {
+      expect(sample.slice(2)).toEqual([0, 0])
+      expect(sample).toEqual(samples[0])
+    }
+    await expect(row).toBeFocused()
+  }
+})

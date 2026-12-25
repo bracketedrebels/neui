@@ -89,41 +89,17 @@
 /* The canvas keeps its original overscan and origin when the toolbar moves. */
 .digest-material.digest-pinned { position: fixed; translate: none !important }
 .digest-experiment .digest-sticky { border-radius: 0 39px 23px 39px }
-.digest .neui-ridge.ls-sticky {
-  --digest-head: calc(40px + var(--digest-top, 0px));
+.digest {
+  --neui-sticky-top: calc(40px + var(--digest-top, 0px));
   --digest-foot: max(12px, env(safe-area-inset-bottom, 0px));
-  --ls-sticky-top: var(--digest-head);
-  --ls-sticky-bottom: calc(var(--digest-foot) + var(--digest-frame-bottom, 0px));
-}
-.digest-form .neui-ridge.ls-sticky { margin-top: 1.5rem }
-.digest .ls-sticky > :is(header, footer) {
-  position: sticky;
-  z-index: 1;
-  background: var(--neui-bg);
-}
-.digest .neui-ridge.ls-sticky > header {
-  top: var(--digest-head);
-  margin-top: 0;
-  padding-top: var(--neui-inset, 11px);
-}
-.digest .ls-sticky > footer {
-  bottom: calc(var(--digest-foot) + var(--digest-bottom, 0px));
+  --neui-sticky-bottom: calc(var(--digest-foot) + var(--digest-frame-bottom, 0px));
+  --neui-sticky-foot: calc(var(--digest-foot) + var(--digest-bottom, 0px));
 }
 .digest .digest-sticky.ls-sticky > header {
   padding-top: 0;
   height: 60px;
   display: flex;
   align-items: center;
-}
-.digest .ls-sticky > header > .neui-caption {
-  position: absolute;
-  bottom: 100%;
-  margin: 0;
-  left: 0;
-  max-width: calc(100% - 54px);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .digest-sticky > header > input {
   font: inherit;
@@ -143,14 +119,6 @@
   font-size: 14px;
 }
 .digest-sticky > footer button:disabled { opacity: .5 }
-.digest .ls-sticky > :is(header, footer)::after {
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--digest-head)) 0 0;
-  z-index: -1;
-  background: var(--neui-bg);
-}
-.digest .ls-sticky > footer::after { inset: 0 0 calc(-1 * var(--digest-foot)) }
 .digest .neui-ridge.ls-sticky .neui-option { scroll-margin-block: 112px 86px }
 .digest .ls-sticky > :is(header, footer)::before {
   content: "";

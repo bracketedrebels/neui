@@ -153,7 +153,7 @@ export function StickyProjects() {
   return <><main className="neui-surface digest" ref={root} lang="ru" data-theme="dark">
     <div className="digest-projects digest-experiment">
       <h1>Сводка</h1>
-      <section className="neui-ridge digest-sticky ls-sticky" aria-labelledby="sticky-title">
+      <section className="neui-ridge digest-sticky" aria-labelledby="sticky-title">
         <header>
           <label className="neui-caption" id="sticky-title" htmlFor="sticky-search">Проекты в сводке</label>
           <input className="neui-focus-trackable" id="sticky-search" type="search" value={query} placeholder="Поиск проектов"

@@ -1,9 +1,11 @@
 # Form behavior
 
-The application writes all markup. Use native sections with direct header and footer children. The section supplies the full outline, including the complete height of a virtual list. Hooks, CSS and delegated handlers never insert siblings or wrappers.
+The application writes all markup. Use native sections with direct header and footer children. The section retains its full layout height while the visible outline follows the controls. Hooks, CSS and delegated handlers never insert siblings or wrappers.
 
 ## Sticky controls
 
-For an expanded virtual list, add `ls-sticky` to the field and position its direct header and footer with CSS `position: sticky`. Match their insets to `--ls-sticky-top` and `--ls-sticky-bottom`. Keep the caption baseline on the header’s top edge. Install `stickyRidges(root)` alongside the DOM bindings in the manual scene. One contour follows the controls. Both lamps and the caption use the visible perimeter.
+Every `neui-ridge` uses one sticky contour, including short fields, collapsed disclosures and lists without a footer. The application owns the direct header, body and optional footer. Set `--neui-sticky-top` (40px) and `--neui-sticky-bottom` (12px) on the field or a parent. Reserve room above the top edge for the caption.
 
-Place an absolutely positioned caption just above the header and keep search inside the header. Reserve enough space above the pinned edge for the caption. If the visual viewport shrinks independently of layout, update the insets for both native controls and the canvas. Remove `ls-sticky` on collapse. Keyboard navigation keeps focused rows between the controls. Filtering and closing return to the section’s start even when the header is pinned.
+The contour stops shrinking at the larger of the corner diameter and the combined control heights. A shorter field keeps its original height. From that point both ends move together. Focus transitions run when the target changes. During scroll the lights follow the visible perimeter directly.
+
+Automatic setup installs the frame hook. In a manual scene pass `stickyRidges(root)` from the DOM entry alongside the other plugins. Keep the Gap and Sticky Geometry modules enabled in the Vite configuration.

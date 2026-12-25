@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { contour } from './geometry.js'
+import { contour, visibleRidge } from './geometry.js'
 
 test('label and lamps share the uncut perimeter even when the field shrinks', () => {
   const width = 300, height = 220, radius = 24
@@ -28,4 +28,15 @@ test('the notch runs up the left rail and across the top while both lamps stay l
   expect(distance(span)).toBeCloseTo(48)
   expect(distance(leftAt)).toBeCloseTo(length - 92 - 24)
   expect(distance(rightAt)).toBeCloseTo(width - radius + Math.PI * radius / 2 + 92 - radius - 24)
+})
+
+test('both edges release at one capsule and never stretch a shorter field', () => {
+  const view = (top: number, height = 220, header = 12) =>
+    visibleRidge({ top, height, upper: 40, lower: 740, header, footer: 44, radius: 40 })
+  expect(view(-50)).toEqual({ start: 40, end: 170, minimum: 80 })
+  expect(view(-120)).toEqual({ start: 20, end: 100, minimum: 80 })
+  expect(view(600)).toEqual({ start: 600, end: 740, minimum: 80 })
+  expect(view(680)).toEqual({ start: 680, end: 760, minimum: 80 })
+  expect(view(680, 60)).toEqual({ start: 680, end: 740, minimum: 60 })
+  expect(view(-120, 220, 68)).toEqual({ start: -12, end: 100, minimum: 112 })
 })

@@ -23,11 +23,15 @@ Expand either project field and scroll through 144 projects. Both lists virtuali
 
 <iframe title="Interactive notification preferences" src="./iframe.html?id=utilities-kit--form&viewMode=story" style={{width: '100%', height: 'min(80dvh, 760px)', border: 0, borderRadius: 16}} />
 
-## Sticky ends experiment
+## Sticky edges
 
 [Try the 144-row list](./iframe.html?id=utilities-kit--sticky&viewMode=story)
 
-The 144 rows, header and footer belong to the application. Apply `ls-sticky` to the section and set `--ls-sticky-top` and `--ls-sticky-bottom` to match the native CSS offsets. Install `stickyRidges(root)` alongside the DOM bindings in the manual scene. One rectangle follows the visible controls. The label and focus lamps use its shorter perimeter. Search for one project to release both ends.
+Every `neui-ridge` uses one sticky contour, including short fields, collapsed disclosures and lists without a footer. The application owns the direct header, body and optional footer. Set `--neui-sticky-top` (40px) and `--neui-sticky-bottom` (12px) on the field or a parent. Reserve room above the top edge for the caption.
+
+The contour stops shrinking at the larger of the corner diameter and the combined control heights. A shorter field keeps its original height. From that point both ends move together. Focus transitions run when the target changes. During scroll the lights follow the visible perimeter directly.
+
+Automatic setup installs the frame hook. In a manual scene pass `stickyRidges(root)` from the DOM entry alongside the other plugins. Keep the Gap and Sticky Geometry modules enabled in the Vite configuration.
 
 The fixed canvas follows submitted frames. During a main-thread stall a native control can move before the next submission. There is no separate footer image.
 
@@ -35,7 +39,7 @@ The form uses one canvas. When a list fills the screen the layer stays fixed, th
 
 ## Native Ridge
 
-By default the section supplies one full-height contour. Add `ls-sticky` while a searchable catalogue is expanded to constrain the outline. The caption baseline sits on the top edge of the opening.
+The section stays in document flow at its full height while the outline follows the visible portion. The caption baseline sits on the top edge of the opening.
 
 ```html
 <section class="neui-ridge" aria-labelledby="projects-label">

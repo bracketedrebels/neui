@@ -104,8 +104,7 @@ export function ChoicePicker<Key extends string>({
   const fixed = multiple && session?.length === 2 ? 2 : 1
   const nativeRadio = !multiple && open && selectedIndex !== undefined && !matches[selectedIndex][3]
 
-  const sticky = open && !inline && virtualized && searchable
-  return <section id={id} className={sticky ? 'neui-ridge ls-sticky' : 'neui-ridge'} aria-labelledby={id + '-label'}>
+  return <section id={id} className="neui-ridge" aria-labelledby={id + '-label'}>
     <header>
       <span className="neui-caption" id={id + '-label'}>{label}</span>
       {searchable && <Reveal open={open}>

@@ -1,7 +1,7 @@
 import type { LandscapePlugin } from '@neui-tools/landscape'
 import { mountFocusTracker } from '@neui-tools/focus-tracker'
 import { listenForSwipe } from './entry/swipe.js'
-import { contour } from './geometry.js'
+import { contour, visibleRidge } from './geometry.js'
 
 /** Optional frame compensation for a document-aligned material layer. */
 export { scrollTimeline } from './timeline.js'
@@ -33,7 +33,8 @@ export function mountKit(doc: Document = document) {
 export function stickyRidges(root: HTMLElement): LandscapePlugin {
   return {
     beforeMeasure() {
-      const writes = Array.from(root.querySelectorAll<HTMLElement>('.neui-ridge.ls-sticky'), node => measurements.get(node)?.())
+      const visible = root.querySelectorAll<HTMLElement>('.neui-ridge.ls-sticky:not([data-neui-outside])')
+      const writes = Array.from(visible, node => measurements.get(node)?.())
       for (const apply of writes) apply?.()
     },
   }
@@ -42,7 +43,7 @@ export function stickyRidges(root: HTMLElement): LandscapePlugin {
 const measurements = new WeakMap<HTMLElement, () => (() => void) | undefined>()
 const owners = new WeakMap<Document, { count: number; release: () => void }>()
 const selector = '.neui-ridge'
-const markers = ['neui-focus-tracker', 'ls', 'ls-gap']
+const markers = ['neui-focus-tracker', 'ls', 'ls-gap', 'ls-sticky']
 
 function install(doc: Document) {
   const win = doc.defaultView!
@@ -146,31 +147,43 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
   let watched: Element[] = []
   let lastHeight = 0
   let lastOffset = 0
+  let lastTarget: Element | null = null
+  let lastCenter = 0
   return {
     measure() {
+      const root = node.getBoundingClientRect()
+      const viewport = win.innerHeight
+      if (!root.height || !root.width) return
+      if (lastHeight && (root.bottom < 0 || root.top > viewport)) return
       const head = node.querySelector<HTMLElement>(':scope > header')
       const caption = head?.querySelector<HTMLElement>('.neui-caption')
-      const next = [node, head, caption].filter((el): el is HTMLElement => !!el)
+      const footer = node.querySelector<HTMLElement>(':scope > footer')
+      const next = [node, head, caption, footer].filter((el): el is HTMLElement => !!el)
       if (next.length !== watched.length || next.some((el, i) => watched[i] !== el)) {
         size.disconnect()
         next.forEach(el => size.observe(el))
         watched = next
       }
-      const root = node.getBoundingClientRect()
-      if (!root.height || !root.width) return
       const top = head?.getBoundingClientRect()
       const label = caption?.getBoundingClientRect()
       // With text-box trimming the last line ends at its alphabetic baseline.
       // Older engines retain half the leading and a font-dependent descent.
       const type = !trim && caption && win.getComputedStyle(caption)
       const descent = type ? (parseFloat(type.lineHeight) || 1.5 * parseFloat(type.fontSize)) / 2 - parseFloat(type.fontSize) * 0.3 : 0
-      const tip = label && top ? label.bottom - top.top - descent : 0
+      const tip = label ? label.height - descent : 0
       const css = win.getComputedStyle(node)
       const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
-      const foot = node.classList.contains('ls-sticky') && node.querySelector(':scope > footer')?.getBoundingClientRect()
-      const origin = foot && top ? top.top : root.top
-      const height = foot && top ? foot.bottom - origin : root.height
       const radius = px('border-top-right-radius')
+      const headHeight = top?.height ?? 0
+      const footHeight = footer?.getBoundingClientRect().height ?? 0
+      const upper = px('--neui-sticky-top')
+      const lower = viewport - px('--neui-sticky-bottom')
+      const { start: origin, end, minimum } = visibleRidge({
+        top: root.top, height: root.height, upper, lower, radius, header: headHeight, footer: footHeight,
+      })
+      const height = end - origin
+      const clippedTop = origin - root.top
+      const clippedBottom = root.top + root.height - end
       const padding = px('--neui-gap-padding')
       const path = contour({
         width: root.width, height, radius,
@@ -178,8 +191,12 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
         caption: label ? { right: label.right - root.left + padding, drop: padding } : undefined,
       })
       const active = px('--neui-focus-active') > 0
-      const measured = px('--neui-focus-height')
-      const center = px('--neui-focus-y') + measured / 2 + root.top - origin
+      // A pinned target can move relative to its tracker between two animation callbacks.
+      const focused = active ? node.ownerDocument.activeElement : null
+      const target = focused && node.contains(focused) ? focused.closest('.neui-focus-trackable') ?? focused : null
+      const live = target?.getBoundingClientRect()
+      const measured = live?.height ?? px('--neui-focus-height')
+      const center = (live?.top ?? (root.top + px('--neui-focus-y'))) - origin + measured / 2
       const band = parseFloat(css.getPropertyValue('--neui-band'))
       // A fixed band can follow the caret. The automatic band already covers the whole editor.
       const fixed = Number.isFinite(band)
@@ -187,9 +204,21 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const span = fixed ? Math.max(0, band) : measured
       const lights = active && path.lights(y, span)
       return () => {
-        const offset = root.top - origin
-        node.toggleAttribute('data-neui-resizing', lastHeight > 0 && (height !== lastHeight || offset !== lastOffset))
-        lastOffset = offset
+        // A second read of the same scroll frame must not re-enable interpolation.
+        if (target !== lastTarget || !target) node.removeAttribute('data-neui-resizing')
+        else if (height !== lastHeight || clippedTop !== lastOffset || center !== lastCenter) {
+          node.toggleAttribute('data-neui-resizing', true)
+        }
+        lastTarget = target
+        lastCenter = center
+        lastOffset = clippedTop
+        put('--_neui-head-reserve', Math.max(0, minimum - headHeight) + 'px')
+        put('--_neui-foot-reserve', Math.max(0, minimum - footHeight) + 'px')
+        put('--_neui-start', Math.min(upper, origin) + 'px')
+        put('--_neui-end', (viewport - Math.max(lower, end)) + 'px')
+        const clip = (!head && clippedTop > 0) || (!footer && clippedBottom > 0)
+        put('--_neui-clip', clip ? 'inset(' + (head ? -tip : clippedTop) + 'px -64px ' +
+          (footer ? 0 : clippedBottom) + 'px)' : 'none')
         lastHeight = height
         put('--_neui-tip', tip + 'px')
         put('--ls-gap-at', path.gapAt)

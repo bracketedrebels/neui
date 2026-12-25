@@ -78,7 +78,7 @@ export interface KitOptions {
 /** One Vite entry for native fields. React and Leaving stay outside the DOM client. */
 export function neuiKit({ landscape = true, icons = true, auto = true }: KitOptions = {}): Plugin[] {
   const plugins: Plugin[] = []
-  if (landscape) plugins.push(neuiLandscape({ plugins: [gap(), stickyGeometry()], auto }))
+  if (landscape) plugins.push(neuiLandscape({ plugins: [gap(), stickyGeometry()], auto: false }))
   if (icons) plugins.push(neuiIcons({
     icons: fieldIcons, presets: { default: { fallback: crossfade }, fields: fieldMotion },
     cssFile: 'neui-kit.generated.css',
@@ -90,7 +90,13 @@ export function neuiKit({ landscape = true, icons = true, auto = true }: KitOpti
       handler() {
         return [{
           tag: 'script', attrs: { type: 'module' }, injectTo: 'head',
-          children: 'import { mountKit } from "virtual:field-bindings";const dispose=mountKit();if(import.meta.hot)import.meta.hot.dispose(dispose)',
+          children: [
+            'import { mountKit, stickyRidges } from "virtual:field-bindings"',
+            landscape ? 'import { mountLandscape } from "@neui-tools/landscape"' : '',
+            'const dispose = mountKit()',
+            landscape ? 'const scene = mountLandscape(document.documentElement, {plugins:[stickyRidges(document.documentElement)]})' : '',
+            'if(import.meta.hot) import.meta.hot.dispose(() => {' + (landscape ? 'scene.dispose();' : '') + 'dispose()})',
+          ].join(';'),
         }]
       },
     },

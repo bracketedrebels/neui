@@ -36,3 +36,23 @@ export function contour({ width, height, radius, actionRadius, caption }: Contou
     },
   }
 }
+
+/** Constrain both edges in viewport pixels. A short field travels as one piece. */
+export function visibleRidge({ top, height, upper, lower, header, footer, radius }: {
+  top: number
+  height: number
+  upper: number
+  lower: number
+  header: number
+  footer: number
+  radius: number
+}) {
+  const minimum = Math.min(height, Math.max(radius * 2, header + footer))
+  const bottom = top + height
+  if (lower - upper < minimum) return { start: top, end: bottom, minimum: height }
+  return {
+    start: Math.max(top, Math.min(upper, bottom - minimum)),
+    end: Math.min(bottom, Math.max(lower, top + minimum)),
+    minimum,
+  }
+}

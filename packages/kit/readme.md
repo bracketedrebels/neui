@@ -10,7 +10,7 @@ npx @neui-tools/cli add "$utility"
 
 The application owns every element, sibling, label, action and accessible relationship. CSS styles direct children. Hooks return state, refs and handlers. A provider or effect may pass children through unchanged. Never insert a wrapper, a leading or trailing node, a hidden input or a canvas on behalf of a field. Child and sibling selectors must continue to describe the markup the author wrote.
 
-The installer registers CSS, icon animation, focus tracking, swipe and a Landscape scene with the Gap and Sticky Geometry plugins. React 18 or 19 is optional for native bindings. For full control over the scene, disable automatic setup with the plugin option `auto: false`, supply a canvas to `mountLandscape(root, { canvas })` and install the DOM bindings manually. Dispose both on unmount. The renderer can also reuse an existing canvas with id `neui-landscape`.
+The installer registers CSS, icon animation, focus tracking, swipe and a Landscape scene with the Gap and Sticky Geometry plugins. React 18 or 19 is optional for native bindings. For full control over the scene, disable automatic setup with the plugin option `auto: false`, supply a canvas to `mountLandscape(root, { canvas, plugins: [stickyRidges(root)] })` and install the DOM bindings manually. Dispose both on unmount. The renderer can also reuse an existing canvas with id `neui-landscape`.
 
 ## Native layout
 
@@ -27,17 +27,17 @@ The installer registers CSS, icon animation, focus tracking, swipe and a Landsca
 </main>
 ```
 
-The section supplies one full-height contour. The header and footer scroll with the rows. The caption baseline sits on the top edge of the opening. Each focus light follows the measured height of the nearest trackable. Set `--neui-band` for a fixed length.
+The section stays in document flow. The visible contour follows the sticky edges. The caption baseline sits on the top edge of the opening. Each focus light follows the measured height of the nearest trackable. Set `--neui-band` for a fixed length.
 
 ## Document scroll compensation
 
-With automatic mounting disabled, pass one binding per scene through the renderer's public plugin list. Import `scrollTimeline` from the DOM entry point alongside `mountKit`.
+With automatic mounting disabled, pass one binding per scene through the renderer's public plugin list. Import `scrollTimeline` and `stickyRidges` from the DOM entry point alongside `mountKit`.
 
 ```ts
 const release = mountKit(document)
 const scroll = scrollTimeline(root, 'document')
 canvas.classList.toggle('document-layer', !!scroll.beforeMeasure)
-const scene = mountLandscape(root, { canvas, plugins: [scroll] })
+const scene = mountLandscape(root, { canvas, plugins: [stickyRidges(root), scroll] })
 
 // On teardown
 scene.dispose()
@@ -82,6 +82,8 @@ return <section className="neui-ridge">
 
 ## Sticky controls
 
-For an expanded virtual list, add `ls-sticky` to the field and position its direct header and footer with CSS `position: sticky`. Match their insets to `--ls-sticky-top` and `--ls-sticky-bottom`. Keep the caption baseline on the header’s top edge. Install `stickyRidges(root)` alongside the DOM bindings in the manual scene. One contour follows the controls. Both lamps and the caption use the visible perimeter.
+Every `neui-ridge` uses one sticky contour, including short fields, collapsed disclosures and lists without a footer. The application owns the direct header, body and optional footer. Set `--neui-sticky-top` (40px) and `--neui-sticky-bottom` (12px) on the field or a parent. Reserve room above the top edge for the caption.
 
-Place an absolutely positioned caption just above the header and keep search inside the header. Reserve enough space above the pinned edge for the caption. If the visual viewport shrinks independently of layout, update the insets for both native controls and the canvas. Remove `ls-sticky` on collapse. Keyboard navigation keeps focused rows between the controls. Filtering and closing return to the section’s start even when the header is pinned.
+The contour stops shrinking at the larger of the corner diameter and the combined control heights. A shorter field keeps its original height. From that point both ends move together. Focus transitions run when the target changes. During scroll the lights follow the visible perimeter directly.
+
+Automatic setup installs the frame hook. In a manual scene pass `stickyRidges(root)` from the DOM entry alongside the other plugins. Keep the Gap and Sticky Geometry modules enabled in the Vite configuration.

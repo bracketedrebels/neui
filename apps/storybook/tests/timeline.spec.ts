@@ -85,7 +85,9 @@ for (const mode of ['document', 'fixed']) {
         held.forEach(cb => raf.call(window, cb))
       }
     })
-    expect(positions).toEqual([[-168, 24], [-192, 0], [0, 192], [-24, 168], [-96, 96]])
+    // Both sides of the full-screen ridge are pinned, so a held frame must
+    // retain its exact origin, including through a reversal.
+    expect(positions).toEqual(Array(5).fill([-96, 96]))
   })
 }
 
