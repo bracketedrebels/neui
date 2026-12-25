@@ -10,10 +10,11 @@ test('native sticky ends join both side walls before solving and release on shor
   await expect(field.locator(':scope > *')).toHaveCount(146)
   await expect(page.locator('canvas')).toHaveCount(1)
   await page.evaluate(() => document.fonts.ready)
-  const footer = field.locator('footer[data-material]')
+  const footer = field.locator('footer')
   await expect(footer).toBeVisible({ timeout: 15000 })
   const background = await footer.evaluate(node => getComputedStyle(node, '::after').backgroundImage)
-  expect(background).toContain('blob:')
+  expect(background).toBe('none')
+  await expect(page.locator('.ls')).toHaveCount(1)
   const verify = async (top: boolean, bottom: boolean) => {
     await expect.poll(() => field.evaluate(async section => {
       const head = section.querySelector('header')!.getBoundingClientRect()
@@ -26,13 +27,7 @@ test('native sticky ends join both side walls before solving and release on shor
       copy.height = innerHeight
       const ctx = copy.getContext('2d')!
       ctx.drawImage(layer, 0, 0, innerWidth, innerHeight)
-      const tile = new Image()
-      tile.src = getComputedStyle(footer, '::after').backgroundImage.slice(5, -2)
-      await tile.decode()
       const x = head.right - 72
-      const oldArc = ctx.getImageData(x, foot.bottom - 2, 1, 5).data.some((v, i) => i % 4 === 3 && v > 4)
-      ctx.clearRect(0, foot.top, innerWidth, innerHeight)
-      ctx.drawImage(tile, foot.left - 8, foot.top, foot.width + 16, foot.height + 8)
       const pixels = ctx.getImageData(0, 0, innerWidth, innerHeight).data
       const ink = (x: number, y: number) => pixels[4 * (Math.round(y) * innerWidth + Math.round(x)) + 3] > 4
       const near = [-2, -1, 0, 1, 2]
@@ -45,7 +40,7 @@ test('native sticky ends join both side walls before solving and release on shor
       })
       return {
         top: head.top === 40, bottom: foot.bottom === innerHeight - 12, walls,
-        ends: !oldArc && cross(x, head.top) && cross(x, foot.bottom),
+        ends: cross(x, head.top) && cross(x, foot.bottom),
         open: !cross(label.left + 24, head.top) && !cross(x, head.bottom) && !cross(x, foot.top),
       }
     })).toEqual({ top, bottom, walls: true, ends: true, open: true })
@@ -57,40 +52,16 @@ test('native sticky ends join both side walls before solving and release on shor
   }
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await verify(true, false)
-  // Hold all scene callbacks at the end of the document. The next 100px
-  // of movement must be native, including the newly uncovered wall pixels.
-  const reverse = await field.evaluate(async section => {
-    const raf = window.requestAnimationFrame
-    const held: FrameRequestCallback[] = []
-    const footer = section.querySelector('footer')!
-    const initial = footer.getBoundingClientRect()
-    window.requestAnimationFrame = cb => held.push(cb)
-    try {
-      scrollBy(0, -450)
-      await new Promise(resolve => raf.call(window, resolve))
-      const current = footer.getBoundingClientRect()
-      const canvas = document.querySelector('canvas')!
-      const copy = document.createElement('canvas')
-      copy.width = innerWidth
-      copy.height = innerHeight
-      const ctx = copy.getContext('2d')!
-      ctx.drawImage(canvas, 0, 0, innerWidth, innerHeight)
-      const walls = [current.left, current.right].every(x => {
-        for (let y = initial.top; y < current.top; y++) {
-          const line = ctx.getImageData(x - 2, y, 5, 1).data
-          if (!line.some((value, i) => i % 4 === 3 && value > 4)) return false
-        }
-        return true
-      })
-      return [current.bottom - initial.bottom, walls, getComputedStyle(footer, '::after').backgroundImage]
-    } finally {
-      window.requestAnimationFrame = raf
-      held.forEach(cb => raf.call(window, cb))
-    }
-  })
-  expect(reverse).toEqual([100, true, background])
+  await page.evaluate(() => scrollBy(0, -100))
+  await verify(true, true)
+  await page.evaluate(() => scrollTo(0, 3200))
+  await verify(true, true)
+  const row = field.locator(':scope > label').nth(60)
+  await row.locator('input').focus()
+  await expect.poll(() => field.evaluate(node => parseFloat(node.style.getPropertyValue('--ls-lamp-1-len')))).toBeGreaterThan(1)
   await page.locator('#sticky-search').fill('Атлас · Поиск')
   await expect(field.locator(':scope > label')).toHaveCount(1)
+  await page.locator('#sticky-search').blur()
   await verify(false, false)
   await field.locator(':scope > label').click()
   await expect(field.locator('output')).toContainText('3 из 144')

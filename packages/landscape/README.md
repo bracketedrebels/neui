@@ -3,7 +3,7 @@
 Run in your Vite application directory with Tailwind CSS 4 configured.
 
 ```sh
-npx @neui-tools/cli add landscape
+npx neuicli add landscape
 ```
 
 The CLI installs the dependency, registers `neuiLandscape()` and imports `@neui-tools/landscape/tailwind.css` in your Tailwind stylesheet. Add the markup and CSS yourself. [Explore the interactive guide](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs).
@@ -28,16 +28,17 @@ The CLI installs the dependency, registers `neuiLandscape()` and imports `@neui-
 
 Replace the previous React refs, contours, glyph registry, benchmark import, styles.css, Vite flags and `--neui-*` settings. There are no compatibility aliases. Move the actual DOM element to position a support. Use `ls` on an element or SVG path and two numbered lamp groups on the same node. The page supplies the base colours. Landscape draws transparent relief and lighting.
 
-## Frame pipeline in 3.0
+## Frame pipeline in 4.0
 
-Existing 2.x CSS, Vite modifiers, manual mounts and `onFrame` still work. The CPU pipeline now uses RxJS 7.8.2. For custom operators, declare RxJS in your application and pass an ordered `plugins` array to a manual mount with Vite injection disabled. Keep CSS gaps in the Vite configuration.
+Replace Vite `modifiers` with `plugins` and remove the separate Gap Tailwind plugin. Replace `support.gaps` with `support.masks` to preserve the original lamp timeline. Vite modules run in registration order before the per-mount plugins of the same phase. Use RxJS operators on a single scene per frame.
 
 [Try the frame pipeline](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--frame-pipeline&viewMode=story)
 
 | Phase | Contract |
 | --- | --- |
 | `beforeMeasure` | Read the frame context synchronously. Return an origin in viewport CSS pixels or keep the current one by returning undefined. |
-| `afterMeasure` | Transform the scene before solving. Preserve the frame, support order and elements. Adjust elevations or normalized gap intervals on the original arc. Split a wrapping cut at 1. |
+| `beforeGeometry` | Emit one synchronous scene. Preserve element order and kind. Replace individual descriptors before sampling, caching and measuring lengths. |
+| `afterMeasure` | Transform the scene before solving. Preserve the frame, support order and elements. Adjust elevations or normalized `masks` and `cuts` on the original arc. Split a wrapping cut at 1. |
 | `afterSolve` | Transform a working copy of the CPU height tiles before lighting. Keep tile order and dimensions. Samples are row-major. Grid coordinates times step give CSS pixels. A groove-only scene can have no tiles. |
 | `afterRender` | Run synchronously after submission and before the frame observer. GPU work may still be in flight. |
 
@@ -61,7 +62,7 @@ const scene = mountLandscape(root, { canvas, plugins: [plugin] })
 
 Import the mount function and the `LandscapePlugin` type from the public entry point. Hooks run in registration order within each phase. Use the same `frame` object as a WeakMap key for values shared across phases.
 
-Each middle operator receives a stream containing one scene and completion. It may emit immediately or later. The first result wins. Empty completion or an error drops that attempt and reports a console error. An operator that never emits blocks subsequent frames until cancellation. Use a timeout for external work. Disposal and canvas replacement unsubscribe pending work. A promise already started may still finish.
+In the pipeline example, move **Geometry inset** to shorten the rectangle without resizing the DOM element. Only `afterMeasure` and `afterSolve` may emit asynchronously. Each receives one scene and completion. The first result wins. Empty completion or an error drops that attempt and reports a console error. An operator that never emits blocks subsequent frames until cancellation. Use a timeout for external work. Disposal and canvas replacement unsubscribe pending work. A promise already started may still finish.
 
 During translation, local segment lengths and gap boundaries stay reusable. Resizing a border reuses sampled corners with unchanged radii. Editing one SVG subpath preserves samples for unchanged subpaths with the same starting coordinates. The GPU can reuse a distance atlas when every tile keeps its size, clipping, packing and subpixel alignment. Moving lights and changes in overlap still use current screen coordinates.
 
@@ -133,23 +134,30 @@ For either lamp, `ls-lamp-2-span-[25%_50%]` starts at 25% and illuminates the ne
 
 ## Excluding intervals
 
-Register interval modifiers in your existing Vite plugin. Each name enables one independent cut per support.
+### CSS and runtime modules
+
+Enable modules in the existing Vite configuration. Each one owns its native CSS and client factory. The optional physical stylesheet makes the enabled utilities visible to Tailwind v4 tooling. Commit it for editor support before starting Vite. With plain CSS omit `stylesheet` to load the native declarations through Vite.
 
 ```ts
-import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
+import { gap, neuiLandscape, stickyGeometry } from '@neui-tools/landscape/vite'
 
 neuiLandscape({
   entry: 'src/style.css',
-  modifiers: [gap(), gap('gap-2'), gap('gap-3')],
+  stylesheet: 'src/landscape.generated.css',
+  plugins: [gap(), gap('gap-2'), gap('gap-3'), stickyGeometry()],
 })
 ```
 
-For Tailwind utilities, add the matching names after the Landscape plugin in the entry stylesheet. A single default cut needs only `gap()` and `@plugin "@neui-tools/landscape/gap";`. The usual Tailwind prefix applies to all classes.
-
 ```css
-@plugin "@neui-tools/landscape/gap" {
-  names: gap, gap-2, gap-3;
-}
+@import "tailwindcss";
+@import "./landscape.generated.css";
+@import "@neui-tools/landscape/tailwind.css";
+```
+
+`ls-sticky` clamps a rectangle in viewport CSS pixels. Top and bottom default to zero. Set `--ls-sticky-strength` from 0 to 1 to interpolate, or use `ls-sticky-off`. The plugin only adjusts relief. The application owns the sticky controls and their layout.
+
+```html
+<section class="ls ls-sticky ls-sticky-top-[40px] ls-sticky-bottom-[12px]"></section>
 ```
 
 ```html
@@ -160,7 +168,46 @@ For Tailwind utilities, add the matching names after the Landscape plugin in the
 
 With plain CSS, keep the marker classes and set `--ls-gap-at` and `--ls-gap-len` on the support. Both default to `0%`, accept percentages from 0 to 100 and support native transitions such as `transition: --ls-gap-len 200ms ease`. A zero length leaves the support intact.
 
-All cuts use the original arc length. Overlapping cuts merge. Open paths clip at the end and closed loops wrap. With three separate 10% cuts, 70% of the support remains. A point lamp still takes the full transition time and goes dark inside each cut. A longer lamp can light both sides at once. Use `--ls-end-scope: stroke` to taper each exposed tip.
+**Interval** uses the default `mask` mode. A point light disappears inside the masked part. **Cut** (`ls-gap-mode-cut` or `--ls-gap-mode: cut`) removes that distance from the lamp timeline. Three disjoint 10% cuts leave a 70% route. All inputs refer to the original length. Overlaps merge, closed loops wrap and open paths clip. Use `--ls-end-scope: stroke` for exposed tips.
+
+### Writing a module
+
+Pass this descriptor in the Vite `plugins` array. The marker is the module name with the configured Tailwind prefix. Put all static declarations in the stylesheet.
+
+```ts
+import { definePlugin } from '@neui-tools/landscape/vite'
+
+const inset = definePlugin({
+  name: 'ls-inset',
+  css: new URL('./inset.css', import.meta.url),
+  runtime: new URL('./inset.ts', import.meta.url),
+})
+```
+
+```css
+@property --ls-inset-x { syntax: "<length>"; inherits: false; initial-value: 0px }
+@utility ls-inset { --ls-inset-x: 8px }
+```
+
+```ts
+import { map } from 'rxjs'
+import type { PluginFactory } from '@neui-tools/landscape'
+
+const create: PluginFactory = ({ marker }) => ({
+  beforeGeometry: map(scene => ({
+    ...scene,
+    shapes: scene.shapes.map(shape => {
+      if (shape.kind !== 'rectangle' || !shape.markers.includes(marker)) return shape
+      const x = parseFloat(shape.properties['--ls-inset-x']) || 0
+      const { left, width } = shape.bounds
+      return { ...shape, bounds: { ...shape.bounds, left: left + x, width: Math.max(0, width - 2 * x) } }
+    }),
+  })),
+})
+export default create
+```
+
+Rectangles expose clockwise corners starting at top left, each with X and Y radii and a corner shape. Widths start at the top. SVG circles and ellipses use viewport bounds. SVG paths retain command groups and the screen matrix. Text exposes content, method, size and spacing. Replace values immutably. A path moves through its matrix. Editing its bounds alone does not rewrite commands.
 
 ## Build policy
 

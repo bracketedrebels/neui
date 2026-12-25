@@ -1,9 +1,10 @@
 import { observe } from './observer.js'
 import { executor } from './executor.js'
 import { EMPTY, from, mergeMap, of } from 'rxjs'
-import { frameLoop } from './pipeline.js'
-import { exclude, exclusions } from './intervals.js'
-import { config, wholePath, modifiers } from 'virtual:landscape'
+import { describe } from './descriptor.js'
+import { frameLoop, prepareGeometry } from './pipeline.js'
+import { trim } from './intervals.js'
+import { config, wholePath, modules } from 'virtual:landscape'
 import { defaults, token } from './policy.mjs'
 import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
@@ -18,7 +19,9 @@ export function reader(el) {
     return v || defaults[k]
   }
 }
-export function mount(root, report, exec = executor(), supplied, plugins) {
+export function mount(root, report, exec = executor(), supplied, plugins = []) {
+  plugins = [...modules.map((m) => m.create()), ...plugins]
+  const prepare = prepareGeometry(plugins)
   let backend,
     generation = 0,
     previousKey
@@ -169,10 +172,16 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
       filter: +scene('blur'),
     }
     const items = []
-    for (const { el, read } of sources) {
-      const g = geometry(el, read, origin)
+    const shapes = prepare({
+      frame,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      shapes: sources.map(({ el, read }) => describe(el, read, modules)),
+    })
+    for (const [i, { el, read }] of sources.entries()) {
+      const g = geometry(el, read, origin, shapes[i])
       if (!g) continue
-      if (modifiers) g.gaps = exclusions(g, read, modifiers)
+      g.properties = shapes[i].properties
+      g.markers = shapes[i].markers
       g.z = elevation(el, g.z)
       g.whole = wholePath(read)
       g.end = Math.max(0, parseFloat(read('end')) || 0)
@@ -189,7 +198,7 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
     const items = [],
       snapshot = []
     for (const base of state.items) {
-      const g = base.gaps?.length ? exclude(base, base.gaps.slice()) : base
+      const g = trim(base)
       if (!g) continue
       if (g.closed || (base.closed && g.whole)) {
         g.end = 0
@@ -344,16 +353,6 @@ function lamps(read, width) {
   })
 }
 const { marker, fixed, scales, canvasId } = config
-if (modifiers && CSS.registerProperty) {
-  for (const { at, len } of modifiers)
-    for (const key of [at, len]) {
-      try {
-        CSS.registerProperty({ name: '--ls-' + key, syntax: '<percentage>', inherits: false, initialValue: '0%' })
-      } catch (e) {
-        if (e.name !== 'InvalidModificationError') throw e
-      }
-    }
-}
 for (const [k, list] of Object.entries(scales)) {
   const initial = token(list.includes(defaults[k]) ? defaults[k] : list[0])
   if (CSS.registerProperty)

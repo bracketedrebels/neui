@@ -10,7 +10,7 @@ npx @neui-tools/cli add "$utility"
 
 The application owns every element, sibling, label, action and accessible relationship. CSS styles direct children. Hooks return state, refs and handlers. A provider or effect may pass children through unchanged. Never insert a wrapper, a leading or trailing node, a hidden input or a canvas on behalf of a field. Child and sibling selectors must continue to describe the markup the author wrote.
 
-The installer registers CSS, icon animation, focus tracking, swipe and a Landscape scene with the gap modifier. React 18 or 19 is optional for native bindings. For full control over the scene, disable automatic setup with the plugin option `auto: false`, supply a canvas to `mountLandscape(root, { canvas })` and install the DOM bindings manually. Dispose both on unmount. The renderer can also reuse an existing canvas with id `neui-landscape`.
+The installer registers CSS, icon animation, focus tracking, swipe and a Landscape scene with the Gap and Sticky Geometry plugins. React 18 or 19 is optional for native bindings. For full control over the scene, disable automatic setup with the plugin option `auto: false`, supply a canvas to `mountLandscape(root, { canvas })` and install the DOM bindings manually. Dispose both on unmount. The renderer can also reuse an existing canvas with id `neui-landscape`.
 
 ## Native layout
 
@@ -79,3 +79,9 @@ return <section className="neui-ridge">
   </label>)}
 </section>
 ```
+
+## Sticky controls
+
+The 144 rows, header and footer belong to the application. Apply `ls-sticky` to the section and set `--ls-sticky-top` and `--ls-sticky-bottom` to match the native CSS offsets. Install `stickyRidges(root)` alongside the DOM bindings in the manual scene. One rectangle follows the visible controls. The label and focus lamps use its shorter perimeter. Search for one project to release both ends.
+
+The fixed canvas follows submitted frames. During a main-thread stall a native control can move before the next submission. There is no separate footer image.

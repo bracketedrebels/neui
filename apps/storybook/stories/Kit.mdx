@@ -27,9 +27,9 @@ Expand the first field and scroll through 144 projects. Select another project, 
 
 [Try the 144-row list](./iframe.html?id=utilities-kit--sticky&viewMode=story)
 
-Scroll from the first row to the last and back. Search for one project to release both ends. The application marks its own sticky header and footer as supports alongside the section. A synchronous `afterMeasure` operator cuts the inner horizontal edges, the caption notch and the hidden portions of both sides before solving. The original paths stay intact.
+The 144 rows, header and footer belong to the application. Apply `ls-sticky` to the section and set `--ls-sticky-top` and `--ls-sticky-bottom` to match the native CSS offsets. Install `stickyRidges(root)` alongside the DOM bindings in the manual scene. One rectangle follows the visible controls. The label and focus lamps use its shorter perimeter. Search for one project to release both ends.
 
-This experiment uses one fixed display canvas and all 144 rows. The footer has static lighting. On the first submission, `afterRender` copies its arc into a small detached 2D canvas and decodes the crop as a CSS background. The next frame drops the original arc and extends the sides behind the opaque footer. The browser moves the background with the button and counter during inertia. Only a change of footer dimensions or pixel density needs a new crop. Moving footer lights would require a different presentation strategy.
+The fixed canvas follows submitted frames. During a main-thread stall a native control can move before the next submission. There is no separate footer image.
 
 The main form keeps its document-scrolling canvas and virtual list.
 

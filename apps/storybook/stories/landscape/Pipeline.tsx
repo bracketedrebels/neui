@@ -7,6 +7,7 @@ import { map, tap } from 'rxjs'
 export function Pipeline() {
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const inset = useRef<HTMLInputElement>(null)
   const cut = useRef<HTMLInputElement>(null)
   const gain = useRef<HTMLInputElement>(null)
   const status = useRef<HTMLOutputElement>(null)
@@ -20,11 +21,24 @@ export function Pipeline() {
         length = cut.current!.valueAsNumber
         scale = gain.current!.valueAsNumber
       },
+      beforeGeometry: map(frame => {
+        const amount = inset.current!.valueAsNumber
+        if (!amount) return frame
+        return {
+          ...frame,
+          shapes: frame.shapes.map(shape => {
+            if (shape.kind !== 'rectangle') return shape
+            const { top, height } = shape.bounds
+            const shift = Math.min(amount, height / 3)
+            return { ...shape, bounds: { ...shape.bounds, top: top + shift, height: height - shift * 2 } }
+          }),
+        }
+      }),
       afterMeasure: map((value) => ({
         ...value,
         supports: value.supports.map((s) => ({
           ...s,
-          gaps: [...s.gaps, [0.1, 0.1 + length / 100] as const],
+          cuts: [...s.cuts, [0.1, 0.1 + length / 100] as const],
         })),
       })),
       afterSolve: tap(({ fields }) => {
@@ -61,6 +75,10 @@ export function Pipeline() {
         <canvas ref={canvas} aria-hidden="true" />
       </div>
       <div className="ls-fields">
+        <label>
+          Geometry inset (px)
+          <input type="range" min="0" max="40" defaultValue="0" ref={inset} onInput={update} />
+        </label>
         <label>
           Extra cut (%)
           <input type="range" min="0" max="35" defaultValue="12" ref={cut} onInput={update} />

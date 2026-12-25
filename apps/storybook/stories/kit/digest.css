@@ -84,9 +84,11 @@
 :where(:has(> .digest-document)) { position: relative; overflow: clip }
 .digest-material.digest-document { position: absolute }
 
-.digest-experiment { --tail: 112px; padding-bottom: 0; overflow: clip }
+.digest-experiment { padding-bottom: 112px; overflow: clip }
 .digest-experiment h1 { margin-bottom: 44px }
-.digest-experiment .digest-sticky { border-radius: 0; padding-bottom: var(--tail) }
+.digest-experiment .digest-sticky { --ls-sticky-top: 40px; --ls-sticky-bottom: 12px;
+  border-radius: 0 39px 23px 39px;
+  transition-property: --ls-lamp-1-power, --ls-lamp-2-power; }
 .digest-sticky > :is(header, footer) {
   position: sticky;
   z-index: 1;
@@ -106,6 +108,7 @@
 .digest-sticky > header > label {
   position: absolute;
   bottom: 100%;
+  margin: 0;
   left: 0;
   text-box: trim-end cap alphabetic;
   font-weight: 500;
@@ -153,10 +156,4 @@
 .digest-sticky > header::before { top: 100%; background: linear-gradient(var(--neui-bg), transparent) }
 .digest-sticky > footer::before { bottom: 100%; background: linear-gradient(transparent, var(--neui-bg)) }
 
-.digest-experiment .digest-sticky > footer[data-material] { z-index: 3 }
-.digest-sticky > footer[data-material]::after {
-  inset: 0 -8px calc(-1 * var(--tail));
-  pointer-events: none;
-  background: var(--footer-material) center top / 100% 64px no-repeat var(--neui-bg);
-}
 .digest:has(.digest-sticky) + .digest-material { height: 100lvh }

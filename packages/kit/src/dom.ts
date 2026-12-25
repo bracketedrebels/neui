@@ -1,3 +1,4 @@
+import type { LandscapePlugin } from '@neui-tools/landscape'
 import { mountFocusTracker } from '@neui-tools/focus-tracker'
 import { listenForSwipe } from './entry/swipe.js'
 import { contour } from './geometry.js'
@@ -28,6 +29,17 @@ export function mountKit(doc: Document = document) {
   }
 }
 
+/** Sample native sticky controls before the scene reads its CSS values. */
+export function stickyRidges(root: HTMLElement): LandscapePlugin {
+  return {
+    beforeMeasure() {
+      const writes = Array.from(root.querySelectorAll<HTMLElement>('.neui-ridge.ls-sticky'), node => measurements.get(node)?.())
+      for (const apply of writes) apply?.()
+    },
+  }
+}
+
+const measurements = new WeakMap<HTMLElement, () => (() => void) | undefined>()
 const owners = new WeakMap<Document, { count: number; release: () => void }>()
 const selector = '.neui-ridge'
 const markers = ['neui-focus-tracker', 'ls', 'ls-gap']
@@ -67,7 +79,9 @@ function install(doc: Document) {
     const record = records.get(node)
     if (node.matches(selector) && doc.contains(node)) {
       if (!record) {
-        records.set(node, observeRidge(win, node, schedule))
+        const binding = observeRidge(win, node, schedule)
+        records.set(node, binding)
+        measurements.set(node, binding.measure)
         visible.add(node)
         intersection.observe(node)
       }
@@ -152,7 +166,9 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       const tip = label && top ? label.bottom - top.top - descent : 0
       const css = win.getComputedStyle(node)
       const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
-      const height = root.height
+      const foot = node.classList.contains('ls-sticky') && node.querySelector(':scope > footer')?.getBoundingClientRect()
+      const origin = foot && top ? top.top : root.top
+      const height = foot && top ? foot.bottom - origin : root.height
       const radius = px('border-top-right-radius')
       const padding = px('--neui-gap-padding')
       const path = contour({
@@ -162,7 +178,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       })
       const active = px('--neui-focus-active') > 0
       const measured = px('--neui-focus-height')
-      const center = px('--neui-focus-y') + measured / 2
+      const center = px('--neui-focus-y') + measured / 2 + root.top - origin
       const band = parseFloat(css.getPropertyValue('--neui-band'))
       // A fixed band can follow the caret. The automatic band already covers the whole editor.
       const fixed = Number.isFinite(band)
@@ -186,6 +202,7 @@ function observeRidge(win: Window & typeof globalThis, node: HTMLElement, schedu
       }
     },
     dispose() {
+      measurements.delete(node)
       size.disconnect()
       focus.disconnect()
       node.classList.remove(...added)
