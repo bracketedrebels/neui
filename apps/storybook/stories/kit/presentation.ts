@@ -22,10 +22,6 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
       for (const field of host.querySelectorAll('.ls-sticky')) {
         const rect = field.getBoundingClientRect()
         if (rect.bottom <= 0 || rect.top >= innerHeight) continue
-        if (rect.top <= 0 && rect.bottom >= innerHeight) {
-          plan.pinned = true
-          return
-        }
         const css = getComputedStyle(field)
         const top = parseFloat(css.getPropertyValue('--neui-sticky-top'))
         const inset = parseFloat(css.getPropertyValue('--neui-sticky-bottom'))
@@ -38,25 +34,29 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
           parseFloat(css.getPropertyValue('--ls-sticky-top')) >= top
         const end = rect.bottom > bottom && rect.top < bottom - 2 * radius &&
           parseFloat(css.getPropertyValue('--ls-sticky-bottom')) >= inset
-        if (start && end) {
-          plan.pinned = true
-          return
-        }
+        // A fixed bitmap still needs a live lower edge when the browser
+        // changes its toolbar height between two scene submissions.
+        plan.pinned = (start && end) || (rect.top <= 0 && rect.bottom >= innerHeight)
         if (!start && !end) continue
-        const index = start ? 0 : 1
+        const upper = start && !end
+        const index = upper ? 0 : 1
         const clip = caps[index]
         if (!clip) continue
-        const edge = Math.round(start ? top : bottom)
-        const available = Math.floor(start ? rect.bottom - edge : edge - rect.top)
+        const edge = Math.round(upper ? top : bottom)
+        const available = Math.floor(upper ? rect.bottom - edge : edge - rect.top)
         // Cut on a straight wall, leaving the opposite corner in the moving bitmap.
         const depth = Math.min(available - radius, radius + plan.bleed)
-        const travel = Math.min(plan.bleed, start ? edge - rect.top : rect.bottom - edge)
-        const seam = edge + (start ? depth : -depth)
+        const travel = upper ? Math.min(plan.bleed, edge - rect.top) : rect.bottom - edge
+        const seam = edge + (upper ? depth : -depth)
         plan.edges[index] = {
           clip, cut: seam - origin.top, depth, radius, lower: end,
-          y: plan.anchor + (start ? edge - padding - travel : seam),
-          height: depth + padding + travel,
-          inset: (start ? edge : document.documentElement.clientHeight - edge) - padding,
+          y: (plan.pinned ? 0 : plan.anchor) + (upper ? edge - padding - travel : seam),
+          // End native travel exactly where follow() begins translating the clip.
+          // Toolbar movement changes that limit even with no new scene.
+          height: upper ? depth + padding + travel + 'px' : plan.pinned ? 'auto' :
+            'min(' + (depth + padding + travel) + 'px, calc(var(--digest-visible-end) - var(--digest-foot) + ' +
+              (plan.bleed + padding - seam) + 'px))',
+          inset: edge - padding,
         }
       }
     },
@@ -71,13 +71,12 @@ export function pinMaterial(host: HTMLElement, caps: (HTMLDivElement | null)[]):
       caps.forEach((clip, index) => {
         if (!clip) return
         const edge = plan.edges[index]
-        clip.hidden = !timeline || !edge || !paint(frame, edge, plan.bleed)
+        clip.hidden = (!timeline && !plan.pinned) || !edge || !paint(frame, edge, plan.bleed)
+        if (!clip.hidden && edge) cuts[index] = index ? frame.bounds.height - edge.cut : edge.cut
         if (!clip.hidden && edge && timeline) {
           const previous = followers.get(clip)
           if (previous?.animation.timeline !== timeline) detach(clip)
           followers.set(clip, follow(clip, timeline, plan, followers.get(clip)))
-          const y = edge.cut
-          cuts[index] = index ? frame.bounds.height - y : y
         } else detach(clip)
       })
       const crop = cuts.some(Boolean) ? 'inset(' + cuts[0] + 'px 0px ' + cuts[1] + 'px)' : ''
@@ -106,7 +105,7 @@ interface Edge {
   lower: boolean
   cut: number
   y: number
-  height: number
+  height: string
   inset: number
   radius: number
   depth: number
@@ -146,18 +145,22 @@ function paint({ canvas, bounds }: FrameContext, edge: Edge, bleed: number) {
   const size = depth + padding
   const line = Math.round(cut * scale)
   const rows = Math.round(size * scale)
-  const extra = Math.round(bleed * scale)
+  // Reserve independent travel for the scroll and the browser toolbar.
+  // Keep the backing store stable as the disclosure changes the cut depth.
+  const extent = edge.radius + padding + (lower ? 3 : 2) * bleed
+  const height = Math.round(extent * scale)
+  const extra = height - rows
   if (strip.width !== canvas.width) strip.width = canvas.width
-  if (strip.height !== rows + extra) strip.height = rows + extra
+  if (strip.height !== height) strip.height = height
   ctx.clearRect(0, 0, strip.width, strip.height)
   ctx.drawImage(canvas, 0, lower ? line : line - rows, canvas.width, rows, 0, lower ? extra : 0, strip.width, rows)
   // Extend only the last scanline when scrolling opens the straight section.
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(strip, 0, lower ? extra : rows - 1, strip.width, 1, 0, lower ? 0 : rows, strip.width, extra)
+  ctx.drawImage(canvas, 0, lower ? line : line - 1, strip.width, 1, 0, lower ? 0 : rows, strip.width, extra)
   clip.style.top = edge.y + 'px'
-  clip.style.height = edge.height + 'px'
-  holder.style[lower ? 'bottom' : 'top'] = edge.inset + 'px'
+  clip.style.height = edge.height
+  if (!lower) holder.style.top = edge.inset + 'px'
   holder.style.height = edge.radius + padding + 'px'
-  strip.style.height = size + bleed + 'px'
+  strip.style.height = extent + 'px'
   return true
 }

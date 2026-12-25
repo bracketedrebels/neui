@@ -293,3 +293,47 @@ test('fractional toolbar offsets keep a short field attached to the visible foot
     })).toBeLessThan(1)
   }
 })
+
+for (const pinned of [false, true]) {
+  test('toolbar and footer share one inset during a held ' + (pinned ? 'pinned' : 'moving') + ' frame', async ({ page }) => {
+    await page.goto(url)
+    const field = page.locator('#projects')
+    await field.locator('footer button').press('Enter')
+    await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+    await field.evaluate((node, y) => {
+      scrollBy(0, node.getBoundingClientRect().top - y)
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight - 60 })
+      visualViewport!.dispatchEvent(new Event('resize'))
+    }, pinned ? -1200 : 240)
+    const arc = page.locator('.digest-lower canvas')
+    await expect(arc).toBeVisible()
+    await expect.poll(() => arc.evaluate(node => node.getBoundingClientRect().bottom)).toBeCloseTo(784)
+    const offsets = await field.evaluate(async node => {
+      const strip = document.querySelector('.digest-lower canvas')!
+      const foot = node.querySelector('footer')!
+      const raf = window.requestAnimationFrame
+      const next = () => new Promise(resolve => raf.call(window, resolve))
+      const held: FrameRequestCallback[] = []
+      const start = scrollY
+      const errors = []
+      window.requestAnimationFrame = cb => held.push(cb)
+      try {
+        for (const hidden of [40.3, 0, 60]) {
+          scrollTo(0, start + (hidden === 0 ? 140 : (60 - hidden) / 2))
+          Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight - hidden })
+          visualViewport!.dispatchEvent(new Event('resize'))
+          await next()
+          await next()
+          const edge = foot.getBoundingClientRect().bottom
+          errors.push(Math.abs(strip.getBoundingClientRect().bottom - 12 - edge))
+          errors.push(Math.abs(edge + 12 - visualViewport!.height))
+        }
+      } finally {
+        window.requestAnimationFrame = raf
+        held.forEach(cb => raf.call(window, cb))
+      }
+      return errors
+    })
+    expect(Math.max(...offsets)).toBeLessThan(1)
+  })
+}

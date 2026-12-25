@@ -89,7 +89,7 @@
 /* The canvas keeps its original overscan and origin when the toolbar moves. */
 .digest-material.digest-pinned { position: fixed; translate: none !important }
 .digest-experiment .digest-sticky { border-radius: 0 39px 23px 39px }
-.digest {
+.digest, .digest-lower {
   --digest-head: 40px;
   --neui-sticky-top: calc(var(--digest-head) + var(--digest-top, 0px));
   --digest-foot: max(12px, env(safe-area-inset-bottom, 0px));
@@ -165,3 +165,12 @@
 .digest-cap canvas { position: absolute; width: 100%; top: 0 }
 .digest-lower { justify-content: flex-end }
 .digest-lower canvas { top: auto; bottom: 0 }
+
+/* Share the native footer inset even while the next scene is pending. */
+.digest-lower > div { bottom: calc(var(--neui-sticky-foot) - 12px) }
+.digest-pinned ~ .digest-lower { position: fixed; bottom: 0 }
+.digest-pinned ~ .digest-lower > div {
+  position: absolute;
+  width: 100%;
+  bottom: calc(var(--neui-sticky-bottom) - 12px);
+}

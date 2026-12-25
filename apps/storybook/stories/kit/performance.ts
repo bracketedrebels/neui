@@ -16,10 +16,10 @@ export function measureForm(host: HTMLElement, panel: HTMLElement) {
   let dirty = true
 
   function report() {
-    const lines = [renderer + ' · FPS стр/сцена · пик']
-    for (const [label, { count, drawn, elapsed, peak }] of results) {
+    const lines = [renderer + ' · FPS стр/сцена · пик · ≥50 мс']
+    for (const [label, { count, drawn, elapsed, peak, slow }] of results) {
       const rate = (n: number) => (1000 * n / elapsed).toFixed(1)
-      lines.push(label + ' ' + rate(count) + '/' + rate(drawn) + ' · ' + Math.round(peak) + ' мс')
+      lines.push(label + ' ' + rate(count) + '/' + rate(drawn) + ' · ' + Math.round(peak) + ' мс · ' + slow + '/' + count)
     }
     panel.textContent = lines.join('\n')
     dirty = false
@@ -47,8 +47,9 @@ export function measureForm(host: HTMLElement, panel: HTMLElement) {
     }
     if (action || moved) {
       const label = action || (nav.getBoundingClientRect().bottom > 0 ? 'Шапка' : 'Ниже')
-      const sample = results.get(label) ?? { count: 0, drawn: 0, elapsed: 0, peak: 0 }
+      const sample = results.get(label) ?? { count: 0, drawn: 0, elapsed: 0, peak: 0, slow: 0 }
       sample.count++
+      if (now - previous >= 50) sample.slow++
       sample.drawn += submissions - previousCount
       sample.elapsed += now - previous
       sample.peak = Math.max(sample.peak, now - previous)
@@ -80,4 +81,4 @@ export function measureForm(host: HTMLElement, panel: HTMLElement) {
   }
 }
 
-type Sample = { count: number, drawn: number, elapsed: number, peak: number }
+type Sample = { count: number, drawn: number, elapsed: number, peak: number; slow: number }

@@ -193,7 +193,7 @@ function useScene(sticky = false) {
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const viewport = bindViewport(host)
+    const viewport = bindViewport(host, lower.current)
     const plugins = [stickyRidges(host)]
     const caps = [upper.current, lower.current]
     const presentation = pinMaterial(host, caps)
@@ -217,7 +217,7 @@ function useScene(sticky = false) {
 
 // A toolbar or on-screen keyboard can change the visible area without
 // resizing the layout viewport used by native position: sticky.
-function bindViewport(host: HTMLElement) {
+function bindViewport(host: HTMLElement, lower: HTMLElement | null) {
   const controller = new AbortController()
   const visual = window.visualViewport
   const update = () => {
@@ -225,7 +225,13 @@ function bindViewport(host: HTMLElement) {
     const bottom = top + (visual?.height ?? innerHeight)
     const put = (key: string, value: number) => {
       const px = Math.max(0, value) + 'px'
-      if (host.style.getPropertyValue(key) !== px) host.style.setProperty(key, px)
+      if (host.style.getPropertyValue(key) === px) return
+      host.style.setProperty(key, px)
+      if (key !== '--digest-top') lower?.style.setProperty(key, px)
+    }
+    const end = bottom + 'px'
+    if (lower && lower.style.getPropertyValue('--digest-visible-end') !== end) {
+      lower.style.setProperty('--digest-visible-end', end)
     }
     put('--digest-top', top)
     put('--digest-bottom', document.documentElement.clientHeight - bottom)

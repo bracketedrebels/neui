@@ -12,6 +12,7 @@ export interface OptionRowProps<Key extends string = string> {
   id?: string
   name?: string
   multiple?: boolean
+  retiring?: boolean
   disclosure?: { controls: string; expand: () => void }
   tabIndex?: number
   position?: number
@@ -26,15 +27,15 @@ export function Mark({ selected, round = false }: { selected: boolean; round?: b
 
 /** One full-width target. The native control owns selection and the enclosing row owns focus geometry. */
 export function OptionRow<Key extends string>({
-  option: [key, title, detail, disabled], id, name, multiple, selected, onChoose, disclosure, position, size, tabIndex,
+  option: [key, title, detail, disabled], id, name, multiple, selected, onChoose, disclosure, retiring, position, size, tabIndex,
 }: OptionRowProps<Key>) {
   const marker = <Mark selected={selected} round={!multiple} />
   if (disclosure) return <Row as="button" className="neui-choice" id={id} leading={marker} description={detail}
     aria-expanded={false} aria-controls={disclosure.controls} onClick={disclosure.expand}>{title}</Row>
-  return <Row as="label" className="neui-choice" leading={marker} description={detail}>
-    <input id={id} name={name} className="neui-option" type={multiple ? 'checkbox' : 'radio'}
+  return <Row as="label" aria-hidden={retiring || undefined} className="neui-choice" leading={marker} description={detail}>
+    {!retiring && <input id={id} name={name} className="neui-option" type={multiple ? 'checkbox' : 'radio'}
       aria-posinset={position} aria-setsize={size} tabIndex={tabIndex}
-      value={key} disabled={disabled} checked={selected} onChange={() => onChoose(key)} />
+      value={key} disabled={disabled} checked={selected} onChange={() => onChoose(key)} />}
     {title}
   </Row>
 }
@@ -83,19 +84,19 @@ export function ChoicePicker<Key extends string>({
   } = useChoice({ options, selected, onChange, multiple, presentation, triggerRef, searchable, virtualized })
   const caption = countLabel(options.length, chosen.length, open, multiple)
 
-  function row(index: number) {
-    const option = matches[index]
+  function row(index: number, outgoing?: Option<Key>) {
+    const option = outgoing ?? matches[index]
     const key = option[0]
-    return <div key={key} data-choice-index={index} onKeyDown={event => navigate(event, index)}
+    return <div key={key} data-choice-index={outgoing ? undefined : index} onKeyDown={event => navigate(event, index)}
       className={virtualized ? 'neui-catalog-row' : undefined}
       style={virtualized ? { top: 'calc(' + index + ' * var(--neui-choice-height, 64px))' } : undefined}
       onFocus={() => setFocusKey(key)}>
-      <OptionRow option={option} selected={selection.has(key)} name={multiple ? undefined : name} multiple={multiple} onChoose={choose}
+      <OptionRow option={option} retiring={!!outgoing} selected={selection.has(key)} name={multiple ? undefined : name} multiple={multiple} onChoose={choose}
         position={index + 1} size={matches.length} tabIndex={multiple ? undefined : index === tabStop ? 0 : -1} />
     </div>
   }
 
-  const rows = Array.from(visible).sort((a, b) => a - b).map(row)
+  const rows = Array.from(visible).sort((a, b) => a - b).map(index => row(index))
   const summary = preview.length ? preview.map((option, i) =>
     <OptionRow key={i} option={option} multiple={multiple} selected onChoose={choose}
       disclosure={{ controls: panel, expand: () => expand(option[0]) }} />)
@@ -132,11 +133,9 @@ export function ChoicePicker<Key extends string>({
         {virtualized ? <>
           <div className="neui-catalog-window" aria-hidden="true" />
           <div className="neui-pitch" ref={probe} aria-hidden="true" />
-          {open ? rows : <div className="neui-catalog-row">{summary}
-            {retiring.map(([key, title, detail]) =>
-              <Row key={key} aria-hidden="true" className="neui-choice" description={detail}
-                leading={<Mark selected={selection.has(key)} round={!multiple} />}>{title}</Row>)}
-          </div>}
+          {/* Keep mounted rows through contraction. Remove their inputs immediately. */}
+          {open ? rows : retiring.map((option, i) => row(Math.max(1, preview.length) + i, option))}
+          {!open && <div className="neui-catalog-row">{summary}</div>}
         </> : inline ? rows : <>
           {open ? rows.slice(0, fixed) : summary}
           <Reveal open={open}>{rows.slice(fixed)}</Reveal>

@@ -136,7 +136,10 @@ it('retires only the rows covered by the animated window, without leaving contro
   const finished = new Promise<void>(resolve => { finish = resolve })
   Object.defineProperty(panel, 'getAnimations', { value: () => [{ transitionProperty: 'height', finished }] })
   fireEvent.click(button(/^Раскрыть/))
+  const slot = list.querySelector('[data-choice-index="2"] .neui-row-copy')!
   fireEvent.click(button(/^Свернуть/))
+  expect(slot.isConnected).toBe(true)
+  expect(slot.closest('label')?.getAttribute('aria-hidden')).toBe('true')
   expect(list.querySelectorAll('.neui-choice')).toHaveLength(4)
   expect(list.querySelectorAll('input')).toHaveLength(0)
   await act(async () => { finish(); await finished })
