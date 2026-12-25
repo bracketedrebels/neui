@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { mountLandscape } from '@neui-tools/landscape'
+import type { FrameContext, LandscapePlugin } from '@neui-tools/landscape'
 import { mountKit, scrollTimeline, stickyRidges } from '@neui-tools/kit/dom'
 import { calendarDraft } from '@neui-tools/kit'
 import type { CalendarRangeDraft, Option } from '@neui-tools/kit'
@@ -193,13 +194,16 @@ function useScene(sticky = false) {
     const layer = canvas.current!
     layer.classList.toggle('digest-bleed', !!binding?.beforeMeasure && mode !== 'bare')
     layer.classList.toggle('digest-document', !!binding?.beforeMeasure && nativeScroll)
-    const viewport = bindViewport(host, lower.current)
+    const sync = mode === 'sync' && !!binding?.beforeMeasure
+    const viewport = bindViewport(host, lower.current, sync)
     const plugins = [stickyRidges(host)]
     const caps = [upper.current, lower.current]
-    const presentation = pinMaterial(host, caps, mode === 'direct' || mode === 'single' ? mode : 'double')
+    const presentation = pinMaterial(host, caps, sync || mode === 'direct' ? 'direct' : mode === 'single' ? 'single' : 'double')
     if (binding?.beforeMeasure) plugins.push(binding, presentation)
+    if (sync) plugins.push(viewport.plugin)
     const probe = meter.current ? measureForm(host, meter.current, mode ?? 'double') : undefined
     const scene = mountLandscape(host, { canvas: layer, plugins, onFrame: probe?.onFrame })
+    if (sync) viewport.listen(scene.invalidate)
     return () => {
       probe?.dispose()
       scene.dispose()
@@ -217,14 +221,23 @@ function useScene(sticky = false) {
 
 // A toolbar or on-screen keyboard can change the visible area without
 // resizing the layout viewport used by native position: sticky.
-function bindViewport(host: HTMLElement, lower: HTMLElement | null) {
+function bindViewport(host: HTMLElement, cap: HTMLElement | null, sync: boolean) {
+  const lower = sync ? null : cap
   const controller = new AbortController()
   const visual = window.visualViewport
+  const samples = new WeakMap<FrameContext, { top: number, bottom: number }>()
+  let latest = { top: 0, bottom: 0, layout: 0, client: 0 }
+  let painted: { top: number, bottom: number } | undefined
+  let invalidate: (() => void) | undefined
   const update = () => {
     const top = visual?.offsetTop ?? 0
     const bottom = top + (visual?.height ?? innerHeight)
+    const layout = innerHeight
+    const client = document.documentElement.clientHeight
+    if (top === latest.top && bottom === latest.bottom && layout === latest.layout && client === latest.client) return
+    latest = { top, bottom, layout, client }
     const put = (key: string, value: number) => {
-      const px = Math.max(0, value) + 'px'
+      const px = value + 'px'
       if (host.style.getPropertyValue(key) === px) return
       host.style.setProperty(key, px)
       if (key !== '--digest-top') lower?.style.setProperty(key, px)
@@ -233,16 +246,45 @@ function bindViewport(host: HTMLElement, lower: HTMLElement | null) {
     if (lower && lower.style.getPropertyValue('--digest-visible-end') !== end) {
       lower.style.setProperty('--digest-visible-end', end)
     }
-    put('--digest-top', top)
-    put('--digest-bottom', document.documentElement.clientHeight - bottom)
-    put('--digest-frame-bottom', innerHeight - bottom)
+    put('--digest-top', Math.max(0, top))
+    put('--digest-bottom', Math.max(0, client - bottom))
+    // The toolbar can expose more pixels before innerHeight catches up.
+    // Preserve the signed difference so the frame reaches the same edge.
+    put('--digest-frame-bottom', sync ? layout - bottom : Math.max(0, layout - bottom))
+    invalidate?.()
   }
   const options = { signal: controller.signal, passive: true }
   visual?.addEventListener('resize', update, options)
   visual?.addEventListener('scroll', update, options)
   window.addEventListener('resize', update, options)
   update()
-  return controller
+  // Measure the contour against the new viewport. Native controls keep the
+  // previous coordinates until that exact submission replaces the bitmap.
+  const plugin: LandscapePlugin = {
+    beforeMeasure(frame) {
+      samples.set(frame, latest)
+    },
+    afterRender({ frame }) {
+      const sample = samples.get(frame)
+      if (!sample || sample === painted) return
+      if (painted?.bottom !== sample.bottom) host.style.setProperty('--digest-painted-end', sample.bottom + 'px')
+      if (painted?.top !== sample.top) host.style.setProperty('--digest-painted-top', sample.top + 'px')
+      painted = sample
+    },
+  }
+  return {
+    plugin,
+    listen(refresh: () => void) {
+      invalidate = refresh
+      host.classList.add('digest-sync')
+    },
+    abort() {
+      controller.abort()
+      host.classList.remove('digest-sync')
+      host.style.removeProperty('--digest-painted-end')
+      host.style.removeProperty('--digest-painted-top')
+    },
+  }
 }
 
 const sections = [

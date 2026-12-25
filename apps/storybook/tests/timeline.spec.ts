@@ -374,3 +374,56 @@ for (const mode of ['direct', 'single', 'double']) {
     expect(counts[1]).toBe(mode === 'single' ? counts[0] : 0)
   })
 }
+
+for (const pinned of [false, true]) {
+  test('toolbar alone commits the footer with its ' + (pinned ? 'fixed' : 'moving') + ' contour', async ({ page }) => {
+    // Read pixels from the retained WebGL surface after submission.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+    await page.goto(url + '&timeline=sync')
+    const field = page.locator('#projects')
+    await field.locator('footer button').press('Enter')
+    await expect(field.locator('.neui-catalog')).toHaveCSS('height', '8064px')
+    await field.evaluate((el, y) => scrollBy(0, el.getBoundingClientRect().top - y), pinned ? -1200 : 240)
+    const layer = page.locator('.digest-material')
+    const foot = field.locator('footer')
+    const edge = () => foot.evaluate(node => node.getBoundingClientRect().bottom)
+    await expect.poll(edge).toBeCloseTo(832)
+    if (pinned) await expect(layer).toHaveClass(/digest-pinned/)
+    else await expect(layer).not.toHaveClass(/digest-pinned/)
+    await expect(page.locator('.digest-cap:visible')).toHaveCount(0)
+    for (const hidden of [60, 19.5, 0, -36, 0]) {
+      const held = await foot.evaluate(async (node, hidden) => {
+        const raf = window.requestAnimationFrame
+        const queued: FrameRequestCallback[] = []
+        const next = () => new Promise(resolve => raf.call(window, resolve))
+        await next()
+        const previous = node.getBoundingClientRect().bottom
+        const y = scrollY
+        window.requestAnimationFrame = cb => queued.push(cb)
+        try {
+          Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight - hidden })
+          visualViewport!.dispatchEvent(new Event('resize'))
+          await next()
+          await next()
+          return [scrollY - y, node.getBoundingClientRect().bottom - previous]
+        } finally {
+          window.requestAnimationFrame = raf
+          queued.forEach(cb => raf.call(window, cb))
+        }
+      }, hidden)
+      expect(held).toEqual([0, 0])
+      await expect.poll(edge).toBeCloseTo(832 - hidden)
+      await expect.poll(() => foot.evaluate(node => {
+        const layer = document.querySelector<HTMLCanvasElement>('.digest-material')!
+        const bounds = layer.getBoundingClientRect()
+        const rect = node.getBoundingClientRect()
+        const sample = document.createElement('canvas')
+        sample.width = 1
+        sample.height = 5
+        const ctx = sample.getContext('2d')!
+        ctx.drawImage(layer, bounds.left - rect.right + 80, bounds.top - rect.bottom + 2, bounds.width, bounds.height)
+        return ctx.getImageData(0, 0, 1, 5).data.some((value, i) => i % 4 === 3 && value > 4)
+      })).toBe(true)
+    }
+  })
+}

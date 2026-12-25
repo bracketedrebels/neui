@@ -96,6 +96,14 @@
   --neui-sticky-bottom: calc(var(--digest-foot) + var(--digest-frame-bottom, 0px));
   --neui-sticky-foot: calc(var(--digest-foot) + var(--digest-bottom, 0px));
 }
+/* Sticky percentages resolve against the scrollport, even if it resizes
+   between submissions. Keep the rendered edge at its viewport coordinate. */
+.digest-sync {
+  --neui-sticky-foot: calc(100% - var(--digest-painted-end, 100%) + var(--digest-foot));
+}
+.digest-sync .neui-ridge.ls-sticky > header {
+  top: calc(var(--digest-head) + var(--digest-painted-top, 0px));
+}
 /* Viewport offsets move the controls. Only paint the visible gutters, or
    the keyboard-sized backplates cover the contents of adjacent fields. */
 .digest .neui-ridge.ls-sticky > header::after { top: calc(-1 * var(--digest-head)) }
