@@ -11,14 +11,11 @@ const cssFont = new FontFace('Ubuntu Sans', data, { weight: '100' })
 document.fonts.add(await cssFont.load())
 const outlines = new Map()
 
-export function textPath(el, method, dots) {
-  const style = getComputedStyle(el)
-  const size = parseFloat(style.fontSize)
+export function textPath({text,method,fontSize:size,letterSpacing:spacing,bounds}, dots) {
   const scale = size / face.upem
-  const spacing = parseFloat(style.letterSpacing) || 0
-  const baseline = el.getBoundingClientRect().height / 2 + size * 0.35
+  const baseline = bounds.height / 2 + size * 0.35
   const buffer = new Buffer()
-  buffer.addText(el.textContent)
+  buffer.addText(text)
   buffer.guessSegmentProperties()
   shape(font, buffer)
   let pen = 0

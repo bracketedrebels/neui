@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import postcss from 'postcss'
-import { defaults, policy } from './src/policy.mjs'
+import { policy } from './src/policy.mjs'
+import { registry } from './src/modules.mjs'
+
+export { definePlugin, gap, stickyGeometry } from './src/plugins/build.mjs'
+
 export function extract(css) {
   let opts,
     prefix = ''
@@ -21,30 +25,16 @@ export function extract(css) {
   const result = policy(opts)
   return { ...result, marker: prefix ? prefix + ':ls' : 'ls' }
 }
-export function gap(name = 'gap') {
-  if (!/^[a-z][a-z0-9-]*$/.test(name)) throw Error('Invalid gap name ' + name)
-  return { marker: 'ls-' + name, at: '--ls-' + name + '-at', len: '--ls-' + name + '-len' }
-}
-
-export function neuiLandscape({ modifiers = [], canvasId = 'neui-landscape', entry, auto = true } = {}) {
-  const used = new Set()
-  for (const { marker, at, len } of modifiers) {
-    if (
-      typeof marker !== 'string' ||
-      !/^[a-z][a-z0-9-]*$/.test(marker) ||
-      ![at, len].every((key) => /^--ls-[a-z][a-z0-9-]*$/.test(key))
-    )
-      throw Error('Invalid interval modifier')
-    for (const key of [marker, at, len]) {
-      if (used.has(key) || key === 'ls' || (key !== marker && Object.hasOwn(defaults, key.slice(5))))
-        throw Error('Conflicting interval modifier ' + key)
-      used.add(key)
-    }
-  }
+export function neuiLandscape({ plugins = [], stylesheet, canvasId = 'neui-landscape', entry, auto = true } = {}) {
+  const extensions = [...plugins]
+  let files = registry(extensions)
+  let output
   let path
   return {
     name: 'landscape-contract',
     configResolved(c) {
+      output = stylesheet && resolve(c.root, stylesheet)
+      if (output) files.generate(output)
       path = entry && resolve(c.root, entry)
     },
     config() {
@@ -66,25 +56,20 @@ export function neuiLandscape({ modifiers = [], canvasId = 'neui-landscape', ent
       },
     },
     resolveId(id) {
+      if (id === 'virtual:landscape.css') return '\0' + id
       if (id === 'virtual:landscape') return '\0' + id
     },
     load(id) {
+      if (id === '\0virtual:landscape.css') return files.native
       if (id !== '\0virtual:landscape') return
       if (path) this.addWatchFile(path)
       const p = extract(path ? readFileSync(path, 'utf8') : '')
       const a = (parseFloat(p.fixed['sun-angle']) * Math.PI) / 180
+      for (const file of files.files) this.addWatchFile(file)
       return (
-        'export const modifiers=' +
-        JSON.stringify(
-          modifiers.length
-            ? modifiers.map(({ marker, at, len }) => ({
-                marker: p.marker.slice(0, -2) + marker,
-                at: at.slice(5),
-                len: len.slice(5),
-              }))
-            : null,
-        ) +
-        ';export const config=' +
+        (!output && files.native ? 'import "virtual:landscape.css";' : '') +
+        files.client(p.marker.slice(0, -2)) +
+        'export const config=' +
         JSON.stringify({ ...p, canvasId }) +
         ';export const wholePath=' +
         ('end-scope' in p.fixed
@@ -97,7 +82,11 @@ export function neuiLandscape({ modifiers = [], canvasId = 'neui-landscape', ent
       )
     },
     handleHotUpdate(ctx) {
-      if (ctx.file === path) {
+      if (files.files.includes(ctx.file)) {
+        files = registry(extensions)
+        if (output) files.generate(output)
+      }
+      if (ctx.file === path || files.files.includes(ctx.file)) {
         ctx.server.moduleGraph.invalidateAll()
         ctx.server.ws.send({ type: 'full-reload' })
         return []

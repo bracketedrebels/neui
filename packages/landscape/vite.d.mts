@@ -1,19 +1,22 @@
 import type { Plugin } from 'vite'
-/** Exclude a start/length pair in original arc percentages on marked elements. */
-export interface IntervalModifier {
-  /** Class without the Tailwind prefix. */
-  readonly marker: string
-  /** Start percentage property. */
-  readonly at: `--ls-${string}`
-  /** Length percentage property. */
-  readonly len: `--ls-${string}`
+/** Static inputs for a third-party module. Prefer file URLs relative to import.meta.url. */
+export interface PluginFiles {
+  readonly name: string
+  readonly runtime: string | URL
+  readonly css: string | URL
 }
-/** Create a named interval, defaulting to ls-gap and its at/len percentages. */
-export declare function gap(name?: string): IntervalModifier
+/** Register the module's stylesheet and default-exported client factory. */
+export declare function definePlugin(files: PluginFiles): PluginFiles
+/** Create a named interval module. */
+export declare function gap(name?: string): PluginFiles
+/** Constrain marked rectangles to the viewport. */
+export declare function stickyGeometry(): PluginFiles
 /** Build-time scene settings. */
 export interface LandscapeBuildOptions {
-  /** Opt-in interval exclusions, combined on the original path. */
-  modifiers?: readonly IntervalModifier[]
+  /** Modules in execution order. */
+  plugins?: readonly PluginFiles[]
+  /** Physical Tailwind v4 stylesheet, relative to the Vite root. */
+  stylesheet?: string
   /** ID of the host canvas. Without it Landscape appends a viewport overlay. */
   canvasId?: string
   /** Tailwind stylesheet relative to the Vite root. Reads the prefix and @plugin options. */

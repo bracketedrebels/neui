@@ -14,7 +14,7 @@
       }
     }
   },
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "DOM, SVG and text relief with two independent lights per support, CSS controls and Vite integration.",
   "type": "module",
   "license": "ISC",
@@ -32,14 +32,12 @@
       "types": "./vite.d.mts",
       "import": "./vite.mjs"
     },
-    "./gap": "./gap.mjs",
     "./tailwind.css": "./tailwind.css",
     "./tailwind": "./tailwind.mjs"
   },
   "files": [
     "src",
     "index.d.ts",
-    "gap.mjs",
     "vite.mjs",
     "vite.d.mts",
     "tailwind.mjs",
