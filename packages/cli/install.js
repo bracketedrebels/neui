@@ -80,8 +80,13 @@ function registryUrl() {
   if (typeof globalThis.fetch !== 'function' || typeof globalThis.AbortSignal?.timeout !== 'function') {
     throw Error('Registry commands require fetch and AbortSignal.timeout. Check your Node.js runtime and startup options.')
   }
-  const scoped = npm(['config', 'get', '@neui-tools:registry', '--workspaces=false'], true).trim()
-  const registry = scoped && scoped !== 'undefined' ? scoped : npm(['config', 'get', 'registry', '--workspaces=false'], true).trim()
+  const key = scope.slice(0, -1) + ':registry'
+  const config = npm(['config', 'get', key, 'registry', '--workspaces=false', '--loglevel=error'], true)
+  const lines = config.trim().split(/\r?\n/)
+  const value = name => lines.find(line => line.startsWith(name + '='))?.slice(name.length + 1)
+  const scoped = value(key)
+  const registry = scoped && scoped !== 'undefined' ? scoped : value('registry')
+  if (!registry) throw Error('Could not read the npm registry configuration.')
   return registry.replace(/\/?$/, '/')
 }
 
