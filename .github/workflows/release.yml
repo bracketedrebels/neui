@@ -1,33 +1,84 @@
-name: Deploy release to npm
-on: workflow_dispatch
-
+name: Publish verified neuicli 1.0.0
+on:
+  push:
+    branches: [codex/publish-neuicli-1.0.0]
 permissions:
   contents: read
 concurrency:
   group: npm-release
   queue: max
-
 jobs:
   publish:
-    if: startsWith(github.ref, 'refs/tags/neui-release-')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+    env:
+      SOURCE: 7a029fb22c38e9008cdc925cb0668d5342868ed4
+      ARCHIVE: neuicli-1.0.0.tgz
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 7a029fb22c38e9008cdc925cb0668d5342868ed4
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
-      - run: npm ci --ignore-scripts
-      - name: Publish the tarballs attached to the GitHub Release
+      - name: Verify the original release archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$GITHUB_REF_NAME" = "neui-release-$GITHUB_SHA"
-          gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft | grep -Fx false
-          gh release download "$GITHUB_REF_NAME" -p '*.tgz' -p release.json -D "$RUNNER_TEMP/release"
-          node scripts/release/publish.mjs "$RUNNER_TEMP/release"
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          tag="neui-release-$SOURCE"
+          gh release view "$tag" --json isDraft --jq .isDraft | grep -Fx false
+          gh release download "$tag" -p "$ARCHIVE" -p release.json -D "$RUNNER_TEMP/release"
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, tarfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'release'
+          archive = root / os.environ['ARCHIVE']
+          release = json.loads((root / 'release.json').read_bytes())
+          if release['commit'] != os.environ['SOURCE']: raise SystemExit('Wrong release')
+          asset, = [a for a in release['assets'] if a['name'] == 'neuicli']
+          digest = 'sha512-' + base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+          if (asset['version'], asset['filename'], asset['integrity'], asset['manual']) != ('1.0.0', archive.name, digest, True):
+              raise SystemExit('Wrong archive')
+          src = pathlib.Path('packages/cli')
+          manifest = json.loads((src / 'package.json').read_bytes())
+          if manifest['name'] != 'neuicli' or manifest['version'] != '1.0.0' or manifest.get('private'):
+              raise SystemExit('Unexpected workspace')
+          with tarfile.open(archive) as tar:
+              if json.load(tar.extractfile('package/package.json')) != manifest: raise SystemExit('Manifest mismatch')
+              for path in manifest['files']:
+                  if tar.extractfile('package/'+path).read() != (src / path).read_bytes(): raise SystemExit(path)
+          print('Verified', digest)
+          PY
+      - name: Publish with OIDC and verify npm integrity
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          expected=$(jq -er '.assets[] | select(.name=="neuicli") | .integrity' release.json)
+          check_version() {
+            local status
+            status=$(curl --retry 3 -sS -H 'Cache-Control: no-cache' -w '%{http_code}' -o pkg.json https://registry.npmjs.org/neuicli) || exit 1
+            if [[ "$status" == 404 ]]; then return 1; fi
+            if [[ "$status" != 200 ]]; then echo "Registry HTTP $status"; exit 1; fi
+            if jq -e '.versions["1.0.0"]' pkg.json >/dev/null; then
+              jq -e --arg digest "$expected" '.versions["1.0.0"].dist.integrity == $digest' pkg.json || exit 1
+              return 0
+            fi
+            jq -e '(.versions // {} | keys - ["0.0.0"]) == []' pkg.json || exit 1
+            return 1
+          }
+          if ! check_version; then
+            npm publish "./$ARCHIVE" --registry=https://registry.npmjs.org/ --access public --ignore-scripts --provenance --tag latest
+          fi
+          for delay in 2 4 8 16 32 60 90; do
+            if check_version && jq -e '."dist-tags".latest == "1.0.0"' pkg.json; then
+              echo "Verified neuicli@1.0.0 latest and SHA-512"
+              exit 0
+            fi
+            sleep "$delay"
+          done
+          exit 1
