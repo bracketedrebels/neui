@@ -1,14 +1,61 @@
-import { isTuple } from './schema.js'
+import { isTuple, jsonTypes } from './schema.js'
 import type { Draft7Schema, GeneralDraft7Schema } from './schema.js'
 
+/** A synchronous transformation from one discriminated schema to another. */
+export type Normalizer = (schema: Draft7Schema) => Draft7Schema
+
 /**
- * Splits a valid Draft-07 schema into disjoint alternatives with type-specific
- * constraints. Local JSON Pointers follow subschemas that change position.
- * @param schema - A valid Draft-07 document. Treat the input and result as immutable.
+ * Composes discriminated-schema transformations from left to right.
+ * @param steps - Normalizers to run in order, without repeating discrimination.
  */
-export function normalize<const S extends GeneralDraft7Schema>(schema: S): S extends boolean ? S : Draft7Schema
-/** Normalizes every schema position without interpreting instance data as a schema. */
-export function normalize(schema: GeneralDraft7Schema): Draft7Schema {
+export function compose<const Steps extends readonly Normalizer[]>(...steps: Steps): (schema: Draft7Schema) => Result<Steps>
+/** Applies the steps to an already discriminated schema. */
+export function compose(...steps: Normalizer[]) {
+  return (schema: Draft7Schema) => steps.reduce<Draft7Schema>((current, step) => step(current), schema)
+}
+
+/** Builds a pipeline with just the mandatory Draft-07 discrimination step. */
+export function normalize(): Discriminate
+/** Prepares a pipeline from an ordered list of normalizers. */
+export function normalize<const Steps extends readonly Normalizer[]>(steps: Steps): Pipeline<Steps>
+/** Prepares a pipeline from individual normalizers in execution order. */
+export function normalize<const Steps extends readonly Normalizer[]>(...steps: Steps): Pipeline<Steps>
+/** Captures the steps once and discriminates each input before running them. */
+export function normalize(...args: (Normalizer | readonly Normalizer[])[]) {
+  const pipeline = compose(...args.flatMap(step => typeof step === 'function' ? [step] : step))
+  return (schema: GeneralDraft7Schema) => pipeline(discriminate(schema))
+}
+
+/** Applies a local operation bottom-up, protecting referenced schema positions. */
+export function rewrite(
+  operation: (node: Model, protectedKey: (key: string) => boolean) => Draft7Schema
+): Normalizer {
+  return schema => {
+    const { needed } = locateReferences(schema)
+    function visit(input: GeneralDraft7Schema, path: string): Draft7Schema {
+      if (typeof input === 'boolean') return input
+      const node = mapChildren(input, (child, suffix) => visit(child, path + suffix))
+      // Only child schemas changed, and each transformed child is a Draft7Schema.
+      const current = node as Model
+      return current.$ref === undefined
+        ? operation(current, key => needed.has(path + '/' + key))
+        : current
+    }
+    return visit(schema, '')
+  }
+}
+
+type Discriminate = <const S extends GeneralDraft7Schema>(schema: S) => S extends boolean ? S : Draft7Schema
+type Result<Steps extends readonly Normalizer[]> = Steps extends readonly [...Normalizer[], infer Last extends Normalizer]
+  ? ReturnType<Last>
+  : Draft7Schema
+type Pipeline<Steps extends readonly Normalizer[]> = Steps extends readonly []
+  ? Discriminate
+  : (schema: GeneralDraft7Schema) => Result<Steps>
+
+type Model = Exclude<Draft7Schema, boolean>
+
+function discriminate(schema: GeneralDraft7Schema): Draft7Schema {
   const { references, needed } = locateReferences(schema)
   const moves = new Map<string, string>()
   const pending: { node: MutableSchema; target: string; root: string }[] = []
@@ -56,7 +103,6 @@ type SchemaObject = Exclude<GeneralDraft7Schema, boolean>
 type MutableSchema = { -readonly [K in keyof SchemaObject]: SchemaObject[K] }
 type Primitive = Extract<SchemaObject['type'], string>
 
-const allTypes = ['null', 'boolean', 'number', 'string', 'array', 'object'] as const
 const groups = {
   number: ['multipleOf', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'],
   string: ['minLength', 'maxLength', 'pattern', 'contentMediaType', 'contentEncoding'],
@@ -81,7 +127,7 @@ function split(node: MutableSchema, move: (key: string, destination?: string) =>
   }
   if (type === undefined && !specific.some(key => node[key] !== undefined)) return
 
-  const declared = typeof type === 'string' ? [type] : type ?? allTypes
+  const declared = typeof type === 'string' ? [type] : type ?? jsonTypes
   // Every integer is a number. Retaining both alternatives would break oneOf.
   const types = declared.filter(t => t !== 'integer' || !declared.includes('number'))
   const variants = types.map((type): MutableSchema => ({ type }))

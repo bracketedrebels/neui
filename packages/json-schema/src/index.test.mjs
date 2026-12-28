@@ -1,7 +1,7 @@
 import Ajv from 'ajv'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hoist, normalize, traversal } from '@neui-tools/json-schema'
+import { compose, hoist, hoistEnum, mergeAllOf, normalize, simplifyIf, traversal, unwrapAnyOf, unwrapOneOf } from '@neui-tools/json-schema'
 
 test('define checks candidates and preserves valid falsy values', () => {
   const { define } = traversal((schema) => (value) => (schema === false || value !== 0 ? ['rejected'] : []))
@@ -240,6 +240,8 @@ test('hoist rejects ambiguous, optional, read-only and incompatible properties',
   assert.equal(lazy.titles.size, 0)
 })
 
+const discriminate = normalize()
+
 test('normalize preserves the accepted JSON values when type is absent or incompatible', () => {
   const values = [null, true, false, -1, 0, 0.5, 1, '', 'abc', [], [1], [1, 2], {}, { id: 1 }]
   const schemas = [
@@ -254,22 +256,22 @@ test('normalize preserves the accepted JSON values when type is absent or incomp
     { anyOf: [{ required: ['id'] }, { minItems: 1 }] },
   ]
   for (const schema of schemas) {
-    const result = normalize(schema)
+    const result = discriminate(schema)
     const original = ajv.compile(schema)
     const converted = ajv.compile(result)
     for (const value of values) {
       assert.equal(converted(value), original(value), JSON.stringify({ schema, value }))
     }
-    assert.deepEqual(normalize(result), result)
+    assert.deepEqual(discriminate(result), result)
   }
-  assert.deepEqual(normalize({ enum: [] }), { allOf: [false] })
-  assert.deepEqual(normalize({ minimum: 0 }), {
+  assert.deepEqual(discriminate({ enum: [] }), { allOf: [false] })
+  assert.deepEqual(discriminate({ minimum: 0 }), {
     oneOf: [
       { type: 'null' }, { type: 'boolean' }, { type: 'number', minimum: 0 },
       { type: 'string' }, { type: 'array' }, { type: 'object' },
     ],
   })
-  assert.deepEqual(normalize({ type: 'integer', minimum: 0 }), { type: 'integer', minimum: 0 })
+  assert.deepEqual(discriminate({ type: 'integer', minimum: 0 }), { type: 'integer', minimum: 0 })
 })
 
 test('normalize visits only schema positions and preserves data, dependency lists and boolean children', () => {
@@ -287,7 +289,7 @@ test('normalize visits only schema positions and preserves data, dependency list
     if: { minimum: 0 }, then: { maxLength: 2 }, else: { minItems: 1 }, not: { required: ['x'] },
   }
   const before = structuredClone(schema)
-  const result = normalize(schema)
+  const result = discriminate(schema)
   assert.deepEqual(schema, before)
   for (const key of ['default', 'examples', 'const', 'enum', 'extension']) {
     assert.equal(result[key], schema[key])
@@ -302,7 +304,7 @@ test('normalize visits only schema positions and preserves data, dependency list
     object.propertyNames, array.items[0], array.additionalItems, array.contains,
     result.allOf[0], result.anyOf[0], result.oneOf[0], result.if, result.then, result.else, result.not,
   ]) assert.equal(child.oneOf.length, 6)
-  assert.deepEqual(normalize({ type: 'array', items: { minimum: 0 } }).items, normalize({ minimum: 0 }))
+  assert.deepEqual(discriminate({ type: 'array', items: { minimum: 0 } }).items, discriminate({ minimum: 0 }))
 })
 
 test('normalize retains pointers into inactive keywords and existing allOf positions', () => {
@@ -321,7 +323,7 @@ test('normalize retains pointers into inactive keywords and existing allOf posit
       text: { $ref: '#/definitions/parent' },
     },
   }
-  const result = normalize(schema)
+  const result = discriminate(schema)
   const original = ajv.compile(schema)
   const converted = ajv.compile(result)
   for (const value of [{ id: 1, label: 'ok', text: 'ok' }, { id: 0 }, { label: 'a' }, { text: {} }]) {
@@ -335,7 +337,7 @@ test('normalize retains pointers into inactive keywords and existing allOf posit
 
 test('normalize isolates applicable constraints and exposes the active branch to traversal', () => {
   const input = { type: ['number', 'string'], minimum: 0, minLength: 5, title: 'Value' }
-  const schema = normalize(input)
+  const schema = discriminate(input)
   assert.deepEqual(schema, {
     title: 'Value',
     oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }],
@@ -343,8 +345,8 @@ test('normalize isolates applicable constraints and exposes the active branch to
   const select = operations.resolve(schema)
   assert.deepEqual(select(0).model, { title: 'Value', type: 'number', minimum: 0 })
   assert.deepEqual(select('draft').model, { title: 'Value', type: 'string', minLength: 5 })
-  assert.deepEqual(normalize({ ...input, type: 'number' }), { title: 'Value', type: 'number', minimum: 0 })
-  assert.deepEqual(normalize({ type: ['integer', 'number', 'null'], minimum: 1 }), {
+  assert.deepEqual(discriminate({ ...input, type: 'number' }), { title: 'Value', type: 'number', minimum: 0 })
+  assert.deepEqual(discriminate({ type: ['integer', 'number', 'null'], minimum: 1 }), {
     oneOf: [{ type: 'number', minimum: 1 }, { type: 'null' }],
   })
 })
@@ -364,10 +366,117 @@ test('normalize rewrites moved targets within their resource and preserves exter
       },
     },
   }
-  const result = normalize(input)
+  const result = discriminate(input)
   const { count, other, nested } = result.oneOf[0].properties
   assert.equal(count.$ref, '#/oneOf/0/properties/a~1b/oneOf/1/items')
   assert.equal(other.$ref, input.properties.other.$ref)
   assert.equal(nested.oneOf[0].properties.copy.$ref, '#/oneOf/0/properties/value')
-  assert.deepEqual(normalize(result), result)
+  assert.deepEqual(discriminate(result), result)
+})
+
+test('normalize discriminates before every pipeline and runs each step once in order', () => {
+  const calls = []
+  const first = schema => {
+    calls.push(schema)
+    return { ...schema, title: 'first' }
+  }
+  const last = schema => {
+    calls.push(schema)
+    return { ...schema, title: 'last' }
+  }
+  const steps = [first, last]
+  const pipeline = normalize(steps)
+  steps.reverse()
+  assert.deepEqual(calls, [])
+  const input = { type: ['number', 'string'], minimum: 0, minLength: 5 }
+  const converted = discriminate(input)
+  assert.deepEqual(pipeline(input), { ...converted, title: 'last' })
+  assert.deepEqual(pipeline(converted), { ...converted, title: 'last' })
+  assert.deepEqual(calls, [converted, { ...converted, title: 'first' }, converted, { ...converted, title: 'first' }])
+  assert.deepEqual(normalize(first, last)(input), pipeline(input))
+  assert.deepEqual(normalize([])(input), converted)
+  assert.equal(normalize(() => true, value => !value)(false), false)
+  const failure = new Error('step failed')
+  assert.throws(() => normalize(() => { throw failure }, () => assert.fail())(input), failure)
+})
+
+test('hoistEnum projects a required shared tag and keeps branch-specific constraints', () => {
+  const oneOf = [false, 0, '', null].map((tag, index) => ({
+    type: 'object', required: ['kind', 'size'],
+    properties: { kind: { const: tag }, size: { type: 'number', minimum: index } },
+  }))
+  const input = { oneOf }
+  const result = normalize([hoistEnum])(input)
+  assert.deepEqual(result, { type: 'object', properties: { kind: { enum: [false, 0, '', null] } }, oneOf })
+  assert.deepEqual(normalize(hoistEnum)(result), result)
+  assert.equal(ajv.compile(result)({ kind: 0, size: 0 }), false)
+  assert.equal(ajv.compile(result)({ kind: 0, size: 1 }), true)
+  assert.deepEqual(normalize(hoistEnum)({ type: 'array', items: input }).items, result)
+  assert.deepEqual(hoistEnum({ oneOf: [oneOf[0], oneOf[0]] }), { oneOf: [oneOf[0], oneOf[0]] })
+  const implicit = { type: 'object', oneOf: oneOf.map(({ properties, required }) => ({ properties, required })) }
+  const projected = normalize([hoistEnum])(implicit)
+  assert.deepEqual(projected.properties.kind.enum, [false, 0, '', null])
+  assert.deepEqual(projected.oneOf, discriminate(implicit).oneOf)
+  const closed = { type: 'object', additionalProperties: false, oneOf }
+  assert.deepEqual(hoistEnum(closed), closed)
+  assert.deepEqual(input, { oneOf })
+})
+
+test('mergeAllOf combines independent constraints and keeps implicit types conditional', () => {
+  const input = {
+    type: 'object', required: ['a'], properties: { a: { type: 'number' } },
+    allOf: [{ required: ['b', 'a'] }, { allOf: [{ required: ['c'] }, { required: ['b'] }] }],
+  }
+  const result = normalize([mergeAllOf])(input)
+  assert.deepEqual(result, {
+    type: 'object', properties: { a: { type: 'number' } }, required: ['a', 'b', 'c'],
+  })
+  assert.deepEqual(normalize(mergeAllOf)({
+    type: 'object', additionalProperties: false, properties: { a: true }, allOf: [{ required: ['a'] }],
+  }), { type: 'object', additionalProperties: false, properties: { a: true }, required: ['a'] })
+  const implicit = normalize(mergeAllOf)({ allOf: [{ required: ['a'] }, { required: ['b'] }] })
+  assert.deepEqual(implicit.oneOf.find(branch => branch.type === 'object'), { type: 'object', required: ['a', 'b'] })
+  assert.equal(ajv.compile(implicit)('other'), true)
+  assert.equal(ajv.compile(implicit)({ a: true }), false)
+  assert.deepEqual(normalize(mergeAllOf)({
+    allOf: [{ type: 'number', minimum: 0, maximum: 10 }, { type: 'integer', minimum: 1, maximum: 8 }],
+  }), { type: 'integer', minimum: 1, maximum: 8 })
+  assert.deepEqual(mergeAllOf({ allOf: [true, { const: 1 }] }), { const: 1 })
+  assert.equal(mergeAllOf({ allOf: [true, false] }), false)
+})
+
+test('mergeAllOf leaves scoped property rules and complex alternatives intact', () => {
+  const scoped = {
+    type: 'object', additionalProperties: false, properties: { a: true },
+    allOf: [{ type: 'object', properties: { b: true } }],
+  }
+  const alternative = { allOf: [{ oneOf: [{ const: 1 }, { const: 2 }] }, { enum: [1, 3] }] }
+  for (const schema of [scoped, alternative]) assert.deepEqual(mergeAllOf(schema), schema)
+  const referenced = { allOf: [{ type: 'string' }, { type: 'string', minLength: 3 }], definitions: { text: { $ref: '#/allOf/1' } } }
+  assert.deepEqual(mergeAllOf(referenced), referenced)
+})
+
+test('singleton and conditional steps compose independently and preserve sibling constraints', () => {
+  const input = { anyOf: [{ oneOf: [{ if: true, then: { const: 1 }, else: { const: 2 } }] }] }
+  assert.deepEqual(unwrapAnyOf(input), input.anyOf[0])
+  assert.deepEqual(unwrapOneOf(input), { anyOf: [input.anyOf[0].oneOf[0]] })
+  const simplify = compose(unwrapAnyOf, unwrapOneOf, simplifyIf)
+  assert.deepEqual(simplify(input), { const: 1 })
+  assert.deepEqual(normalize([simplify])(input), { const: 1 })
+  assert.deepEqual(simplifyIf({ if: false, then: false, else: { const: null } }), { const: null })
+  assert.equal(simplifyIf({ if: {}, then: false }), false)
+  assert.deepEqual(simplifyIf({ if: true, else: false, title: 'Open' }), { title: 'Open' })
+  assert.deepEqual(simplifyIf({ type: 'integer', if: { type: 'number' }, then: { type: 'number', minimum: 1 } }),
+    { type: 'integer', minimum: 1 })
+  assert.deepEqual(simplifyIf({ if: { not: true }, then: false, else: { const: 1 } }), { const: 1 })
+  const partial = { type: 'number', if: { type: 'integer' }, then: false }
+  assert.deepEqual(simplifyIf(partial), partial)
+  const dynamic = { if: { const: 1 }, then: true, else: false }
+  assert.deepEqual(simplifyIf(dynamic), dynamic)
+  const conflict = { const: 1, oneOf: [{ const: 2 }] }
+  assert.deepEqual(unwrapOneOf(conflict), { const: 1, allOf: [{ const: 2 }] })
+  const referenced = { anyOf: [{ type: 'string' }], definitions: { field: { $ref: '#/anyOf/0' } } }
+  assert.deepEqual(unwrapAnyOf(referenced), referenced)
+  assert.deepEqual(unwrapOneOf({ type: 'object', properties: { item: { oneOf: [false] } } }),
+    { type: 'object', properties: { item: false } })
 })

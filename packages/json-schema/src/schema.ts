@@ -15,6 +15,9 @@ export type GeneralDraft7Schema = boolean | (
   & { readonly type?: TypeName | readonly TypeName[] }
 )
 
+/** All primitive JSON types. Number includes integers. */
+export const jsonTypes = ['null', 'boolean', 'number', 'string', 'array', 'object'] as const
+
 /** Narrows the items keyword to positional schemas. */
 export const isTuple = <S>(items: S | readonly S[] | undefined): items is readonly S[] =>
   Array.isArray(items)

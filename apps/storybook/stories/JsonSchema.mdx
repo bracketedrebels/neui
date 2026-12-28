@@ -17,7 +17,7 @@ npx neuicli add json-schema
 Use `normalize` to turn a valid `GeneralDraft7Schema` into a `Draft7Schema` for traversal. Each alternative carries the constraints for one type.
 
 ```ts
-import { normalize } from '@neui-tools/json-schema'
+import { compose, hoistEnum, mergeAllOf, normalize, simplifyIf, unwrapAnyOf, unwrapOneOf } from '@neui-tools/json-schema'
 import type { GeneralDraft7Schema } from '@neui-tools/json-schema'
 
 const input: GeneralDraft7Schema = {
@@ -26,9 +26,15 @@ const input: GeneralDraft7Schema = {
   minLength: 5,
 }
 
-const schema = normalize(input)
+const simplify = compose(unwrapAnyOf, unwrapOneOf, simplifyIf)
+const prepare = normalize([simplify, mergeAllOf, hoistEnum])
+const schema = prepare(input)
 // { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }] }
 ```
+
+Build the pipeline once and call it with either a general or a discriminated schema. Every call starts with discrimination, then runs the chosen steps from left to right. Use `normalize()` for discrimination alone. The equivalent variadic form is `normalize(simplify, mergeAllOf, hoistEnum)`.
+
+A `Normalizer` takes a `Draft7Schema` and returns a `Draft7Schema`. Use `compose` to group steps for an already discriminated schema. Each custom step receives the whole document once. The built-in steps visit nested schemas before their parents. A fixed list retains the return type of the last step. A dynamic list returns `Draft7Schema`.
 
 With a single declared type, normalization drops inapplicable keywords. For example, `{ type: 'number', minimum: 0, minLength: 5 }` becomes `{ type: 'number', minimum: 0 }`. When both `number` and `integer` are present, the number branch covers both so a whole number matches only once.
 
@@ -37,6 +43,15 @@ Without `type`, a type-specific constraint leaves other JSON types valid. For `{
 Shared constraints and annotations stay on the parent. If the parent already has `oneOf`, the type alternatives use `anyOf`. When both are occupied, a new `oneOf` group joins the existing constraints in `allOf`.
 
 Normalization visits Draft-07 subschemas recursively and preserves instance data and extension payloads. Local JSON Pointers follow moved targets. If an inactive keyword contains a referenced subschema, the target moves to `definitions`. References to other documents stay intact. Validate untrusted input against the Draft-07 meta-schema before normalizing it.
+
+### Choose the steps
+
+- `hoistEnum` adds an enum to the shared required tag of object alternatives in `oneOf`. Each branch keeps its constant and other constraints. A closed parent must already declare the tag.
+- `mergeAllOf` combines simple constraints such as required keys, disjoint properties and compatible bounds. It keeps complex alternatives and intersections that would change the scope of `additionalProperties` or `additionalItems`.
+- `unwrapOneOf` and `unwrapAnyOf` remove a single alternative wrapper. Sibling constraints still apply. When two constraints cannot share a keyword, they remain separate in `allOf`.
+- `simplifyIf` chooses a statically known branch, including boolean conditions, an empty schema and a type test decided by the parent's type. It keeps data-dependent conditions.
+
+The simplifiers retain wrappers when local references point into them. Each step runs once. Place a step later in the list if it needs the output of another step.
 
 ## Infer a data type
 

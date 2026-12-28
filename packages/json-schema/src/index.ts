@@ -8,8 +8,23 @@ export { hoist } from './hoist.js'
 /** Describes the projected enumeration, titles and branch targets. */
 export type { Discriminator } from './hoist.js'
 
-/** Preserves Draft-07 validation while grouping keywords by their applicable types. */
+/** Composes normalizers for an already discriminated schema. */
+export { compose } from './normalize.js'
+/** Prepares a pipeline that discriminates the input before running its normalizers. */
 export { normalize } from './normalize.js'
+/** A transformation between discriminated schemas. */
+export type { Normalizer } from './normalize.js'
+/** Projects a shared required oneOf discriminator onto its parent field. */
+export { hoistEnum } from './normalizers.js'
+/** Merges compatible simple allOf constraints. */
+export { mergeAllOf } from './normalizers.js'
+/** Collapses a oneOf containing one schema. */
+export { unwrapOneOf } from './normalizers.js'
+/** Collapses an anyOf containing one schema. */
+export { unwrapAnyOf } from './normalizers.js'
+/** Selects the statically known branch of a conditional. */
+export { simplifyIf } from './normalizers.js'
+
 /** Draft-07 schema with independent keyword groups, accepted by normalize. */
 export type { GeneralDraft7Schema } from './schema.js'
 
