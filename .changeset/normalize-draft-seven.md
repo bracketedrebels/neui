@@ -2,4 +2,4 @@
 "@neui-tools/json-schema": minor
 ---
 
-Add `normalize` and `GeneralDraft7Schema` to convert valid Draft-07 schemas into the discriminated representation while preserving validation and existing subschema paths.
+Add `normalize` and `GeneralDraft7Schema` for Draft-07 documents. Separate type-specific constraints into disjoint alternatives, preserve validation and update local JSON Pointers to moved subschemas.

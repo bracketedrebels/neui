@@ -264,7 +264,10 @@ test('normalize preserves the accepted JSON values when type is absent or incomp
   }
   assert.deepEqual(normalize({ enum: [] }), { allOf: [false] })
   assert.deepEqual(normalize({ minimum: 0 }), {
-    type: ['null', 'boolean', 'number', 'string', 'array', 'object'], minimum: 0,
+    oneOf: [
+      { type: 'null' }, { type: 'boolean' }, { type: 'number', minimum: 0 },
+      { type: 'string' }, { type: 'array' }, { type: 'object' },
+    ],
   })
   assert.deepEqual(normalize({ type: 'integer', minimum: 0 }), { type: 'integer', minimum: 0 })
 })
@@ -289,15 +292,17 @@ test('normalize visits only schema positions and preserves data, dependency list
   for (const key of ['default', 'examples', 'const', 'enum', 'extension']) {
     assert.equal(result[key], schema[key])
   }
-  assert.deepEqual(result.dependencies.id, ['name'])
-  assert.equal(result.items[1], false)
-  assert.equal(result.additionalProperties, false)
+  const array = result.allOf.at(-1).oneOf.find(branch => branch.type === 'array')
+  const object = result.allOf.at(-1).oneOf.find(branch => branch.type === 'object')
+  assert.deepEqual(object.dependencies.id, ['name'])
+  assert.equal(array.items[1], false)
+  assert.equal(object.additionalProperties, false)
   for (const child of [
-    result.definitions.name, result.properties.id, result.patternProperties['^x'], result.dependencies.name,
-    result.propertyNames, result.items[0], result.additionalItems, result.contains,
+    result.definitions.name, object.properties.id, object.patternProperties['^x'], object.dependencies.name,
+    object.propertyNames, array.items[0], array.additionalItems, array.contains,
     result.allOf[0], result.anyOf[0], result.oneOf[0], result.if, result.then, result.else, result.not,
-  ]) assert.deepEqual(child.type, result.type)
-  assert.deepEqual(normalize({ items: { minimum: 0 } }).items, normalize({ minimum: 0 }))
+  ]) assert.equal(child.oneOf.length, 6)
+  assert.deepEqual(normalize({ type: 'array', items: { minimum: 0 } }).items, normalize({ minimum: 0 }))
 })
 
 test('normalize retains pointers into inactive keywords and existing allOf positions', () => {
@@ -322,5 +327,47 @@ test('normalize retains pointers into inactive keywords and existing allOf posit
   for (const value of [{ id: 1, label: 'ok', text: 'ok' }, { id: 0 }, { label: 'a' }, { text: {} }]) {
     assert.equal(converted(value), original(value))
   }
-  assert.deepEqual(result.definitions.parent.allOf[1], { type: 'string' })
+  assert.equal(result.properties.text.$ref, schema.properties.text.$ref)
+  assert.equal(result.properties.label.$ref, schema.properties.label.$ref)
+  assert.equal(result.definitions.parent.properties, undefined)
+  assert.deepEqual(result.definitions.parent.definitions['properties/id'], { type: 'integer', minimum: 1 })
+})
+
+test('normalize isolates applicable constraints and exposes the active branch to traversal', () => {
+  const input = { type: ['number', 'string'], minimum: 0, minLength: 5, title: 'Value' }
+  const schema = normalize(input)
+  assert.deepEqual(schema, {
+    title: 'Value',
+    oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }],
+  })
+  const select = operations.resolve(schema)
+  assert.deepEqual(select(0).model, { title: 'Value', type: 'number', minimum: 0 })
+  assert.deepEqual(select('draft').model, { title: 'Value', type: 'string', minLength: 5 })
+  assert.deepEqual(normalize({ ...input, type: 'number' }), { title: 'Value', type: 'number', minimum: 0 })
+  assert.deepEqual(normalize({ type: ['integer', 'number', 'null'], minimum: 1 }), {
+    oneOf: [{ type: 'number', minimum: 1 }, { type: 'null' }],
+  })
+})
+
+test('normalize rewrites moved targets within their resource and preserves external references', () => {
+  const input = {
+    $id: 'https://example.test/root',
+    type: ['object', 'null'],
+    properties: {
+      'a/b': { type: ['string', 'array'], items: { type: 'number', minimum: 0 } },
+      count: { $ref: '#/properties/a~1b/items' },
+      other: { $ref: 'external.json#/properties/a~1b/items' },
+      nested: {
+        $id: 'child',
+        type: ['object', 'string'],
+        properties: { value: { type: 'integer' }, copy: { $ref: '#/properties/value' } },
+      },
+    },
+  }
+  const result = normalize(input)
+  const { count, other, nested } = result.oneOf[0].properties
+  assert.equal(count.$ref, '#/oneOf/0/properties/a~1b/oneOf/1/items')
+  assert.equal(other.$ref, input.properties.other.$ref)
+  assert.equal(nested.oneOf[0].properties.copy.$ref, '#/oneOf/0/properties/value')
+  assert.deepEqual(normalize(result), result)
 })

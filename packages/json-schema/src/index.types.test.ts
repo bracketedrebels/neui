@@ -57,7 +57,10 @@ const general: GeneralDraft7Schema = {
 const normalized: Draft7Schema = normalize(general)
 traversal(validate).resolve(normalized)
 const scalar: false = normalize(false)
-const literal: 'x' = normalize({ const: 'x' }).const
+const mixed: Draft7Schema = normalize({ type: ['number', 'string'], minimum: 0, minLength: 5 })
+if (typeof mixed !== 'boolean') {
+  const branch: Draft7Schema | undefined = mixed.oneOf?.[0]
+}
 // @ts-expect-error The input must use a Draft-07 type name.
 normalize({ type: 'date' })
 // @ts-expect-error A numeric bound must still be a number.

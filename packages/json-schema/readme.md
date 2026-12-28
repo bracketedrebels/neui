@@ -24,19 +24,26 @@ Keep the schema literal with `as const satisfies Draft7Schema` so inference can 
 
 ## Normalize a Draft-07 schema
 
-Use `normalize` for a valid Draft-07 schema whose keywords are independent of its declared type. It returns a `Draft7Schema` for traversal and preserves the set of accepted JSON values.
+Use `normalize` to turn a valid `GeneralDraft7Schema` into a `Draft7Schema` for traversal. Each alternative carries the constraints for one type.
 
 ```ts
-const input: GeneralDraft7Schema = { minimum: 0 }
+const input: GeneralDraft7Schema = {
+  type: ['number', 'string'],
+  minimum: 0,
+  minLength: 5,
+}
+
 const schema = normalize(input)
-// { minimum: 0, type: ['null', 'boolean', 'number', 'string', 'array', 'object'] }
+// { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }] }
 ```
 
-Here `-1` fails and both `0` and `"draft"` pass. When a type-specific keyword appears without `type`, the result lists all six JSON types. To accept only numbers, declare `type: 'number'` in the input.
+With a single declared type, normalization drops inapplicable keywords. For example, `{ type: 'number', minimum: 0, minLength: 5 }` becomes `{ type: 'number', minimum: 0 }`. When both `number` and `integer` are present, the number branch covers both so a whole number matches only once.
 
-For an explicit type with an inapplicable keyword, normalization adds the missing type to the list and appends the original type constraint to `allOf`. For example, `{ type: 'string', minimum: 0 }` still accepts only strings. This keeps existing subschemas at their original JSON Pointer locations.
+Without `type`, a type-specific constraint leaves other JSON types valid. For `{ minimum: 0 }`, the number branch carries the bound and the other five types have unrestricted branches. Schemas with only common keywords keep their structure.
 
-Normalization visits Draft-07 subschemas recursively. It preserves boolean schemas, data in `const`, `enum`, `default` and `examples`, and the contents of extension keywords. References stay intact. Validate untrusted schemas against the Draft-07 meta-schema before normalizing them. For an already discriminated literal, the return type retains the literal for `Satisfies`.
+Shared constraints and annotations stay on the parent. If the parent already has `oneOf`, the type alternatives use `anyOf`. When both are occupied, a new `oneOf` group joins the existing constraints in `allOf`.
+
+Normalization visits Draft-07 subschemas recursively and preserves instance data and extension payloads. Local JSON Pointers follow moved targets. If an inactive keyword contains a referenced subschema, the target moves to `definitions`. References to other documents stay intact. Validate untrusted input against the Draft-07 meta-schema before normalizing it.
 
 ## Authoring schemas
 
