@@ -33,8 +33,8 @@ const input: GeneralDraft7Schema = {
   minLength: 5,
 }
 
-const simplify = compose(unwrapAnyOf, unwrapOneOf, simplifyIf)
-const prepare = normalize(simplify, mergeAllOf, hoistEnum)
+const simplify = compose(simplifyBooleans, unwrapAnyOf, unwrapOneOf, simplifyIf)
+const prepare = normalize(singletonEnumToConst, simplify, mergeAllOf, hoistCommonProperties, hoistEnum)
 const schema = prepare(input)
 // { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }] }
 ```
@@ -53,10 +53,16 @@ Normalization visits Draft-07 subschemas recursively and preserves instance data
 
 ### Choose the steps
 
+Import each step from its own `normalizers/<name>` entry or use the named exports at the package root.
+
+- `singletonEnumToConst` turns `enum: ['card']` into `const: 'card'`. Run it before `hoistEnum` to recognize singleton enums as tags.
+- `hoistCommonProperties` promotes identical properties and common required names from object alternatives. Closed branches keep local property declarations so they continue to accept those names.
 - `hoistEnum` adds an enum to the shared required tag of object alternatives in `oneOf`. Each branch keeps its constant and other constraints. A closed parent must already declare the tag.
+- `constantsToEnum` turns `oneOf: [{ const: 'red' }, { const: 'blue' }]` into `enum: ['red', 'blue']`. Duplicate values, labeled choices and additional branch constraints keep their original alternatives.
+- `simplifyBooleans` removes neutral operands and evaluates boolean combinations. For instance, `oneOf: [true, { type: 'string' }]` becomes `{ not: { type: 'string' } }`.
 - `mergeAllOf` combines simple constraints such as required keys, disjoint properties and compatible bounds. It keeps complex alternatives and intersections that would change the scope of `additionalProperties` or `additionalItems`.
 - `unwrapOneOf` and `unwrapAnyOf` remove a single alternative wrapper. Sibling constraints still apply. When two constraints cannot share a keyword, they remain separate in `allOf`.
-- `simplifyIf` chooses a statically known branch, including boolean conditions, an empty schema and a type test decided by the parent's type. It keeps data-dependent conditions.
+- `simplifyIf` chooses a statically known branch, including boolean conditions, an empty schema and a type test decided by the parent's type. It also checks whether a parent constant or enumeration determines a value test, including tests on object properties. It keeps conditions whose outcome depends on an optional field being present.
 
 The simplifiers retain wrappers when local references point into them. Each step runs once. Place a step later in the list if it needs the output of another step.
 

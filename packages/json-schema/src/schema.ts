@@ -22,7 +22,15 @@ export const jsonTypes = ['null', 'boolean', 'number', 'string', 'array', 'objec
 export const isTuple = <S>(items: S | readonly S[] | undefined): items is readonly S[] =>
   Array.isArray(items)
 
-type JSONValue =
+/** Checks a JSON value against one or more Draft-07 primitive types. */
+export function matchesType(type: TypeName | readonly TypeName[], value: JSONValue) {
+  const types = typeof type === 'string' ? [type] : type
+  const kind = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
+  return types.some(name => name === kind || (name === 'integer' && typeof value === 'number' && Number.isInteger(value)))
+}
+
+/** A JSON instance value, including nested arrays and objects. */
+export type JSONValue =
   | null
   | boolean
   | number

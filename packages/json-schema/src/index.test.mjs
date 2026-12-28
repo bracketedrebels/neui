@@ -1,7 +1,10 @@
 import Ajv from 'ajv'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compose, hoist, hoistEnum, mergeAllOf, normalize, simplifyIf, traversal, unwrapAnyOf, unwrapOneOf } from '@neui-tools/json-schema'
+import {
+  compose, constantsToEnum, hoist, hoistCommonProperties, hoistEnum, mergeAllOf, normalize,
+  simplifyBooleans, simplifyIf, singletonEnumToConst, traversal, unwrapAnyOf, unwrapOneOf,
+} from '@neui-tools/json-schema'
 
 test('define checks candidates and preserves valid falsy values', () => {
   const { define } = traversal((schema) => (value) => (schema === false || value !== 0 ? ['rejected'] : []))
@@ -479,4 +482,128 @@ test('singleton and conditional steps compose independently and preserve sibling
   assert.deepEqual(unwrapAnyOf(referenced), referenced)
   assert.deepEqual(unwrapOneOf({ type: 'object', properties: { item: { oneOf: [false] } } }),
     { type: 'object', properties: { item: false } })
+})
+
+test('singletonEnumToConst prepares nested discriminators and preserves falsy values', () => {
+  const values = [false, 0, '', null]
+  const oneOf = values.map(value => ({
+    type: 'object', required: ['kind'], properties: { kind: { enum: [value] } },
+  }))
+  const schema = { type: 'array', items: { oneOf } }
+  const result = normalize(singletonEnumToConst, hoistEnum)(schema)
+  assert.deepEqual(result.items.properties.kind.enum, values)
+  assert.deepEqual(result.items.oneOf.map(branch => branch.properties.kind), values.map(value => ({ const: value })))
+  assert.deepEqual(singletonEnumToConst({ enum: [{ a: 1, b: [false] }], const: { b: [false], a: 1 } }),
+    { const: { a: 1, b: [false] } })
+  const conflict = { const: 1, enum: [2] }
+  assert.deepEqual(singletonEnumToConst(conflict), conflict)
+  assert.deepEqual(schema.items.oneOf, oneOf)
+})
+
+test('constantsToEnum preserves choice order and leaves labels and overlapping alternatives intact', () => {
+  const input = {
+    title: 'Color',
+    oneOf: [{ type: 'string', const: 'red' }, { const: 'blue' }, { const: null }, { const: false }],
+  }
+  assert.deepEqual(constantsToEnum(input), { title: 'Color', enum: ['red', 'blue', null, false] })
+  for (const oneOf of [
+    [{ const: 1 }, { const: 1 }],
+    [{ const: { a: 1, b: [2] } }, { const: { b: [2], a: 1 } }],
+    [{ const: 'red', title: 'Red' }, { const: 'blue' }],
+    [{ const: 'red' }, { const: 'blue', description: 'Cool' }],
+    [{ type: 'integer', const: 0.5 }, { const: 2 }],
+    [{ type: 'string', minLength: 3, const: 'x' }, { const: 'y' }],
+  ]) assert.deepEqual(constantsToEnum({ oneOf }), { oneOf })
+  const referenced = { oneOf: [{ const: 'red' }, { const: 'blue' }], definitions: { red: { $ref: '#/oneOf/0' } } }
+  assert.deepEqual(constantsToEnum(referenced), referenced)
+})
+
+test('hoistCommonProperties lifts identical fields and required names without opening closed branches', () => {
+  const input = {
+    type: 'object', required: ['id'], properties: { id: { type: 'integer' } },
+    oneOf: ['card', 'cash'].map((kind, i) => ({
+      type: 'object',
+      properties: {
+        id: { type: 'integer' }, kind: { const: kind },
+        amount: i ? { minimum: 0, type: 'number' } : { type: 'number', minimum: 0 },
+        note: { type: 'string' }, fee: { const: i },
+      },
+      required: ['kind', 'amount', 'id'],
+      ...(i ? { additionalProperties: false } : {}),
+    })),
+  }
+  const before = structuredClone(input)
+  const result = normalize(hoistCommonProperties, hoistEnum)(input)
+  assert.deepEqual(result.required, ['id', 'kind', 'amount'])
+  assert.deepEqual(result.properties, {
+    id: { type: 'integer' }, kind: { enum: ['card', 'cash'] },
+    amount: { type: 'number', minimum: 0 }, note: { type: 'string' },
+  })
+  assert.deepEqual(result.oneOf[0].properties, { kind: { const: 'card' }, fee: { const: 0 } })
+  assert.deepEqual(result.oneOf[1].properties, input.oneOf[1].properties)
+  assert.equal(result.oneOf[1].required, undefined)
+  assert.deepEqual(input, before)
+  assert.deepEqual(hoistCommonProperties(result), result)
+  const original = ajv.compile(input)
+  const converted = ajv.compile(result)
+  for (const data of [
+    { id: 1, kind: 'cash', amount: 3 }, { id: 1, kind: 'card', amount: 3, fee: 0 },
+    { id: 1, kind: 'cash', amount: -1 }, { id: 1, kind: 'cash', amount: 1, extra: true },
+    { id: 1, kind: 'card' }, { id: 1, kind: 'cash', amount: 2, note: 42 },
+  ]) assert.equal(converted(data), original(data))
+  const closed = { ...input, additionalProperties: false }
+  assert.equal(hoistCommonProperties(closed).properties.amount, undefined)
+  const referenced = { ...input, definitions: { amount: { $ref: '#/oneOf/0/properties/amount' } } }
+  assert.deepEqual(hoistCommonProperties(referenced), referenced)
+})
+
+test('simplifyBooleans respects exact-one, including multiple unconditional alternatives', () => {
+  const text = { type: 'string' }
+  const number = { type: 'number' }
+  const cases = [
+    [{ allOf: [true, text] }, { allOf: [text] }],
+    [{ anyOf: [false, text] }, { anyOf: [text] }],
+    [{ oneOf: [false, text] }, { oneOf: [text] }],
+    [{ oneOf: [true, text] }, { not: text }],
+    [{ oneOf: [true, text, number] }, { not: { anyOf: [text, number] } }],
+    [{ oneOf: [true, true, text] }, false],
+    [{ oneOf: [true, false] }, true],
+    [{ oneOf: [false, false] }, false],
+    [{ allOf: [false, text] }, false],
+    [{ anyOf: [true, number] }, true],
+    [{ not: false }, true],
+    [{ not: true }, false],
+    [{ type: 'number', anyOf: [true, text] }, number],
+    [{ not: number, oneOf: [true, text] }, { not: number, allOf: [{ not: text }] }],
+  ]
+  for (const [input, expected] of cases) {
+    const result = simplifyBooleans(input)
+    assert.deepEqual(result, expected)
+    const original = ajv.compile(input)
+    const converted = ajv.compile(result)
+    for (const value of [0, '', null, {}, [], true]) assert.equal(converted(value), original(value))
+  }
+  assert.deepEqual(normalize(simplifyBooleans, unwrapOneOf)({ oneOf: [false, text] }), text)
+  const reference = { anyOf: [false, text], definitions: { value: { $ref: '#/anyOf/1' } } }
+  assert.deepEqual(simplifyBooleans(reference), reference)
+})
+
+test('simplifyIf uses const and enum only when presence and values determine the branch', () => {
+  const condition = { properties: { kind: { const: 'card' } }, required: ['kind'] }
+  const input = {
+    type: 'object', properties: { kind: { const: 'card' } }, required: ['kind'],
+    if: condition, then: { required: ['number'] }, else: { required: ['account'] },
+  }
+  const result = normalize(simplifyIf)(input)
+  assert.deepEqual(result, { type: 'object', properties: input.properties, required: ['kind', 'number'] })
+  const optional = { ...input, required: [] }
+  assert.deepEqual(normalize(simplifyIf)(optional), discriminate(optional))
+  const possible = { ...input, properties: { kind: { enum: ['card', 'cash'] } } }
+  assert.deepEqual(normalize(simplifyIf)(possible), discriminate(possible))
+  const excluded = { ...input, properties: { kind: { enum: ['cash', 'transfer'] } } }
+  assert.deepEqual(normalize(simplifyIf)(excluded).required, ['kind', 'account'])
+  const scalar = { enum: [0, false], if: { enum: [false, 0, null] }, then: { title: 'Both' }, else: false }
+  assert.deepEqual(simplifyIf(scalar), { enum: [0, false], title: 'Both' })
+  const absentAllowed = { ...optional, if: { properties: condition.properties } }
+  assert.deepEqual(normalize(simplifyIf)(absentAllowed).required, ['number'])
 })

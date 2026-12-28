@@ -37,8 +37,13 @@ try {
   execFileSync(process.execPath, [runtime], { cwd: consumer, stdio: 'inherit' })
   execFileSync(process.execPath, ['-e',
     "const assert = require('node:assert/strict');" +
-    "const { traversal } = require('@neui-tools/json-schema');" +
-    "assert.equal(traversal(() => () => []).define(true), null)",
+    "const api = require('@neui-tools/json-schema');" +
+    "assert.equal(api.traversal(() => () => []).define(true), null);" +
+    "for (const name of ['constantsToEnum', 'hoistCommonProperties', 'hoistEnum', 'mergeAllOf', " +
+    "'simplifyBooleans', 'simplifyIf', 'singletonEnumToConst', 'unwrapAnyOf', 'unwrapOneOf']) {" +
+    "  const step = require('@neui-tools/json-schema/normalizers/' + name)[name];" +
+    "  assert.equal(typeof step, 'function'); assert.equal(step, api[name]);" +
+    "}",
   ], { cwd: consumer, stdio: 'inherit' })
   for (const name of fixtures) {
     await copyFile(new URL(name, import.meta.url), join(consumer, name))

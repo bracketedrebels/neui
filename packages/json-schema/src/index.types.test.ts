@@ -1,4 +1,7 @@
-import { compose, hoist, hoistEnum, mergeAllOf, normalize, simplifyIf, traversal, unwrapAnyOf, unwrapOneOf } from './index.js'
+import {
+  compose, constantsToEnum, hoist, hoistCommonProperties, hoistEnum, mergeAllOf, normalize,
+  simplifyBooleans, simplifyIf, singletonEnumToConst, traversal, unwrapAnyOf, unwrapOneOf,
+} from './index.js'
 import type { Draft7Schema, GeneralDraft7Schema, Normalizer, ResolvedSchema, Validator } from './index.js'
 
 declare const validate: Validator<readonly { message: string }[]>
@@ -66,7 +69,10 @@ normalize()({ type: 'date' })
 // @ts-expect-error A numeric bound must still be a number.
 normalize()({ minimum: 'zero' })
 
-const steps: readonly Normalizer[] = [hoistEnum, mergeAllOf, unwrapOneOf, unwrapAnyOf, simplifyIf]
+const steps: readonly Normalizer[] = [
+  singletonEnumToConst, hoistCommonProperties, hoistEnum, constantsToEnum, simplifyBooleans,
+  mergeAllOf, unwrapOneOf, unwrapAnyOf, simplifyIf,
+]
 const run = normalize(...steps)
 const fromGeneral: Draft7Schema = run(general)
 const fromStrict: Draft7Schema = run(normalized)

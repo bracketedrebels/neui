@@ -15,15 +15,24 @@ export { normalize } from './normalize.js'
 /** A transformation between discriminated schemas. */
 export type { Normalizer } from './normalize.js'
 /** Projects a shared required oneOf discriminator onto its parent field. */
-export { hoistEnum } from './normalizers.js'
+export { hoistEnum } from './normalizers/hoistEnum.js'
 /** Merges compatible simple allOf constraints. */
-export { mergeAllOf } from './normalizers.js'
+export { mergeAllOf } from './normalizers/mergeAllOf.js'
 /** Collapses a oneOf containing one schema. */
-export { unwrapOneOf } from './normalizers.js'
+export { unwrapOneOf } from './normalizers/unwrapOneOf.js'
 /** Collapses an anyOf containing one schema. */
-export { unwrapAnyOf } from './normalizers.js'
+export { unwrapAnyOf } from './normalizers/unwrapAnyOf.js'
 /** Selects the statically known branch of a conditional. */
-export { simplifyIf } from './normalizers.js'
+export { simplifyIf } from './normalizers/simplifyIf.js'
+
+/** Replaces a single enum value with an equivalent const. */
+export { singletonEnumToConst } from './normalizers/singletonEnumToConst.js'
+/** Projects common object properties and required names from oneOf branches. */
+export { hoistCommonProperties } from './normalizers/hoistCommonProperties.js'
+/** Collects distinct constant alternatives into an enum. */
+export { constantsToEnum } from './normalizers/constantsToEnum.js'
+/** Simplifies boolean members of composition groups. */
+export { simplifyBooleans } from './normalizers/simplifyBooleans.js'
 
 /** Draft-07 schema with independent keyword groups, accepted by normalize. */
 export type { GeneralDraft7Schema } from './schema.js'

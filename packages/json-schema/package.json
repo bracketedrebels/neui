@@ -15,12 +15,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./normalizers/*": {
+      "types": "./dist/normalizers/*.d.ts",
+      "default": "./dist/normalizers/*.js"
     }
   },
   "types": "./dist/index.d.ts",
   "files": [
     "dist/*.js",
-    "dist/*.d.ts"
+    "dist/*.d.ts",
+    "dist/normalizers/*.js",
+    "dist/normalizers/*.d.ts"
   ],
   "publishConfig": {
     "access": "public"
