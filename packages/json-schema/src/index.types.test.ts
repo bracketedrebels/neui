@@ -1,5 +1,8 @@
-import { hoist, traversal } from '@neui-tools/json-schema'
-import type { Draft7Schema, ResolvedSchema, Validator } from '@neui-tools/json-schema'
+import {
+  compose, constantsToEnum, everything, hoist, hoistCommonProperties, hoistEnum, mergeAllOf, normalize,
+  simplifyBooleans, simplifyIf, singletonEnumToConst, traversal, unwrapAnyOf, unwrapOneOf,
+} from './index.js'
+import type { Draft7Schema, GeneralDraft7Schema, Normalizer, ResolvedSchema, Validator } from './index.js'
 
 declare const validate: Validator<readonly { message: string }[]>
 const { define, resolve } = traversal(validate)
@@ -49,3 +52,55 @@ if (discriminator) {
   // @ts-expect-error Only scalar tags can select a target.
   discriminator.targets.get({})
 }
+
+const general: GeneralDraft7Schema = {
+  properties: { amount: { minimum: 0 } },
+  dependencies: { amount: ['currency'] },
+}
+const normalized: Draft7Schema = normalize()(general)
+traversal(validate).resolve(normalized)
+const scalar: false = normalize()(false)
+const mixed: Draft7Schema = normalize()({ type: ['number', 'string'], minimum: 0, minLength: 5 })
+if (typeof mixed !== 'boolean') {
+  const branch: Draft7Schema | undefined = mixed.oneOf?.[0]
+}
+// @ts-expect-error The input must use a Draft-07 type name.
+normalize()({ type: 'date' })
+// @ts-expect-error A numeric bound must still be a number.
+normalize()({ minimum: 'zero' })
+
+const allSteps: Normalizer = everything
+const prepared: Draft7Schema = normalize(everything)(general)
+const processed: Draft7Schema = everything(normalized)
+// @ts-expect-error General schemas need discrimination before calling everything directly.
+everything(general)
+const steps: readonly Normalizer[] = [
+  singletonEnumToConst, hoistCommonProperties, hoistEnum, constantsToEnum, simplifyBooleans,
+  mergeAllOf, unwrapOneOf, unwrapAnyOf, simplifyIf,
+]
+const run = normalize(...steps)
+const fromGeneral: Draft7Schema = run(general)
+const fromStrict: Draft7Schema = run(normalized)
+const finalStep = () => ({ type: 'string', const: 'done' } as const)
+const exact: 'done' = normalize(mergeAllOf, finalStep)(true).const
+const composed: Normalizer = compose(unwrapAnyOf, simplifyIf, unwrapOneOf)
+const exactComposed: 'done' = normalize(composed, finalStep)(general).const
+const fixed = [mergeAllOf, finalStep] as const
+const exactSpread: 'done' = normalize(...fixed)(general).const
+const empty: true = normalize()(true)
+// @ts-expect-error A list of normalizers must be spread into separate arguments.
+normalize(steps)
+normalize(schema => {
+  const input: Draft7Schema = schema
+  return input
+})(general)
+// @ts-expect-error A normalizer must return a discriminated schema.
+normalize(() => ({ minimum: 0 }))
+// @ts-expect-error A normalizer must handle every Draft-07 schema, including booleans.
+normalize((schema: { type: 'number' }) => schema)
+// @ts-expect-error The input belongs to the second call.
+normalize({ type: 'number' })
+// @ts-expect-error An asynchronous operation cannot be part of a synchronous pipeline.
+normalize(async (schema: Draft7Schema) => schema)
+// @ts-expect-error A composed operation only accepts already discriminated schemas.
+composed({ minimum: 0 })

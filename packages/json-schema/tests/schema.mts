@@ -1,4 +1,6 @@
-import type { Draft7Schema } from '@neui-tools/json-schema'
+import { everything } from '@neui-tools/json-schema/normalizers/everything'
+import { singletonEnumToConst } from '@neui-tools/json-schema/normalizers/singletonEnumToConst'
+import type { Draft7Schema, Normalizer } from '@neui-tools/json-schema'
 
 const valid = [
   true, false,
@@ -85,3 +87,6 @@ const emptyItems = { type: 'array', items: [] } satisfies Draft7Schema
 const emptyEnum = { enum: [] } satisfies Draft7Schema
 // @ts-expect-error JSON values exclude functions.
 const invalidDefault = { default: () => 1 } satisfies Draft7Schema
+
+const allSteps: Normalizer = everything
+const fromSubpath: Normalizer = singletonEnumToConst
