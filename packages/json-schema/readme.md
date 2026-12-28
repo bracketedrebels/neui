@@ -1,6 +1,6 @@
 # Draft-07 schemas and data inference
 
-From the application directory, run `npx @neui-tools/cli add json-schema`. This adds runtime dependencies without editing configuration files.
+From the application directory, run `npx neuicli add json-schema`. This adds runtime dependencies without editing configuration files.
 
 Describe a schema with `Draft7Schema` and infer its data type with `Satisfies`. Type-only imports add no runtime code. The same entry point exports `traversal` for selecting branches and generating initial values.
 
@@ -21,6 +21,22 @@ type Account = Satisfies<typeof account>
 ```
 
 Keep the schema literal with `as const satisfies Draft7Schema` so inference can use the actual property names, required keys, and literal values. A `default` preserves the optionality specified by `required`.
+
+## Normalize a Draft-07 schema
+
+Use `normalize` for a valid Draft-07 schema whose keywords are independent of its declared type. It returns a `Draft7Schema` for traversal and preserves the set of accepted JSON values.
+
+```ts
+const input: GeneralDraft7Schema = { minimum: 0 }
+const schema = normalize(input)
+// { minimum: 0, type: ['null', 'boolean', 'number', 'string', 'array', 'object'] }
+```
+
+Here `-1` fails and both `0` and `"draft"` pass. When a type-specific keyword appears without `type`, the result lists all six JSON types. To accept only numbers, declare `type: 'number'` in the input.
+
+For an explicit type with an inapplicable keyword, normalization adds the missing type to the list and appends the original type constraint to `allOf`. For example, `{ type: 'string', minimum: 0 }` still accepts only strings. This keeps existing subschemas at their original JSON Pointer locations.
+
+Normalization visits Draft-07 subschemas recursively. It preserves boolean schemas, data in `const`, `enum`, `default` and `examples`, and the contents of extension keywords. References stay intact. Validate untrusted schemas against the Draft-07 meta-schema before normalizing them. For an already discriminated literal, the return type retains the literal for `Satisfies`.
 
 ## Authoring schemas
 

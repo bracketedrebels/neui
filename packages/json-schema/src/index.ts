@@ -8,6 +8,11 @@ export { hoist } from './hoist.js'
 /** Describes the projected enumeration, titles and branch targets. */
 export type { Discriminator } from './hoist.js'
 
+/** Preserves Draft-07 validation while grouping keywords by their applicable types. */
+export { normalize } from './normalize.js'
+/** Draft-07 schema with independent keyword groups, accepted by normalize. */
+export type { GeneralDraft7Schema } from './schema.js'
+
 /** Draft-07 schema with keyword groups determined by the declared type. */
 export type { Draft7Schema }
 /** Infers the data described by a literal schema. */

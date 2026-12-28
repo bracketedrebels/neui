@@ -1,5 +1,5 @@
-import { hoist, traversal } from '@neui-tools/json-schema'
-import type { Draft7Schema, ResolvedSchema, Validator } from '@neui-tools/json-schema'
+import { hoist, normalize, traversal } from './index.js'
+import type { Draft7Schema, GeneralDraft7Schema, ResolvedSchema, Validator } from './index.js'
 
 declare const validate: Validator<readonly { message: string }[]>
 const { define, resolve } = traversal(validate)
@@ -49,3 +49,16 @@ if (discriminator) {
   // @ts-expect-error Only scalar tags can select a target.
   discriminator.targets.get({})
 }
+
+const general: GeneralDraft7Schema = {
+  properties: { amount: { minimum: 0 } },
+  dependencies: { amount: ['currency'] },
+}
+const normalized: Draft7Schema = normalize(general)
+traversal(validate).resolve(normalized)
+const scalar: false = normalize(false)
+const literal: 'x' = normalize({ const: 'x' }).const
+// @ts-expect-error The input must use a Draft-07 type name.
+normalize({ type: 'date' })
+// @ts-expect-error A numeric bound must still be a number.
+normalize({ minimum: 'zero' })

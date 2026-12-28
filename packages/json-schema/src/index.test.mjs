@@ -1,7 +1,7 @@
 import Ajv from 'ajv'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hoist, traversal } from '@neui-tools/json-schema'
+import { hoist, normalize, traversal } from '@neui-tools/json-schema'
 
 test('define checks candidates and preserves valid falsy values', () => {
   const { define } = traversal((schema) => (value) => (schema === false || value !== 0 ? ['rejected'] : []))
@@ -238,4 +238,89 @@ test('hoist rejects ambiguous, optional, read-only and incompatible properties',
   const lazy = lookup({ oneOf: [a, b] })
   assert.deepEqual(lazy.field, { enum: ['a', 'b'] })
   assert.equal(lazy.titles.size, 0)
+})
+
+test('normalize preserves the accepted JSON values when type is absent or incompatible', () => {
+  const values = [null, true, false, -1, 0, 0.5, 1, '', 'abc', [], [1], [1, 2], {}, { id: 1 }]
+  const schemas = [
+    true, false, {},
+    { minimum: 0 }, { minLength: 2, minItems: 1, required: ['id'] },
+    { type: 'integer', minimum: 0 },
+    { type: 'string', minimum: 0, minLength: 2 },
+    { type: ['null', 'integer'], properties: { id: false }, minLength: 2, minimum: 0 },
+    { not: { maxLength: 0 } },
+    { if: { minimum: 0 }, then: { minLength: 2 }, else: { maximum: -1 } },
+    { oneOf: [{ minimum: 0 }, { type: 'string' }] },
+    { anyOf: [{ required: ['id'] }, { minItems: 1 }] },
+  ]
+  for (const schema of schemas) {
+    const result = normalize(schema)
+    const original = ajv.compile(schema)
+    const converted = ajv.compile(result)
+    for (const value of values) {
+      assert.equal(converted(value), original(value), JSON.stringify({ schema, value }))
+    }
+    assert.deepEqual(normalize(result), result)
+  }
+  assert.deepEqual(normalize({ enum: [] }), { allOf: [false] })
+  assert.deepEqual(normalize({ minimum: 0 }), {
+    type: ['null', 'boolean', 'number', 'string', 'array', 'object'], minimum: 0,
+  })
+  assert.deepEqual(normalize({ type: 'integer', minimum: 0 }), { type: 'integer', minimum: 0 })
+})
+
+test('normalize visits only schema positions and preserves data, dependency lists and boolean children', () => {
+  const payload = { minimum: 0, properties: { key: false } }
+  const schema = {
+    default: payload, examples: [payload], const: payload, enum: [payload], extension: payload,
+    definitions: { name: { minLength: 1 } },
+    properties: { id: { minimum: 1 } },
+    patternProperties: { '^x': { maxItems: 2 } },
+    dependencies: { id: ['name'], name: { required: ['id'] } },
+    propertyNames: { pattern: '^x' }, additionalProperties: false,
+    items: [{ minLength: 1 }, false], additionalItems: { minimum: 0 },
+    contains: { minProperties: 1 },
+    allOf: [{ minimum: 0 }], anyOf: [{ minItems: 0 }], oneOf: [{ maxLength: 2 }],
+    if: { minimum: 0 }, then: { maxLength: 2 }, else: { minItems: 1 }, not: { required: ['x'] },
+  }
+  const before = structuredClone(schema)
+  const result = normalize(schema)
+  assert.deepEqual(schema, before)
+  for (const key of ['default', 'examples', 'const', 'enum', 'extension']) {
+    assert.equal(result[key], schema[key])
+  }
+  assert.deepEqual(result.dependencies.id, ['name'])
+  assert.equal(result.items[1], false)
+  assert.equal(result.additionalProperties, false)
+  for (const child of [
+    result.definitions.name, result.properties.id, result.patternProperties['^x'], result.dependencies.name,
+    result.propertyNames, result.items[0], result.additionalItems, result.contains,
+    result.allOf[0], result.anyOf[0], result.oneOf[0], result.if, result.then, result.else, result.not,
+  ]) assert.deepEqual(child.type, result.type)
+  assert.deepEqual(normalize({ items: { minimum: 0 } }).items, normalize({ minimum: 0 }))
+})
+
+test('normalize retains pointers into inactive keywords and existing allOf positions', () => {
+  const schema = {
+    definitions: {
+      parent: {
+        type: 'string',
+        properties: { id: { type: 'integer', minimum: 1 } },
+        allOf: [{ minLength: 2 }],
+      },
+    },
+    type: 'object',
+    properties: {
+      id: { $ref: '#/definitions/parent/properties/id' },
+      label: { $ref: '#/definitions/parent/allOf/0' },
+      text: { $ref: '#/definitions/parent' },
+    },
+  }
+  const result = normalize(schema)
+  const original = ajv.compile(schema)
+  const converted = ajv.compile(result)
+  for (const value of [{ id: 1, label: 'ok', text: 'ok' }, { id: 0 }, { label: 'a' }, { text: {} }]) {
+    assert.equal(converted(value), original(value))
+  }
+  assert.deepEqual(result.definitions.parent.allOf[1], { type: 'string' })
 })
