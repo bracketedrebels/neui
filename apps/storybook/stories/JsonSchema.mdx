@@ -27,14 +27,14 @@ const input: GeneralDraft7Schema = {
 }
 
 const simplify = compose(unwrapAnyOf, unwrapOneOf, simplifyIf)
-const prepare = normalize([simplify, mergeAllOf, hoistEnum])
+const prepare = normalize(simplify, mergeAllOf, hoistEnum)
 const schema = prepare(input)
 // { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }] }
 ```
 
-Build the pipeline once and call it with either a general or a discriminated schema. Every call starts with discrimination, then runs the chosen steps from left to right. Use `normalize()` for discrimination alone. The equivalent variadic form is `normalize(simplify, mergeAllOf, hoistEnum)`.
+Build the pipeline once and call it with either a general or a discriminated schema. Every call starts with discrimination, then runs the chosen steps from left to right. Use `normalize()` for discrimination alone. For a list assembled at runtime, spread the steps into the call with `normalize(...steps)`.
 
-A `Normalizer` takes a `Draft7Schema` and returns a `Draft7Schema`. Use `compose` to group steps for an already discriminated schema. Each custom step receives the whole document once. The built-in steps visit nested schemas before their parents. A fixed list retains the return type of the last step. A dynamic list returns `Draft7Schema`.
+A `Normalizer` takes a `Draft7Schema` and returns a `Draft7Schema`. Use `compose` to group steps for an already discriminated schema. Each custom step receives the whole document once. The built-in steps visit nested schemas before their parents. A fixed sequence of steps retains the return type of the last step. A dynamic list returns `Draft7Schema`.
 
 With a single declared type, normalization drops inapplicable keywords. For example, `{ type: 'number', minimum: 0, minLength: 5 }` becomes `{ type: 'number', minimum: 0 }`. When both `number` and `integer` are present, the number branch covers both so a whole number matches only once.
 

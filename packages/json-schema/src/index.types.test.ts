@@ -67,22 +67,26 @@ normalize()({ type: 'date' })
 normalize()({ minimum: 'zero' })
 
 const steps: readonly Normalizer[] = [hoistEnum, mergeAllOf, unwrapOneOf, unwrapAnyOf, simplifyIf]
-const run = normalize(steps)
+const run = normalize(...steps)
 const fromGeneral: Draft7Schema = run(general)
 const fromStrict: Draft7Schema = run(normalized)
 const finalStep = () => ({ type: 'string', const: 'done' } as const)
-const exact: 'done' = normalize([mergeAllOf, finalStep])(true).const
+const exact: 'done' = normalize(mergeAllOf, finalStep)(true).const
 const composed: Normalizer = compose(unwrapAnyOf, simplifyIf, unwrapOneOf)
 const exactComposed: 'done' = normalize(composed, finalStep)(general).const
-const empty: true = normalize([])(true)
-normalize([schema => {
+const fixed = [mergeAllOf, finalStep] as const
+const exactSpread: 'done' = normalize(...fixed)(general).const
+const empty: true = normalize()(true)
+// @ts-expect-error A list of normalizers must be spread into separate arguments.
+normalize(steps)
+normalize(schema => {
   const input: Draft7Schema = schema
   return input
-}])(general)
+})(general)
 // @ts-expect-error A normalizer must return a discriminated schema.
-normalize([() => ({ minimum: 0 })])
+normalize(() => ({ minimum: 0 }))
 // @ts-expect-error A normalizer must handle every Draft-07 schema, including booleans.
-normalize([(schema: { type: 'number' }) => schema])
+normalize((schema: { type: 'number' }) => schema)
 // @ts-expect-error The input belongs to the second call.
 normalize({ type: 'number' })
 // @ts-expect-error An asynchronous operation cannot be part of a synchronous pipeline.

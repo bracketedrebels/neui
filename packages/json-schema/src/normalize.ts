@@ -14,15 +14,14 @@ export function compose(...steps: Normalizer[]) {
   return (schema: Draft7Schema) => steps.reduce<Draft7Schema>((current, step) => step(current), schema)
 }
 
-/** Builds a pipeline with just the mandatory Draft-07 discrimination step. */
-export function normalize(): Discriminate
-/** Prepares a pipeline from an ordered list of normalizers. */
-export function normalize<const Steps extends readonly Normalizer[]>(steps: Steps): Pipeline<Steps>
-/** Prepares a pipeline from individual normalizers in execution order. */
+/**
+ * Discriminates each input, then runs the supplied normalizers from left to right.
+ * @param steps - Individual normalizers. With no steps, only discrimination runs.
+ */
 export function normalize<const Steps extends readonly Normalizer[]>(...steps: Steps): Pipeline<Steps>
-/** Captures the steps once and discriminates each input before running them. */
-export function normalize(...args: (Normalizer | readonly Normalizer[])[]) {
-  const pipeline = compose(...args.flatMap(step => typeof step === 'function' ? [step] : step))
+/** Prepares the composition once for reuse across documents. */
+export function normalize(...steps: Normalizer[]) {
+  const pipeline = compose(...steps)
   return (schema: GeneralDraft7Schema) => pipeline(discriminate(schema))
 }
 

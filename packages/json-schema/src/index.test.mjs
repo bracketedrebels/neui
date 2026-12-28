@@ -385,7 +385,7 @@ test('normalize discriminates before every pipeline and runs each step once in o
     return { ...schema, title: 'last' }
   }
   const steps = [first, last]
-  const pipeline = normalize(steps)
+  const pipeline = normalize(...steps)
   steps.reverse()
   assert.deepEqual(calls, [])
   const input = { type: ['number', 'string'], minimum: 0, minLength: 5 }
@@ -394,7 +394,7 @@ test('normalize discriminates before every pipeline and runs each step once in o
   assert.deepEqual(pipeline(converted), { ...converted, title: 'last' })
   assert.deepEqual(calls, [converted, { ...converted, title: 'first' }, converted, { ...converted, title: 'first' }])
   assert.deepEqual(normalize(first, last)(input), pipeline(input))
-  assert.deepEqual(normalize([])(input), converted)
+  assert.deepEqual(normalize(...[])(input), converted)
   assert.equal(normalize(() => true, value => !value)(false), false)
   const failure = new Error('step failed')
   assert.throws(() => normalize(() => { throw failure }, () => assert.fail())(input), failure)
@@ -406,7 +406,7 @@ test('hoistEnum projects a required shared tag and keeps branch-specific constra
     properties: { kind: { const: tag }, size: { type: 'number', minimum: index } },
   }))
   const input = { oneOf }
-  const result = normalize([hoistEnum])(input)
+  const result = normalize(hoistEnum)(input)
   assert.deepEqual(result, { type: 'object', properties: { kind: { enum: [false, 0, '', null] } }, oneOf })
   assert.deepEqual(normalize(hoistEnum)(result), result)
   assert.equal(ajv.compile(result)({ kind: 0, size: 0 }), false)
@@ -414,7 +414,7 @@ test('hoistEnum projects a required shared tag and keeps branch-specific constra
   assert.deepEqual(normalize(hoistEnum)({ type: 'array', items: input }).items, result)
   assert.deepEqual(hoistEnum({ oneOf: [oneOf[0], oneOf[0]] }), { oneOf: [oneOf[0], oneOf[0]] })
   const implicit = { type: 'object', oneOf: oneOf.map(({ properties, required }) => ({ properties, required })) }
-  const projected = normalize([hoistEnum])(implicit)
+  const projected = normalize(hoistEnum)(implicit)
   assert.deepEqual(projected.properties.kind.enum, [false, 0, '', null])
   assert.deepEqual(projected.oneOf, discriminate(implicit).oneOf)
   const closed = { type: 'object', additionalProperties: false, oneOf }
@@ -427,7 +427,7 @@ test('mergeAllOf combines independent constraints and keeps implicit types condi
     type: 'object', required: ['a'], properties: { a: { type: 'number' } },
     allOf: [{ required: ['b', 'a'] }, { allOf: [{ required: ['c'] }, { required: ['b'] }] }],
   }
-  const result = normalize([mergeAllOf])(input)
+  const result = normalize(mergeAllOf)(input)
   assert.deepEqual(result, {
     type: 'object', properties: { a: { type: 'number' } }, required: ['a', 'b', 'c'],
   })
@@ -462,7 +462,7 @@ test('singleton and conditional steps compose independently and preserve sibling
   assert.deepEqual(unwrapOneOf(input), { anyOf: [input.anyOf[0].oneOf[0]] })
   const simplify = compose(unwrapAnyOf, unwrapOneOf, simplifyIf)
   assert.deepEqual(simplify(input), { const: 1 })
-  assert.deepEqual(normalize([simplify])(input), { const: 1 })
+  assert.deepEqual(normalize(simplify)(input), { const: 1 })
   assert.deepEqual(simplifyIf({ if: false, then: false, else: { const: null } }), { const: null })
   assert.equal(simplifyIf({ if: {}, then: false }), false)
   assert.deepEqual(simplifyIf({ if: true, else: false, title: 'Open' }), { title: 'Open' })
