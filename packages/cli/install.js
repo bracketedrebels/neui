@@ -77,6 +77,9 @@ const scope = '@neui-tools/'
 // Never treat the legacy scoped installer as an application utility, even if its metadata changes.
 const validName = short => typeof short === 'string' && short !== 'cli' && /^[a-z0-9][a-z0-9._-]*$/.test(short)
 function registryUrl() {
+  if (typeof globalThis.fetch !== 'function' || typeof globalThis.AbortSignal?.timeout !== 'function') {
+    throw Error('Registry commands require fetch and AbortSignal.timeout. Check your Node.js runtime and startup options.')
+  }
   const scoped = npm(['config', 'get', '@neui-tools:registry', '--workspaces=false'], true).trim()
   const registry = scoped && scoped !== 'undefined' ? scoped : npm(['config', 'get', 'registry', '--workspaces=false'], true).trim()
   return registry.replace(/\/?$/, '/')
