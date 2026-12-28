@@ -14,6 +14,8 @@ export { compose } from './normalize.js'
 export { normalize } from './normalize.js'
 /** A transformation between discriminated schemas. */
 export type { Normalizer } from './normalize.js'
+/** Runs all built-in normalizers in dependency order. */
+export { everything } from './normalizers/everything.js'
 /** Projects a shared required oneOf discriminator onto its parent field. */
 export { hoistEnum } from './normalizers/hoistEnum.js'
 /** Merges compatible simple allOf constraints. */

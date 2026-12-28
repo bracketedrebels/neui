@@ -33,13 +33,14 @@ const input: GeneralDraft7Schema = {
   minLength: 5,
 }
 
-const simplify = compose(simplifyBooleans, unwrapAnyOf, unwrapOneOf, simplifyIf)
-const prepare = normalize(singletonEnumToConst, simplify, mergeAllOf, hoistCommonProperties, hoistEnum)
+const prepare = normalize(everything)
 const schema = prepare(input)
 // { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }] }
 ```
 
 Build the pipeline once and call it with either a general or a discriminated schema. Every call starts with discrimination, then runs the chosen steps from left to right. Use `normalize()` for discrimination alone. For a list assembled at runtime, spread the steps into the call with `normalize(...steps)`.
+
+Use `everything` to run all built-in steps once in dependency order. It converts singleton enums to constants, simplifies boolean operands, unwraps single alternatives, resolves known conditions and merges compatible intersections. It then lifts common object constraints, projects the discriminator enum and collects constant choices. Call `everything(schema)` directly when the input is already a `Draft7Schema`.
 
 A `Normalizer` takes a `Draft7Schema` and returns a `Draft7Schema`. Use `compose` to group steps for an already discriminated schema. Each custom step receives the whole document once. The built-in steps visit nested schemas before their parents. A fixed sequence of steps retains the return type of the last step. A dynamic list returns `Draft7Schema`.
 
@@ -63,6 +64,8 @@ Import each step from its own `normalizers/<name>` entry or use the named export
 - `mergeAllOf` combines simple constraints such as required keys, disjoint properties and compatible bounds. It keeps complex alternatives and intersections that would change the scope of `additionalProperties` or `additionalItems`.
 - `unwrapOneOf` and `unwrapAnyOf` remove a single alternative wrapper. Sibling constraints still apply. When two constraints cannot share a keyword, they remain separate in `allOf`.
 - `simplifyIf` chooses a statically known branch, including boolean conditions, an empty schema and a type test decided by the parent's type. It also checks whether a parent constant or enumeration determines a value test, including tests on object properties. It keeps conditions whose outcome depends on an optional field being present.
+
+For a smaller pipeline, use `normalize(singletonEnumToConst, hoistEnum)`. To add a custom step after all built-ins, use `normalize(everything, customStep)`.
 
 The simplifiers retain wrappers when local references point into them. Each step runs once. Place a step later in the list if it needs the output of another step.
 

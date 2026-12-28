@@ -1,5 +1,5 @@
 import {
-  compose, constantsToEnum, hoist, hoistCommonProperties, hoistEnum, mergeAllOf, normalize,
+  compose, constantsToEnum, everything, hoist, hoistCommonProperties, hoistEnum, mergeAllOf, normalize,
   simplifyBooleans, simplifyIf, singletonEnumToConst, traversal, unwrapAnyOf, unwrapOneOf,
 } from './index.js'
 import type { Draft7Schema, GeneralDraft7Schema, Normalizer, ResolvedSchema, Validator } from './index.js'
@@ -69,6 +69,11 @@ normalize()({ type: 'date' })
 // @ts-expect-error A numeric bound must still be a number.
 normalize()({ minimum: 'zero' })
 
+const allSteps: Normalizer = everything
+const prepared: Draft7Schema = normalize(everything)(general)
+const processed: Draft7Schema = everything(normalized)
+// @ts-expect-error General schemas need discrimination before calling everything directly.
+everything(general)
 const steps: readonly Normalizer[] = [
   singletonEnumToConst, hoistCommonProperties, hoistEnum, constantsToEnum, simplifyBooleans,
   mergeAllOf, unwrapOneOf, unwrapAnyOf, simplifyIf,

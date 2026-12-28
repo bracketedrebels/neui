@@ -2,7 +2,7 @@ import Ajv from 'ajv'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  compose, constantsToEnum, hoist, hoistCommonProperties, hoistEnum, mergeAllOf, normalize,
+  compose, constantsToEnum, everything, hoist, hoistCommonProperties, hoistEnum, mergeAllOf, normalize,
   simplifyBooleans, simplifyIf, singletonEnumToConst, traversal, unwrapAnyOf, unwrapOneOf,
 } from '@neui-tools/json-schema'
 
@@ -375,6 +375,44 @@ test('normalize rewrites moved targets within their resource and preserves exter
   assert.equal(other.$ref, input.properties.other.$ref)
   assert.equal(nested.oneOf[0].properties.copy.$ref, '#/oneOf/0/properties/value')
   assert.deepEqual(discriminate(result), result)
+})
+
+test('everything prepares branches, projects shared fields and collects constant choices', () => {
+  const input = {
+    type: 'object',
+    oneOf: ['card', 'cash'].map(kind => ({
+      type: 'object',
+      properties: {
+        kind: { enum: [kind] },
+        amount: { anyOf: [false, { oneOf: [{ if: true, then: {
+          type: 'number', allOf: [{ minimum: 0 }, { maximum: 100 }],
+        } }] }] },
+        currency: { oneOf: [{ const: 'EUR' }, { const: 'USD' }] },
+      },
+      required: ['kind', 'amount'],
+    })),
+  }
+  const before = structuredClone(input)
+  const result = normalize(everything)(input)
+  assert.deepEqual(result, {
+    type: 'object',
+    required: ['kind', 'amount'],
+    properties: {
+      kind: { enum: ['card', 'cash'] },
+      amount: { type: 'number', minimum: 0, maximum: 100 },
+      currency: { enum: ['EUR', 'USD'] },
+    },
+    oneOf: ['card', 'cash'].map(kind => ({ type: 'object', properties: { kind: { const: kind } } })),
+  })
+  assert.deepEqual(input, before)
+  assert.deepEqual(everything(discriminate(input)), result)
+  const original = ajv.compile(input)
+  const converted = ajv.compile(result)
+  for (const value of [
+    { kind: 'cash', amount: 0 }, { kind: 'card', amount: 100, currency: 'EUR' },
+    { kind: 'card', amount: -1 }, { kind: 'cash', amount: 101 }, { kind: 'other', amount: 1 },
+    { amount: 1 }, { kind: 'cash' }, { kind: 'cash', amount: 5, currency: 'GBP' },
+  ]) assert.equal(converted(value), original(value))
 })
 
 test('normalize discriminates before every pipeline and runs each step once in order', () => {
