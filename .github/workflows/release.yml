@@ -1,4 +1,4 @@
-name: Publish and verify guide release packages independently
+name: Verify published versions and README contents
 on:
   push:
     branches: [codex/verify-guides-68]
@@ -12,7 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     env:
       SOURCE: 24d942b7ab81af85cc6ef45d60db6e2622a71cce
     steps:
@@ -32,7 +31,7 @@ jobs:
           tag="neui-release-$SOURCE"
           gh release view "$tag" --json isDraft --jq .isDraft | grep -Fx false
           gh release download "$tag" -p '*.tgz' -p release.json -D "$RUNNER_TEMP/release"
-      - name: Check integrity and publish missing packages
+      - name: Verify the public npm registry
         run: |
           cd "$RUNNER_TEMP/release"
           node --input-type=module <<'JS'
@@ -64,19 +63,11 @@ jobs:
             console.log('Verified',name,version,'README',m.readme?.includes('npx neuicli add'),!m.readme?.includes('@neui-tools/cli'))
             return true
           }
-          const retry=[]
-          for(const a of assets) {
+          for (const a of assets) {
             try {
-              if(await check(a)) continue
-              retry.push(a)
-              if(['neuicli','@neui-tools/focus-tracker','@neui-tools/i18n'].includes(a.name)) continue
-              execFileSync('npm',['publish','./'+a.filename,'--access','public','--ignore-scripts','--provenance','--tag','latest'],{stdio:'inherit'})
-            } catch(e) {console.log('Attempt',a.name,a.version,e.message); if(!retry.includes(a)) retry.push(a)}
-          }
-          if(retry.length) await wait(30000)
-          for(const a of retry) {
-            try { if(await check(a)) continue } catch(e) {console.log(e.message)}
-            console.log('FAILED',a.name,a.version)
-            process.exitCode=1
+              if (await check(a)) continue
+            } catch (e) { console.log(e.message) }
+            console.log('FAILED', a.name, a.version)
+            process.exitCode = 1
           }
           JS
