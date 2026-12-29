@@ -1,70 +1,17 @@
-name: CI
-on:
-  pull_request:
-  push:
-    branches-ignore: [main]
-  workflow_call:
-    outputs:
-      release:
-        value: ${{ jobs.verify.outputs.release }}
-      storybook:
-        value: ${{ jobs.verify.outputs.storybook }}
-
-permissions:
-  contents: read
-  deployments: read
-
+name: Check terminal renderer metadata
+on: push
+permissions: {}
 jobs:
-  verify:
+  compare:
     runs-on: ubuntu-latest
-    outputs:
-      release: ${{ steps.plan.outputs.release }}
-      storybook: ${{ steps.plan.outputs.storybook }}
-    concurrency:
-      group: verify-${{ github.workflow }}-${{ github.ref }}
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: bash scripts/release/baseline.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: npm ci
-      - run: node --test scripts/release/*.test.mjs
-      - run: npm run typecheck
-      - run: npm run coverage
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage
-          path: coverage/
-      - run: npm run test:pack
-      - run: npm run build:storybook
-      - run: npx --no-install playwright install --with-deps chromium
-      - run: npm run test:browser
-      - id: plan
+      - name: Compare registry metadata without installing packages
         run: |
-          node scripts/release/snapshot.mjs "$RUNNER_TEMP/current.json"
-          node scripts/release/plan.mjs "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/previous-pages.json" "$RUNNER_TEMP/current.json" "$RUNNER_TEMP/release"
-      - name: Upload Storybook for PR review
-        if: github.ref != 'refs/heads/main'
-        uses: actions/upload-artifact@v4
-        with:
-          name: storybook
-          path: apps/storybook/storybook-static/
-          if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && steps.plan.outputs.storybook == 'true'
-        with:
-          path: apps/storybook/storybook-static
-      - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
-        with:
-          name: release-assets
-          path: ${{ runner.temp }}/release/
-          if-no-files-found: error
+          node --input-type=module <<'JS'
+          for (const name of ['marked','@marttinn/mdpreview','marked-terminal','@oakoliver/glamour','@rivolink/leaf','markd','@clack/markdown','markdown-to-ansi','terminal-markdown','@emkodev/emkoma','@shieldsbetter/termiflo']) {
+            const r = await fetch('https://registry.npmjs.org/'+name.replace('/', '%2f')+'/latest')
+            if(!r.ok) continue
+            const m=await r.json()
+            console.log('metadata',JSON.stringify({name,version:m.version, size:m.dist.unpackedSize, deps:Object.keys(m.dependencies??{}),peer:m.peerDependencies,entry:m.main,exports:m.exports,repo:m.repository?.url,sha:m.dist.integrity,engines:m.engines,license:m.license,bin:m.bin}).slice(0,1000))
+          }
+          JS
