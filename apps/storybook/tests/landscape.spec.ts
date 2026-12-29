@@ -10,7 +10,8 @@ test('Landscape article mounts local scenes, moves the lens and exposes live CSS
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('./?path=/docs/utilities-landscape--docs')
   const cards = page.locator('.ls-lesson')
-  await expect(cards).toHaveCount(13)
+  await expect(cards).toHaveCount(12)
+  await expect(page.locator('[data-example="gap-motion"]')).toHaveCount(0)
   const ink = cards.first()
   await expect(ink.locator('[data-renderer]')).toBeAttached({ timeout: 15000 })
   await expect(ink.getByLabel('Active renderer')).toHaveText('WebGL 2')
@@ -468,6 +469,14 @@ for (const renderer of ['WebGL 2', 'CPU']) {
     expect(Math.max(...result.dark)).toBe(0)
   })
 }
+
+test('the Gap guide mounts the extension example separately from Landscape', async ({ page }) => {
+  await page.goto('./?path=/docs/utilities-gap--docs')
+  const demo = page.locator('[data-example="gap-motion"]')
+  await expect(demo).toBeVisible()
+  await expect(demo.locator('canvas[data-renderer]')).toBeAttached({ timeout: 15000 })
+  await expect(page).toHaveTitle('Gap · NEUI')
+})
 
 test('moving a gap preserves arc length and animates separate paths', async ({ page }) => {
   test.setTimeout(60000)
