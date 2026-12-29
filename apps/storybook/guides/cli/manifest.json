@@ -1,3 +1,5 @@
 {
-  "title": "CLI"
+  "title": "CLI",
+  "headline": "Install and configure Vite utilities",
+  "description": "Discover NeUI packages, install dependencies, configure Vite and Tailwind, and read package documentation in the terminal."
 }

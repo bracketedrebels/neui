@@ -1,3 +1,5 @@
 {
-  "title": "JSON Schema"
+  "title": "JSON Schema",
+  "headline": "Typed JSON Schema utilities",
+  "description": "Work with JSON Schema Draft-07, derive TypeScript types and resolve schemas with validator-independent utilities."
 }

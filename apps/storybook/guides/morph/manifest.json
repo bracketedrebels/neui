@@ -1,3 +1,5 @@
 {
-  "title": "Morph"
+  "title": "Morph",
+  "headline": "React forms driven by JSON Schema",
+  "description": "Build controlled React forms from JSON Schema with composable rendering and state management."
 }

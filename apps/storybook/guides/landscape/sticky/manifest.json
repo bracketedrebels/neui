@@ -1,4 +1,6 @@
 {
   "title": "Sticky",
+  "headline": "Sticky relief geometry and reference frames",
+  "description": "Keep Landscape relief geometry aligned with sticky DOM elements and their scrolling reference frames.",
   "extends": "@neui-tools/landscape"
 }

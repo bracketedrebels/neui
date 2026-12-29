@@ -1,3 +1,5 @@
 {
-  "title": "I18N"
+  "title": "I18N",
+  "headline": "Typed translation tags for TypeScript",
+  "description": "Mark translatable ICU messages in TypeScript, extract catalogs with Vite, and integrate typed translation keys with i18next."
 }
