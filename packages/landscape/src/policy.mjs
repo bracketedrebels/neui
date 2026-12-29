@@ -1,3 +1,7 @@
+export const attachments = ['attachment', 'lamp-1-attachment', 'lamp-2-attachment'].flatMap(key => [
+  key, key + '-block', key + '-inline',
+])
+
 export const defaults = {
   elevation: '3',
   'sun-angle': '315deg',

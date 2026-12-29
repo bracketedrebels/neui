@@ -1,20 +1,35 @@
-/** Resolve all enabled exclusions against the same source arc, before solving. */
-export function modify(g, read, modifiers) {
-  return exclude(g, exclusions(g, read, modifiers))
-}
-
-/** Read CSS cuts before any asynchronous operator. */
-export function exclusions(g, read, modifiers) {
-  const ranges = []
-  for (const { marker, at, len } of modifiers) {
-    if (!g.el.classList.contains(marker)) continue
-    const length = percentage(read(len))
-    if (!length) continue
-    const start = percentage(read(at))
-    ranges.push([start, Math.min(1, start + length)])
-    if (g.closed && start + length > 1) ranges.push([0, start + length - 1])
+/** Mask and remove intervals on the same axis. Only removals shorten the light timeline. */
+export function trim(base) {
+  const { masks = [], cuts = [] } = base
+  if (!cuts.length) return masks.length ? exclude(base, masks.slice()) : base
+  const g = exclude(base, [...masks, ...cuts])
+  if (!g || g === base) return g
+  const removed = []
+  for (const [a, b] of cuts.slice().sort((x, y) => x[0] - y[0])) {
+    if (b <= a) continue
+    const last = removed.at(-1)
+    if (last && a * base.L <= last[1]) last[1] = Math.max(last[1], b * base.L)
+    else removed.push([a * base.L, b * base.L])
   }
-  return ranges
+  const compact = (s) => removed.reduce((v, [a, b]) => v - Math.max(0, Math.min(s, b) - a), s)
+  const L = compact(base.L)
+  const segments = g.segments.map(([x, y, u, v, d, k, dot]) => [x, y, u, v, d, compact(k), dot])
+  const paths = g.paths.map((p) => ({ ...p, start: compact(p.start), end: compact(p.end), from: p.first }))
+  const turns = g.turns?.map(([a, b, x, y]) => [compact(a), compact(b), x, y])
+  const key = 'cut:' + JSON.stringify(removed)
+  const source = {
+    ...g,
+    source: undefined,
+    closed: base.closed,
+    segments,
+    localSegments: undefined,
+    paths,
+    turns,
+    L,
+    geomKey: g.geomKey + key,
+    shapeKey: g.shapeKey + key,
+  }
+  return { ...source, source, closed: false }
 }
 
 /** Build the visible runs. Uncut segments and their source distances stay shared. */
@@ -99,24 +114,30 @@ function place(g, cut) {
       const positioned = []
       for (const p of cut.paths) {
         for (let i = p.first; i <= p.last; i++) {
-          const s = cut.segments[i], j = p.from + i - p.first
-          positioned.push(s === g.localSegments[j] ? g.segments[j] :
-            [s[0] + g.tx, s[1] + g.ty, s[2], s[3], s[4], s[5], s[6]])
+          const s = cut.segments[i],
+            j = p.from + i - p.first
+          positioned.push(
+            s === g.localSegments[j] ? g.segments[j] : [s[0] + g.tx, s[1] + g.ty, s[2], s[3], s[4], s[5], s[6]],
+          )
         }
       }
       cut.positioned = positioned
     }
   }
-  return { ...g, source: g, segments: cut.positioned, paths: cut.paths, box: null, closed: false,
-    geomKey: g.geomKey + cut.key, shapeKey: (g.shapeKey ?? g.geomKey) + cut.key }
+  return {
+    ...g,
+    source: g,
+    segments: cut.positioned,
+    paths: cut.paths,
+    box: null,
+    closed: false,
+    geomKey: g.geomKey + cut.key,
+    shapeKey: (g.shapeKey ?? g.geomKey) + cut.key,
+  }
 }
 
 // Only retain the last cut per source, even during long transitions.
 const cuts = new WeakMap()
-
-function percentage(value) {
-  return Math.min(1, Math.max(0, parseFloat(value) / 100 || 0))
-}
 
 function locate(segments, p, s) {
   let lo = p.first,

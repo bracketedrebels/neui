@@ -1,5 +1,5 @@
 import plugin from 'tailwindcss/plugin'
-import { policy, defaults, token } from './src/policy.mjs'
+import { policy, attachments, defaults, token } from './src/policy.mjs'
 export default plugin.withOptions((opts = {}) => ({ addUtilities, matchUtilities }) => {
   const { fixed, scales } = policy(opts)
   const u = { '.ls': { '--_ls-marker': '1' } }
@@ -31,6 +31,10 @@ export default plugin.withOptions((opts = {}) => ({ addUtilities, matchUtilities
       },
       { values: { full: '0% 100%' } },
     )
+  }
+  for (const key of attachments) {
+    matchUtilities({ ['ls-' + key]: value => ({ ['--ls-' + key]: value }) },
+      { values: { world: '0', viewport: '1', auto: 'auto' } })
   }
   addUtilities(u)
 })

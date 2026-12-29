@@ -311,6 +311,7 @@ function renderer(target, lock) {
         for (const [index, lamp] of g.lamps.entries()) {
           if (!lamp.power) continue
           gl.uniform1i(loc.lampIndex, index)
+          gl.uniform2f(loc.lampShift, lamp.shift?.x ?? 0, lamp.shift?.y ?? 0)
           gl.uniform4f(loc.lamp, lamp.r, lamp.in, lamp.out, lamp.offset)
           gl.uniform4f(loc.lightColor, ...lamp.color, lamp.power)
           gl.uniform1f(loc.softness, lamp.soft)

@@ -1,6 +1,6 @@
 import { mount } from './engine.js'
 
-export function mountLandscape(root = document.documentElement, { canvas, onFrame, plugins } = {}) {
+export function mountLandscape(root = document.documentElement, { canvas, onFrame, plugins, scrollTimeline } = {}) {
   const engine = mount(
     root,
     (frame) => {
@@ -11,6 +11,7 @@ export function mountLandscape(root = document.documentElement, { canvas, onFram
     undefined,
     canvas,
     plugins,
+    scrollTimeline,
   )
   return { invalidate: engine.invalidate, dispose: engine.dispose }
 }

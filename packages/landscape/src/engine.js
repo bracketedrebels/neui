@@ -1,10 +1,13 @@
+import { attach, attachLights, referenceFrame } from './reference.js'
 import { observe } from './observer.js'
 import { executor } from './executor.js'
 import { EMPTY, from, mergeMap, of } from 'rxjs'
-import { frameLoop } from './pipeline.js'
-import { exclude, exclusions } from './intervals.js'
-import { config, wholePath, modifiers } from 'virtual:landscape'
-import { defaults, token } from './policy.mjs'
+import { describe } from './descriptor.js'
+import { frameLoop, prepareGeometry } from './pipeline.js'
+import { discretize } from './discretize.js'
+import { trim } from './intervals.js'
+import { config, wholePath, modules } from 'virtual:landscape'
+import { attachments, defaults, token } from './policy.mjs'
 import { geometry, prepareText } from './geometry.js'
 import { zones } from './kernel.js'
 import { connect } from './backend.js'
@@ -18,10 +21,13 @@ export function reader(el) {
     return v || defaults[k]
   }
 }
-export function mount(root, report, exec = executor(), supplied, plugins) {
-  let backend,
+export function mount(root, report, exec = executor(), supplied, plugins = [], scrollTimeline = false) {
+  plugins = [...modules.map((m) => m.create()), ...plugins]
+  const prepare = prepareGeometry(plugins)
+  let reference, backend,
     generation = 0,
-    previousKey
+    previousKey,
+    previousLayout
   let motion = false,
     target,
     auto,
@@ -31,10 +37,15 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
     full = false,
     last = [],
     version = 0
-  const ro = new ResizeObserver(invalidate)
+  const ro = new ResizeObserver(() => {
+    reference?.resize()
+    invalidate()
+  })
   function release() {
     frames.cancel()
     generation++
+    reference?.dispose()
+    reference = undefined
     backend?.dispose()
     backend = undefined
   }
@@ -46,6 +57,7 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
       const ready = await connect(target, current, start)
       if (!current()) return ready?.dispose()
       backend = ready
+      if (scrollTimeline) reference = referenceFrame(target)
       invalidate()
     } catch (error) {
       if (current()) {
@@ -79,7 +91,10 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
   const mo = new MutationObserver(bind)
   if (!supplied)
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] })
-  const tracker = observe(root, marker, invalidate)
+  const tracker = observe(root, marker, invalidate, scrollTimeline ? () => {
+    if (dead || !backend) return
+    frames.remeasure()
+  } : undefined)
   const tween = new WeakMap()
   function elevation(el, z) {
     if (!scales.elevation) return z
@@ -116,19 +131,23 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
     },
     moving() {
       if (!backend || dead) return false
-      if (motion) motion = root.getAnimations({ subtree: true }).some((a) => a.playState === 'running')
-      return motion
+      if (motion) motion = root.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && (!reference || a.timeline === document.timeline))
+      return motion && !backend.busy?.(invalidate)
     },
   })
   function invalidate() {
     if (!dead && backend) frames.invalidate()
   }
-  function measure(before) {
+  function measure(before, structural) {
     const start = performance.now(),
       canvas = target,
       active = backend
-    if (!active || active.lost()) return EMPTY
-    const bounds = canvas.getBoundingClientRect()
+    if (!active || active.lost() || active.busy?.(invalidate)) return EMPTY
+    const snapshot = reference?.capture()
+    // Never measure a canvas through its own presentation transform.
+    const bounds = snapshot
+      ? new DOMRectReadOnly(0, 0, canvas.clientWidth, canvas.clientHeight)
+      : canvas.getBoundingClientRect()
     const { width: W, height: H } = bounds
     if (!W || !H) return EMPTY
     const sources = []
@@ -141,13 +160,13 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
         return from(prepareText()).pipe(
           mergeMap(() => {
             textReady = true
-            return measure(before)
+            return measure(before, structural)
           }),
         )
       }
       sources.push({ el, read })
     }
-    const frame = { canvas, bounds, start }
+    const frame = { canvas, bounds, start, reference: snapshot }
     let origin = { left: bounds.left, top: bounds.top }
     for (const plugin of before) {
       origin = plugin.beforeMeasure(frame, origin) ?? origin
@@ -169,27 +188,40 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
       filter: +scene('blur'),
     }
     const items = []
-    for (const { el, read } of sources) {
-      const g = geometry(el, read, origin)
+    const shapes = prepare({
+      frame,
+      viewport: snapshot ? { width: W, height: H } : { width: window.innerWidth, height: window.innerHeight },
+      shapes: sources.map(({ el, read }) => {
+        const shape = describe(el, read, modules)
+        return snapshot ? attach(shape, read, snapshot.measured) : shape
+      }),
+    })
+    for (const [i, { el, read }] of sources.entries()) {
+      const g = geometry(el, read, origin, shapes[i])
       if (!g) continue
-      if (modifiers) g.gaps = exclusions(g, read, modifiers)
+      g.properties = shapes[i].properties
+      g.markers = shapes[i].markers
       g.z = elevation(el, g.z)
       g.whole = wholePath(read)
       g.end = Math.max(0, parseFloat(read('end')) || 0)
       g.shape = g.end || g.turns ? Math.min(3, Math.max(-3, parseFloat(read('shape')) || 0)) : 0
       g.lamps = lamps(read, g.width)
+      if (snapshot) attachLights(g, shapes[i], read, snapshot.measured)
       g.bevel = Math.max(0, parseFloat(read('bevel')))
       g.edge = Math.max(0, parseFloat(read('edge')) / 100)
       items.push(g)
     }
-    return of({ frame, origin, active, W, H, items, settings, sag, full, debug })
+    return of({ frame, structural, origin, active, W, H, items, settings, sag, full, debug })
   }
   function solve(state) {
     const { W, H, sag, full } = state
     const items = [],
       snapshot = []
     for (const base of state.items) {
-      const g = base.gaps?.length ? exclude(base, base.gaps.slice()) : base
+      if (base.masks?.some(coversPath) || base.cuts?.some(coversPath)) continue
+      const mesh = discretize(base)
+      if (!mesh) continue
+      const g = trim(mesh)
       if (!g) continue
       if (g.closed || (base.closed && g.whole)) {
         g.end = 0
@@ -202,8 +234,9 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
     state.snapshot = snapshot
     const key = JSON.stringify([W, H, full, sag, items.map((g) => [g.geomKey, g.width, g.z, g.end, g.shape, g.whole])])
     state.key = key
-    state.reused = key === previousKey
-    if (state.reused) return of({ ...state, fields: last, raw: last, fallback: false, elapsed: 0 })
+    const cached = key === previousKey ? last : previousLayout?.key === key ? previousLayout.fields : undefined
+    state.reused = !!cached
+    if (cached) return of({ ...state, fields: cached, raw: cached, fallback: false, elapsed: 0 })
     const input = items.map(({ segments, width, turns, z, end, shape, L, paths, whole }) => ({
       segments,
       turns,
@@ -228,6 +261,7 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
   }
   function draw({
     frame,
+    structural,
     origin,
     active,
     W,
@@ -245,6 +279,8 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
   }) {
     if (dead || active !== backend || active.lost()) return
     const { canvas, start } = frame
+    // Discard pending worker results when the drawing surface has resized.
+    if (frame.reference && (canvas.clientWidth !== W || canvas.clientHeight !== H)) return invalidate()
     const w = Math.round(W * devicePixelRatio),
       h = Math.round(H * devicePixelRatio)
     if (canvas.width !== w || canvas.height !== h) {
@@ -252,6 +288,11 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
       canvas.height = h
     }
     active.draw(fields, items, settings, W, H, debug)
+    reference?.present(frame.reference, items)
+    // Keep at most one alternate layout across structural edits.
+    if (key !== previousKey) {
+      previousLayout = structural && previousKey ? { key: previousKey, fields: last } : undefined
+    }
     previousKey = key
     last = raw
     const info = { renderer: active.name, boxes: fields.length, ms: performance.now() - start, reused }
@@ -307,6 +348,10 @@ export function mount(root, report, exec = executor(), supplied, plugins) {
   }
 }
 
+function coversPath([start, end]) {
+  return start === 0 && end === 1
+}
+
 const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),
   colors = new Map()
 function rgb(css) {
@@ -344,16 +389,6 @@ function lamps(read, width) {
   })
 }
 const { marker, fixed, scales, canvasId } = config
-if (modifiers && CSS.registerProperty) {
-  for (const { at, len } of modifiers)
-    for (const key of [at, len]) {
-      try {
-        CSS.registerProperty({ name: '--ls-' + key, syntax: '<percentage>', inherits: false, initialValue: '0%' })
-      } catch (e) {
-        if (e.name !== 'InvalidModificationError') throw e
-      }
-    }
-}
 for (const [k, list] of Object.entries(scales)) {
   const initial = token(list.includes(defaults[k]) ? defaults[k] : list[0])
   if (CSS.registerProperty)
@@ -405,4 +440,12 @@ for (const [k, syntax] of [
     } catch (e) {
       if (e.name !== 'InvalidModificationError') throw e
     }
+}
+
+if (CSS.registerProperty) for (const key of attachments) {
+  try {
+    CSS.registerProperty({ name: '--ls-' + key, inherits: false, syntax: '<number> | auto', initialValue: key === 'attachment' ? '0' : 'auto' })
+  } catch (error) {
+    if (error.name !== 'InvalidModificationError') throw error
+  }
 }

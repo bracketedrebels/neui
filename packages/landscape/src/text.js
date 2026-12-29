@@ -2,26 +2,16 @@ import { Blob, Buffer, Face, Font, shape } from 'harfbuzzjs'
 import fontURL from './ubuntu-sans.ttf?url'
 import { centerline } from './thin.js'
 
-const response = await fetch(fontURL)
-if (!response.ok) throw Error('Could not load Landscape font')
-const data = await response.arrayBuffer()
-const face = new Face(new Blob(data))
-const font = new Font(face)
-const cssFont = new FontFace('Ubuntu Sans', data, { weight: '100' })
-document.fonts.add(await cssFont.load())
-const outlines = new Map()
-
-export function textPath(el, method, dots) {
-  const style = getComputedStyle(el)
-  const size = parseFloat(style.fontSize)
+/** Shape text into local paths with stable glyph indices. */
+export function textPath({ text, method, fontSize: size, letterSpacing: spacing, bounds }) {
   const scale = size / face.upem
-  const spacing = parseFloat(style.letterSpacing) || 0
-  const baseline = el.getBoundingClientRect().height / 2 + size * 0.35
+  const baseline = bounds.height / 2 + size * 0.35
   const buffer = new Buffer()
-  buffer.addText(el.textContent)
+  buffer.addText(text)
   buffer.guessSegmentProperties()
   shape(font, buffer)
-  let pen = 0
+  let pen = 0,
+    glyph = 0
   const paths = []
   for (const { codepoint, xAdvance, xOffset, yOffset } of buffer.getGlyphInfosAndPositions()) {
     if (!outlines.has(codepoint)) outlines.set(codepoint, font.glyphToJson(codepoint))
@@ -37,8 +27,18 @@ export function textPath(el, method, dots) {
             .join(' '),
       )
       .join(' ')
-    if (path) paths.push(path)
+    if (path) paths.push({ path, glyph })
+    glyph++
     pen += xAdvance * scale + spacing
   }
-  return method === 'skeleton' ? centerline(paths, dots) : paths.join(' ')
+  return method === 'skeleton' ? centerline(paths) : paths
 }
+
+const response = await fetch(fontURL)
+if (!response.ok) throw Error('Could not load Landscape font')
+const data = await response.arrayBuffer()
+const face = new Face(new Blob(data))
+const font = new Font(face)
+const cssFont = new FontFace('Ubuntu Sans', data, { weight: '100' })
+document.fonts.add(await cssFont.load())
+const outlines = new Map()

@@ -1,0 +1,18 @@
+body:has(.ls-reference) { margin: 0; --reference-bg: #232e36; background: var(--reference-bg); color-scheme: dark; }
+.ls-reference { color: #e6edf2; font: 16px/1.5 system-ui,sans-serif; }
+.ls-reference main { max-width: 560px; margin: auto; padding: 22px 18px 110vh; }
+.ls-reference canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ls-reference .reference-title, .ls-reference article { display: flex; align-items: center; justify-content: space-between; }
+.ls-reference output, .ls-reference span { color: #90d9d3; font: 14px monospace; }
+.ls-reference output { white-space: nowrap; font-size: clamp(12px, 3.4vw, 14px); }
+.ls-reference nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 24px 0 32px; }
+.ls-reference button { border: 1px solid #53616b; background: #2b3842; color: inherit; border-radius: 24px; padding: 10px 14px; cursor: pointer; font: 14px system-ui; }
+.ls-reference button[aria-pressed=true] { color: #172f32; background: #98e3d9; }
+.ls-reference section, .ls-reference article { border-radius: 28px; padding-inline: 24px; }
+.ls-reference article { height: 110px; margin-bottom: 24px; }
+.ls-reference header, .ls-reference footer { position: sticky; z-index: 1; background: var(--reference-bg); padding: 16px 0; }
+.ls-reference header { top: 12px; box-shadow: 0 -12px var(--reference-bg); font-weight: 600; }
+.ls-reference footer { bottom: 12px; box-shadow: 0 12px var(--reference-bg); text-align: right; }
+.ls-reference .reference-row { padding-block: 20px; }
+.ls-reference .reference-row span { margin-right: 14px; }
+.ls-reference p { margin: 30px 8px; color: #a9bac5; font-size: 14px; }

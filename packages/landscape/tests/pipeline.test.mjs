@@ -33,7 +33,7 @@ test('applies each phase in order and isolates the raw field on cache hits', () 
         },
         afterMeasure: map((value) => {
           order.push('first')
-          return { ...value, supports: value.supports.map((s) => ({ ...s, elevation: 4, gaps: [[0, 0.2]] })) }
+          return { ...value, supports: value.supports.map((s) => ({ ...s, elevation: 4, masks: [[0, 0.2]] })) }
         }),
         afterSolve: tap((value) => {
           order.push('field')
@@ -158,3 +158,20 @@ function fixture(plugins, solve = ofState, scheduler = new VirtualTimeScheduler(
     },
   }
 }
+
+test('a structural edit remeasures immediately and supersedes a pending solve', () => {
+  const wait = new Subject()
+  const run = fixture([], state => state.frame.id === 1 ? wait.pipe(map(() => state)) : of(state))
+  run.tick(10)
+  run.flush()
+  run.tick(20)
+  run.remeasure()
+  expect(run.positions).toEqual([10, 20])
+  expect(run.report).toHaveBeenCalledOnce()
+  wait.next()
+  wait.complete()
+  run.flush()
+  expect(run.draw).toHaveBeenCalledOnce()
+  expect(run.draw.mock.lastCall[0].frame.id).toBe(2)
+  run.dispose()
+})

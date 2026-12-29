@@ -16,7 +16,7 @@ export function metadata(items, atlas, grid, limit) {
     meta.push(a.x, a.y, a.tw, a.th, a.u, a.v, g.L, g.source?.closed ? 2 : +g.closed, g.turns ? -g.width : g.width, g.z, g.edge, g.bevel)
     // A negative width indexes four corner records before the stroke ranges.
     if (g.turns) for (const turn of g.turns) ranges.push(...turn)
-    for (const l of g.lamps) meta.push(l.at, l.len, l.w, l.power, ...l.color, l.offset)
+    for (const l of g.lamps) meta.push(l.at, l.len, l.w, l.shift ? 0 : l.power, ...l.color, l.offset)
     meta.push(g.end, g.shape, ranges.length / 8, g.whole ? -g.paths.length : g.paths.length)
     // Offset filaments terminate along the wall normal, even on a round support cap.
     for (const p of g.paths) {
