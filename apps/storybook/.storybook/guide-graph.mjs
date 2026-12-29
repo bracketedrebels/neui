@@ -49,6 +49,25 @@ export function validateGuides(guides) {
   return [...guides].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.key.localeCompare(b.key, 'en'))
 }
 
+/**
+ * Verify that every discovered guide has its stable route in the built Storybook index.
+ * @param {import('./guide-graph.mjs').Guide[]} guides
+ * @param {{ entries: Record<string, { type: string, title: string, name: string, importPath: string }> }} index
+ */
+export function validateGuideIndex(guides, index) {
+  const expected = new Set(guides.map(guide => guide.id))
+  for (const guide of guides) {
+    const entry = index.entries[guide.id]
+    if (!entry || entry.type !== 'docs' || entry.title !== 'Utilities/' + guide.title || entry.name !== 'Docs'
+      || entry.importPath !== './guides/' + guide.folder + '/overview.mdx')
+      throw Error('Storybook guide route mismatch: ' + guide.id + ' — check the MDX Meta title and name="Docs"')
+  }
+  for (const [id, entry] of Object.entries(index.entries)) {
+    if (entry.type === 'docs' && entry.title.startsWith('Utilities/') && !expected.has(id))
+      throw Error('Unexpected Storybook guide route: ' + id)
+  }
+}
+
 function readGuideTree(directory, folder, packageName, guides, child = '') {
   const relative = child ? folder + '/' + child : folder
   const location = join(directory, relative)

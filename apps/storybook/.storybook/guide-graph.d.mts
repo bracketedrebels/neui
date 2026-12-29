@@ -14,3 +14,9 @@ export function discoverGuides(appDirectory: string): Guide[]
 
 /** Validate identities, routes and extension relationships. */
 export function validateGuides(guides: Guide[]): Guide[]
+
+/** Verify the generated Storybook documentation routes against the guide graph. */
+export function validateGuideIndex(
+  guides: Guide[],
+  index: { entries: Record<string, { type: string; title: string; name: string; importPath: string }> }
+): void

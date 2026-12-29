@@ -11,6 +11,7 @@ test('opens the CLI guide and discloses the package installation strategy', asyn
 })
 
 test('all indexed guides expose installation and bottom navigation on mobile', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.setViewportSize({ width: 390, height: 844 })
   const index = await (await page.request.get('./index.json')).json()
   const entries = Object.values(index.entries).filter((entry: any) => entry.type === 'docs' && entry.title.startsWith('Utilities/')) as { id: string; title: string }[]

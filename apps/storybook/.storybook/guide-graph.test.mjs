@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { discoverGuides, validateGuides } from './guide-graph.mjs'
+import { discoverGuides, validateGuides, validateGuideIndex } from './guide-graph.mjs'
 
 test('discovers roots and nested extensions from independent package manifests', t => {
   const root = mkdtempSync(join(tmpdir(), 'guide-graph-'))
@@ -43,4 +43,13 @@ test('rejects duplicate identity, duplicate route, missing parent and cycles', (
   assert.throws(() => validateGuides([guide('a', 'one', 'missing')]), /Unknown guide parent/)
   assert.throws(() => validateGuides([guide('a', 'one', 'b'), guide('b', 'two', 'a')]), /Cyclic guide extends/)
   assert.throws(() => validateGuides([guide('a', 'one', 'a')]), /Cyclic guide extends/)
+})
+
+test('validates the built index and rejects the implicit overview route', () => {
+  const guide = { folder: 'root', title: 'Root', key: '@test/root', packageName: '@test/root', id: 'utilities-root--docs' }
+  const doc = { type: 'docs', title: 'Utilities/Root', name: 'Docs', importPath: './guides/root/overview.mdx' }
+  const entries = { [guide.id]: doc, 'utilities-root--example': { ...doc, type: 'story' } }
+  assert.doesNotThrow(() => validateGuideIndex([guide], { entries }))
+  assert.throws(() => validateGuideIndex([guide], { entries: { 'utilities-root--overview': { ...doc, name: 'overview' } } }), /route mismatch/)
+  assert.throws(() => validateGuideIndex([guide], { entries: { ...entries, 'utilities-root--overview': { ...doc, name: 'overview' } } }), /Unexpected Storybook guide route/)
 })
