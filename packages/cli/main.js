@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { install, list, readme } from './install.js'
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -84,6 +85,20 @@ function setupCss(operations, shared, edits, manual) {
   if (missing.length) edits.set(file, css.toString())
 }
 
+function printReadme(markdown) {
+  const { stdout, env } = process
+  if (!stdout.isTTY) return stdout.write(markdown)
+
+  const require = createRequire(import.meta.url)
+  const manifest = require.resolve('@marttinn/mdpreview/package.json')
+  const renderer = resolve(dirname(manifest), require(manifest).bin.mdpreview)
+  const color = !env.NO_COLOR && env.TERM !== 'dumb'
+  execFileSync(process.execPath, [
+    renderer, '--big=off', '--images=off', '--width', String(stdout.columns || 80),
+    color ? '--color' : '--no-color',
+  ], { input: markdown, stdio: ['pipe', 'inherit', 'inherit'] })
+}
+
 async function main() {
   const [command, ...args] = process.argv.slice(2)
   const usage = 'Usage: neuicli list | neuicli readme <name> | neuicli add <name>[@version|@latest] [...]'
@@ -91,7 +106,7 @@ async function main() {
     return console.log(usage)
   }
   if (command === 'list' && !args.length) return console.log((await list()).join('\n'))
-  if (command === 'readme' && args.length === 1) return process.stdout.write(await readme(args[0]))
+  if (command === 'readme' && args.length === 1) return printReadme(await readme(args[0]))
   if (command !== 'add' || !args.length) throw Error(usage)
   if (!existsSync('package.json') || !owned('package.json')) throw Error('Run this command in the application folder containing its package.json.')
   const manifest = JSON.parse(read('package.json'))

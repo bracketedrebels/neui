@@ -4,12 +4,16 @@ import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+import { promisify, stripVTControlCharacters } from 'node:util'
 
 export async function testVersions(cli) {
   const root = mkdtempSync(join(tmpdir(), 'neui-version-'))
   const pkg = join(root, 'package'), app = join(root, 'app')
   const name = '@neui-tools/leaving'
+  const markdown = [
+    '# New utility', '', 'A **formatted** paragraph.', '', '~~~js', 'const value = 42', '~~~', '',
+    '| Name | Type |', '| --- | --- |', '| count | number |', '',
+  ].join('\n')
   const manifests = {}, archives = {}
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url)
@@ -21,7 +25,7 @@ export async function testVersions(cli) {
     } else if (path === '/@neui-tools/unsupported/latest') {
       res.end(JSON.stringify({ name: '@neui-tools/unsupported', version: '1.0.0' }))
     } else if (path === '/a=b/@neui-tools/new-one') {
-      res.end(JSON.stringify({ name: '@neui-tools/new-one', readme: '# New utility\n' }))
+      res.end(JSON.stringify({ name: '@neui-tools/new-one', readme: markdown }))
     } else if (path === '/' + name) {
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ name, 'dist-tags': { latest: '2.0.0' }, versions: manifests }))
@@ -56,8 +60,22 @@ export async function testVersions(cli) {
     assert.equal(listed.stderr, '')
     writeFileSync(config, 'python=/unused/python\n@neui-tools:registry=' + registry + '/a=b/\n')
     const docs = await run('readme', 'new-one')
-    assert.equal(docs.stdout, '# New utility\n')
+    assert.equal(docs.stdout, markdown)
     assert.equal(docs.stderr, '')
+    const terminal = join(root, 'tty.cjs')
+    writeFileSync(terminal, `Object.defineProperties(process.stdout, { isTTY: { value: true }, columns: { value: 60 } })`)
+    const preview = noColor => promisify(execFile)(process.execPath, ['--require', terminal, cli, 'readme', 'new-one'], {
+      cwd: app, env: { ...process.env, TERM: 'xterm-256color', NO_COLOR: noColor, FORCE_COLOR: undefined },
+    })
+    const plain = await preview('1')
+    assert.doesNotMatch(plain.stdout, /\x1b|# New utility|\*\*|~~~/)
+    assert.match(plain.stdout, /New utility/)
+    assert.match(plain.stdout, /const value = 42/)
+    assert.match(plain.stdout, /count.*number/)
+    assert.ok(plain.stdout.split('\n').every(line => line.length <= 60))
+    const colored = await preview('')
+    assert.match(colored.stdout, /\x1b\[/)
+    assert.equal(stripVTControlCharacters(colored.stdout), plain.stdout)
     rmSync(config)
     await assert.rejects(run('readme', '../other'), /Expected a utility name/)
     for (const spec of ['cli', 'cli@latest', 'cli@0.4.1', '@neui-tools/cli']) {
