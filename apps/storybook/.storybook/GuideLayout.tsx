@@ -1,6 +1,6 @@
 import { DocsContainer } from '@storybook/addon-docs/blocks'
 import type { ComponentProps } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { Guide } from './guide-graph.mjs'
 
 /** Renders the documentation graph as a desktop tree or two touch navigation rows. */
@@ -79,7 +79,7 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
           <nav className="guide-sections" aria-label="On this page">{sectionLinks}</nav>
         </>}
       </aside>
-      <main className="guide-article" ref={article}><DocsContainer {...props} />
+      <main className="guide-article" ref={article}><StableDocsContainer {...props} />
         {current && childrenOf(current).length > 0 && <section className="guide-related" aria-label="Extensions">
           <h2>Extensions</h2>
           {childrenOf(current).map(guide => <GuideLink key={guide.key} guide={guide} />)}
@@ -103,6 +103,10 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
     </aside>
   </div>
 }
+
+// Storybook scrolls to the URL hash after every DocsContainer render.
+// A scrollspy update must not re-render the document or repeat that jump.
+const StableDocsContainer = memo(DocsContainer)
 
 type Section = { id: string; label: string }
 declare const __NEUI_GUIDES__: Guide[]
