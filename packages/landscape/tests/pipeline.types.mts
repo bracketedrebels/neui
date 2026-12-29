@@ -23,3 +23,27 @@ plugin.afterMeasure = map((value: SolvedFrame) => value)
 plugin.afterRender = async () => {}
 // @ts-expect-error one operator processes a whole scene
 plugin.afterSolve = map((value) => value.fields[0])
+
+mountLandscape(document.body, {
+  scrollTimeline: true,
+  plugins: [{
+    beforeMeasure({ reference }) {
+      if (!reference) return
+      const x: number = reference.measured.x
+      // @ts-expect-error a frame snapshot cannot be edited by plugins
+      reference.measured.y = x
+    },
+    beforeGeometry: map(scene => {
+      const span = scene.shapes[0]?.spans?.y
+      if (span) {
+        const speed: number = span.speed
+        // @ts-expect-error plugins must replace the span
+        span.start += speed
+      }
+      const attachment = scene.shapes[0]?.attachment
+      // @ts-expect-error reference coefficients use physical axes
+      if (attachment) attachment.block
+      return scene
+    }),
+  }],
+})

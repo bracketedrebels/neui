@@ -1,4 +1,4 @@
-export function observe(root, marker, notify) {
+export function observe(root, marker, notify, structural) {
   const selector = '.' + CSS.escape(marker),
     nodes = new Set()
   const ro = new ResizeObserver(() => notify())
@@ -17,15 +17,20 @@ export function observe(root, marker, notify) {
   }
   tree(root)
   const watcher = new MutationObserver((records) => {
-    let changed = false
+    let changed = false, resized = false
     for (const r of records) {
       if (r.type === 'childList') {
+        if (structural && !resized && nodes.has(r.target)) {
+          const element = node => node.nodeType === 1
+          resized = Array.prototype.some.call(r.addedNodes, element) || Array.prototype.some.call(r.removedNodes, element)
+        }
         r.removedNodes.forEach(tree)
         r.addedNodes.forEach(tree)
       } else if (r.attributeName === 'class') update(r.target)
       changed = true
     }
-    if (changed) notify()
+    if (resized) structural()
+    else if (changed) notify()
   })
   watcher.observe(root, { childList: true, subtree: true, attributes: true, characterData: true })
   return {

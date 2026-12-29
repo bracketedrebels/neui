@@ -1,3 +1,4 @@
+import { submissions } from './submissions.js'
 import { sunVector } from 'virtual:landscape'
 import { margin, metadata, needsAtlas, rasterKey } from './atlas.js'
 import { screenGrid } from './grid.js'
@@ -70,9 +71,11 @@ async function compile(device) {
     if (!context) return
     context.configure({ device, format, alphaMode: 'premultiplied' })
     const scene = createScene(shared, context)
+    const flight = submissions(device.queue)
     active.add(restart)
     return {
       name: 'WebGPU',
+      busy: flight.busy,
       lost: () => lost,
       draw(fields, items, settings, W, H) {
         if (copy && (context.canvas.width !== canvas.width || context.canvas.height !== canvas.height)) {
@@ -80,6 +83,7 @@ async function compile(device) {
           context.canvas.height = canvas.height
         }
         scene.draw(fields, items, settings, W, H)
+        flight.submitted()
         if (copy) {
           copy.save()
           copy.resetTransform()
@@ -89,6 +93,7 @@ async function compile(device) {
         }
       },
       dispose() {
+        flight.dispose()
         active.delete(restart)
         scene.dispose()
         context.unconfigure()

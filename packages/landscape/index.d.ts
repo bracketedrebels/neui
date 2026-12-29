@@ -10,10 +10,18 @@ export interface Frame {
 
 /** Stable identity shared by every phase of one attempt, including across worker waits. */
 export interface FrameContext {
+  /** Document motion sampled once before any geometry plugins. */
+  readonly reference?: ReferenceFrame
   readonly canvas: HTMLCanvasElement
   readonly bounds: DOMRectReadOnly
   /** Start time in performance.now() milliseconds. */
   readonly start: number
+}
+
+/** Physical CSS pixel offsets and browser timelines for this measurement. */
+export interface ReferenceFrame {
+  readonly measured: Readonly<Record<'x' | 'y', number>>
+  readonly axes: readonly { readonly axis: 'x' | 'y'; readonly range: number; readonly sign: 1 | -1; readonly timeline: AnimationTimeline }[]
 }
 
 /** Viewport coordinates in CSS pixels mapped to the upper left of the drawing buffer. */
@@ -45,6 +53,22 @@ export interface Corner {
 
 /** Bounds are viewport CSS pixels. SVG commands use local units and their own screen matrix. */
 export type SemanticShape = ShapeInputs & {
+  /** Physical viewport weights after resolving logical axes. */
+  readonly attachment?: Readonly<Record<'x' | 'y', number>>
+  /** Axes where one translation cannot represent the contour. */
+  readonly deforms?: Partial<Readonly<Record<'x' | 'y', boolean>>>
+  /** Per-axis endpoints before clamping, in viewport CSS pixels at the measured offset. */
+  readonly spans?: Readonly<Partial<Record<'x' | 'y', {
+    readonly start: number
+    readonly end: number
+    /** Lower and upper viewport limits. Negative or positive infinity leaves that end free. */
+    readonly min: number
+    readonly max: number
+    /** Pixels subtracted from each endpoint per CSS pixel of document scroll. */
+    readonly speed: number
+  }>>>
+  readonly writingMode?: string
+  readonly direction?: string
   readonly bounds: Readonly<{ left: number; top: number; width: number; height: number }>
 } & (
     | {
@@ -132,6 +156,8 @@ export interface LandscapePlugin {
 
 /** Optional presentation target, ordered phase extensions and frame observer. */
 export interface LandscapeOptions {
+  /** Reproject a dedicated fixed viewport canvas against document scroll. Off by default. */
+  scrollTimeline?: boolean
   /** Supply a dedicated canvas for an isolated scene. */
   canvas?: HTMLCanvasElement
   plugins?: readonly LandscapePlugin[]

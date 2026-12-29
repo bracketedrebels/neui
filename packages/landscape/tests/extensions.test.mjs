@@ -1,3 +1,4 @@
+import { discretize } from '../src/discretize.js'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { delay, map } from 'rxjs'
@@ -40,7 +41,7 @@ test('non-round corners bypass circular box shortcut', () => {
   const build = (type) => borderPath(100, 80, Array(4).fill('16px'), Array(4).fill(2), Array(4).fill(type))
   assert.ok(build('round').box)
   assert.equal(build('bevel').box, undefined)
-  assert.notEqual(build('superellipse(2)').d, build('bevel').d)
+  assert.notEqual(build('superellipse(2)').length, build('bevel').length)
 })
 test('only enabled modules contribute CSS, runtime imports and prefixed markers', () => {
   const files = registry([gap('second'), stickyGeometry()])
@@ -63,6 +64,6 @@ test('round and computed superellipse(1) share the analytic ring and cached segm
   const serialized = compile('superellipse(1)')
   assert.ok(serialized.box)
   assert.deepEqual(serialized.box, ring.box)
-  assert.equal(serialized.localSegments, ring.localSegments)
+  assert.equal(discretize(serialized).localSegments, discretize(ring).localSegments)
   assert.equal(compile('superellipse(2)').box, undefined)
 })

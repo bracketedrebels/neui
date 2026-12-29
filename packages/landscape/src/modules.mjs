@@ -2,11 +2,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { URL, fileURLToPath } from 'node:url'
 import postcss from 'postcss'
-import { defaults } from './policy.mjs'
+import { attachments, defaults } from './policy.mjs'
 
 /** Compile CSS once for both the editor and the per-frame property snapshot. */
 export function registry(plugins) {
-  const seen = new Set(['ls', ...Object.keys(defaults).map((key) => '--ls-' + key)])
+  const seen = new Set(['ls', ...[...attachments, ...Object.keys(defaults)].map((key) => '--ls-' + key)])
   const claim = (key) => {
     if (seen.has(key)) throw Error('Conflicting Landscape declaration ' + key)
     seen.add(key)

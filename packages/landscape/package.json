@@ -69,6 +69,7 @@
   "dependencies": {
     "harfbuzzjs": "1.6.4",
     "postcss": "8.5.33",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "svgpath": "2.7.3"
   }
 }

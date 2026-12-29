@@ -1,6 +1,6 @@
 # Draft-07 schemas and data inference
 
-From the application directory, run `npx @neui-tools/cli add json-schema`. This adds runtime dependencies without editing configuration files.
+From the application directory, run `npx neuicli add json-schema`. This adds runtime dependencies without editing configuration files.
 
 Describe a schema with `Draft7Schema` and infer its data type with `Satisfies`. Type-only imports add no runtime code. The same entry point exports `traversal` for selecting branches and generating initial values.
 
@@ -21,6 +21,53 @@ type Account = Satisfies<typeof account>
 ```
 
 Keep the schema literal with `as const satisfies Draft7Schema` so inference can use the actual property names, required keys, and literal values. A `default` preserves the optionality specified by `required`.
+
+## Normalize a Draft-07 schema
+
+Use `normalize` to turn a valid `GeneralDraft7Schema` into a `Draft7Schema` for traversal. Each alternative carries the constraints for one type.
+
+```ts
+const input: GeneralDraft7Schema = {
+  type: ['number', 'string'],
+  minimum: 0,
+  minLength: 5,
+}
+
+const prepare = normalize(everything)
+const schema = prepare(input)
+// { oneOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 5 }] }
+```
+
+Build the pipeline once and call it with either a general or a discriminated schema. Every call starts with discrimination, then runs the chosen steps from left to right. Use `normalize()` for discrimination alone. For a list assembled at runtime, spread the steps into the call with `normalize(...steps)`.
+
+Use `everything` to run all built-in steps once in dependency order. It converts singleton enums to constants, simplifies boolean operands, unwraps single alternatives, resolves known conditions and merges compatible intersections. It then lifts common object constraints, projects the discriminator enum and collects constant choices. Call `everything(schema)` directly when the input is already a `Draft7Schema`.
+
+A `Normalizer` takes a `Draft7Schema` and returns a `Draft7Schema`. Use `compose` to group steps for an already discriminated schema. Each custom step receives the whole document once. The built-in steps visit nested schemas before their parents. A fixed sequence of steps retains the return type of the last step. A dynamic list returns `Draft7Schema`.
+
+With a single declared type, normalization drops inapplicable keywords. For example, `{ type: 'number', minimum: 0, minLength: 5 }` becomes `{ type: 'number', minimum: 0 }`. When both `number` and `integer` are present, the number branch covers both so a whole number matches only once.
+
+Without `type`, a type-specific constraint leaves other JSON types valid. For `{ minimum: 0 }`, the number branch carries the bound and the other five types have unrestricted branches. Schemas with only common keywords keep their structure.
+
+Shared constraints and annotations stay on the parent. If the parent already has `oneOf`, the type alternatives use `anyOf`. When both are occupied, a new `oneOf` group joins the existing constraints in `allOf`.
+
+Normalization visits Draft-07 subschemas recursively and preserves instance data and extension payloads. Local JSON Pointers follow moved targets. If an inactive keyword contains a referenced subschema, the target moves to `definitions`. References to other documents stay intact. Validate untrusted input against the Draft-07 meta-schema before normalizing it.
+
+### Choose the steps
+
+Import each step from its own `normalizers/<name>` entry or use the named exports at the package root.
+
+- `singletonEnumToConst` turns `enum: ['card']` into `const: 'card'`. Run it before `hoistEnum` to recognize singleton enums as tags.
+- `hoistCommonProperties` promotes identical properties and common required names from object alternatives. Closed branches keep local property declarations so they continue to accept those names.
+- `hoistEnum` adds an enum to the shared required tag of object alternatives in `oneOf`. Each branch keeps its constant and other constraints. A closed parent must already declare the tag.
+- `constantsToEnum` turns `oneOf: [{ const: 'red' }, { const: 'blue' }]` into `enum: ['red', 'blue']`. Duplicate values, labeled choices and additional branch constraints keep their original alternatives.
+- `simplifyBooleans` removes neutral operands and evaluates boolean combinations. For instance, `oneOf: [true, { type: 'string' }]` becomes `{ not: { type: 'string' } }`.
+- `mergeAllOf` combines simple constraints such as required keys, disjoint properties and compatible bounds. It keeps complex alternatives and intersections that would change the scope of `additionalProperties` or `additionalItems`.
+- `unwrapOneOf` and `unwrapAnyOf` remove a single alternative wrapper. Sibling constraints still apply. When two constraints cannot share a keyword, they remain separate in `allOf`.
+- `simplifyIf` chooses a statically known branch, including boolean conditions, an empty schema and a type test decided by the parent's type. It also checks whether a parent constant or enumeration determines a value test, including tests on object properties. It keeps conditions whose outcome depends on an optional field being present.
+
+For a smaller pipeline, use `normalize(singletonEnumToConst, hoistEnum)`. To add a custom step after all built-ins, use `normalize(everything, customStep)`.
+
+The simplifiers retain wrappers when local references point into them. Each step runs once. Place a step later in the list if it needs the output of another step.
 
 ## Authoring schemas
 

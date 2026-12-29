@@ -1,15 +1,36 @@
 /** A Draft-07 schema with type-specific keywords gated by an explicit type. */
-export type Draft7Schema = boolean | (CommonKeywords & (
+export type Draft7Schema = boolean | (CommonKeywords<Strict> & (
   | ({ readonly type?: never } & Forbidden<SpecificKeywords>)
   | SingleTypeSchema
   | MultipleTypeSchema
 ))
 
+/** A Draft-07 schema before type-specific keywords are grouped by their applicable types. */
+export type GeneralDraft7Schema = boolean | (
+  CommonKeywords<General>
+  & NumberKeywords
+  & StringKeywords
+  & ArrayKeywords<General>
+  & ObjectKeywords<General>
+  & { readonly type?: TypeName | readonly TypeName[] }
+)
+
+/** All primitive JSON types. Number includes integers. */
+export const jsonTypes = ['null', 'boolean', 'number', 'string', 'array', 'object'] as const
+
 /** Narrows the items keyword to positional schemas. */
-export const isTuple = (items: Draft7Schema | readonly Draft7Schema[] | undefined): items is readonly Draft7Schema[] =>
+export const isTuple = <S>(items: S | readonly S[] | undefined): items is readonly S[] =>
   Array.isArray(items)
 
-type JSONValue =
+/** Checks a JSON value against one or more Draft-07 primitive types. */
+export function matchesType(type: TypeName | readonly TypeName[], value: JSONValue) {
+  const types = typeof type === 'string' ? [type] : type
+  const kind = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
+  return types.some(name => name === kind || (name === 'integer' && typeof value === 'number' && Number.isInteger(value)))
+}
+
+/** A JSON instance value, including nested arrays and objects. */
+export type JSONValue =
   | null
   | boolean
   | number
@@ -19,9 +40,21 @@ type JSONValue =
 
 type TypeName = 'null' | 'boolean' | 'integer' | 'number' | 'string' | 'array' | 'object'
 type NonEmpty<T> = readonly [T, ...T[]]
-type SchemaMap = { readonly [key: string]: Draft7Schema }
+// Indirect child types keep recursive keyword groups out of the mapped type's key calculation.
+interface Strict {
+  readonly schema: Draft7Schema
+  readonly strict: true
+}
+interface General {
+  readonly schema: GeneralDraft7Schema
+  readonly strict: false
+}
+type Family = { readonly schema: unknown; readonly strict: boolean }
 
-interface CommonKeywords {
+type SchemaMap<S> = { readonly [key: string]: S }
+type List<T, S extends Family> = S['strict'] extends true ? NonEmpty<T> : readonly T[]
+
+interface CommonKeywords<S extends Family> {
   readonly $id?: string
   readonly $schema?: string
   readonly $ref?: string
@@ -33,16 +66,16 @@ interface CommonKeywords {
   readonly readOnly?: boolean
   readonly writeOnly?: boolean
   readonly format?: string
-  readonly definitions?: SchemaMap
+  readonly definitions?: SchemaMap<S['schema']>
   readonly const?: JSONValue
-  readonly enum?: NonEmpty<JSONValue>
-  readonly allOf?: NonEmpty<Draft7Schema>
-  readonly anyOf?: NonEmpty<Draft7Schema>
-  readonly oneOf?: NonEmpty<Draft7Schema>
-  readonly not?: Draft7Schema
-  readonly if?: Draft7Schema
-  readonly then?: Draft7Schema
-  readonly else?: Draft7Schema
+  readonly enum?: List<JSONValue, S>
+  readonly allOf?: List<S['schema'], S>
+  readonly anyOf?: List<S['schema'], S>
+  readonly oneOf?: List<S['schema'], S>
+  readonly not?: S['schema']
+  readonly if?: S['schema']
+  readonly then?: S['schema']
+  readonly else?: S['schema']
 }
 
 interface NumberKeywords {
@@ -61,34 +94,34 @@ interface StringKeywords {
   readonly contentEncoding?: string
 }
 
-interface ArrayKeywords {
-  readonly items?: Draft7Schema | NonEmpty<Draft7Schema>
-  readonly additionalItems?: Draft7Schema
+interface ArrayKeywords<S extends Family> {
+  readonly items?: S['schema'] | List<S['schema'], S>
+  readonly additionalItems?: S['schema']
   readonly maxItems?: number
   readonly minItems?: number
   readonly uniqueItems?: boolean
-  readonly contains?: Draft7Schema
+  readonly contains?: S['schema']
 }
 
-interface ObjectKeywords {
+interface ObjectKeywords<S extends Family> {
   readonly maxProperties?: number
   readonly minProperties?: number
   readonly required?: readonly string[]
-  readonly properties?: SchemaMap
-  readonly patternProperties?: SchemaMap
-  readonly additionalProperties?: Draft7Schema
-  readonly dependencies?: { readonly [key: string]: Draft7Schema | readonly string[] }
-  readonly propertyNames?: Draft7Schema
+  readonly properties?: SchemaMap<S['schema']>
+  readonly patternProperties?: SchemaMap<S['schema']>
+  readonly additionalProperties?: S['schema']
+  readonly dependencies?: { readonly [key: string]: S['schema'] | readonly string[] }
+  readonly propertyNames?: S['schema']
 }
 
-type SpecificKeywords = NumberKeywords & StringKeywords & ArrayKeywords & ObjectKeywords
+type SpecificKeywords = NumberKeywords & StringKeywords & ArrayKeywords<Strict> & ObjectKeywords<Strict>
 type Forbidden<T> = { readonly [K in keyof T]?: never }
 
 type KeywordsFor<T> =
   T extends 'integer' | 'number' ? NumberKeywords :
   T extends 'string' ? StringKeywords :
-  T extends 'array' ? ArrayKeywords :
-  T extends 'object' ? ObjectKeywords :
+  T extends 'array' ? ArrayKeywords<Strict> :
+  T extends 'object' ? ObjectKeywords<Strict> :
   Record<never, never>
 
 type SingleTypeSchema = {

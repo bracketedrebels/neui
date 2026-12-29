@@ -105,8 +105,8 @@ export function sources(items, field) {
       intervals(g, lamp, (j, s, weight, path) => {
         const [a, b, u, v, d, k] = g.segments[j],
           t = (s - k) / d
-        const x = a + u * t,
-          y = b + v * t,
+        const x = a + u * t + (lamp.shift?.x ?? 0),
+          y = b + v * t + (lamp.shift?.y ?? 0),
           nx = -v / d,
           ny = u / d
         const width = widthAt(g, s)

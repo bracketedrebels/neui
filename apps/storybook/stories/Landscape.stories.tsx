@@ -1,3 +1,4 @@
+import { Attachment } from './landscape/Attachment'
 import { Pipeline } from './landscape/Pipeline'
 import { Benchmark } from './landscape/Benchmark'
 import { GapDemo } from './landscape/GapDemo'
@@ -42,8 +43,15 @@ export const Merge = demo('merge')
 /** Isolated moving and deforming contours with two orbiting lamps each. */
 export const MotionBenchmark = { name: 'Motion benchmark', render: () => <Benchmark /> }
 
-/** Inspect the four frame phases and solver cache. */
+/** Inspect the five frame phases and solver cache. */
 export const FramePipeline = { name: 'Frame pipeline', render: () => <Pipeline /> }
+
+/** Compare the sticky geometry plugin with world, viewport and mixed attachment. */
+export const StickyGeometry = {
+  name: 'Sticky geometry and reference frames',
+  parameters: { layout: 'fullscreen' },
+  render: () => <Attachment />,
+}
 
 function demo(example: Example): StoryObj<typeof LandscapeExample> {
   return {

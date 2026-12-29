@@ -79,6 +79,7 @@ uniform ivec2 run;
 uniform vec4 grid;
 uniform vec2 extent,texels;
 uniform vec4 lamp,lightColor;
+uniform vec2 lampShift;
 uniform float softness;
 uniform int lampIndex;
 out vec4 emitter,axis,flux,params;
@@ -106,7 +107,7 @@ void main(){
  int i=2*segment;
  vec4 line=coefficient(i),arc=coefficient(i+1);
  vec2 tangent=line.zw/arc.x,normal=vec2(-tangent.y,tangent.x);
- vec2 center=line.xy+tangent*(s-arc.y);
+ vec2 center=line.xy+tangent*(s-arc.y)+lampShift;
  vec4 cfg=texelFetch(meta,ivec2(7,item),0);
  vec4 support=texelFetch(meta,ivec2(2,item),0);
  float offset=lamp.w;

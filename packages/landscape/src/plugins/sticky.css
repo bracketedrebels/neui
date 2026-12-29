@@ -6,3 +6,33 @@
 @utility ls-sticky-bottom-* { --ls-sticky-bottom: --value([length], [*]) }
 @utility ls-sticky-strength-* { --ls-sticky-strength: --value([number], [*]) }
 @utility ls-sticky-off { --ls-sticky-strength: 0 }
+@property --ls-sticky-block-start { syntax: "<length> | auto | unset-side"; initial-value: unset-side; inherits: false }
+@property --ls-sticky-block-end { syntax: "<length> | auto | unset-side"; initial-value: unset-side; inherits: false }
+@property --ls-sticky-inline-start { syntax: "<length> | auto | unset-side"; initial-value: unset-side; inherits: false }
+@property --ls-sticky-inline-end { syntax: "<length> | auto | unset-side"; initial-value: unset-side; inherits: false }
+@utility ls-sticky-block-start-* {
+  --ls-sticky-block-start: --value([length], [*], "auto");
+}
+@utility ls-sticky-block-end-* {
+  --ls-sticky-block-end: --value([length], [*], "auto");
+}
+@utility ls-sticky-inline-start-* {
+  --ls-sticky-inline-start: --value([length], [*], "auto");
+}
+@utility ls-sticky-inline-end-* {
+  --ls-sticky-inline-end: --value([length], [*], "auto");
+}
+@utility ls-sticky-block-* {
+  --ls-sticky-block-start: --value([length], [*], "auto");
+  --ls-sticky-block-end: --value([length], [*], "auto");
+}
+@utility ls-sticky-inline-* {
+  --ls-sticky-inline-start: --value([length], [*], "auto");
+  --ls-sticky-inline-end: --value([length], [*], "auto");
+}
+@utility ls-sticky-inset-* {
+  --ls-sticky-block-start: --value([length], [*], "auto");
+  --ls-sticky-block-end: --value([length], [*], "auto");
+  --ls-sticky-inline-start: --value([length], [*], "auto");
+  --ls-sticky-inline-end: --value([length], [*], "auto");
+}

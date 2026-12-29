@@ -72,11 +72,12 @@ export function frameLoop({
   const measured = phase(plugins, 'afterMeasure', exposeSupports, applySupports)
   const solved = phase(plugins, 'afterSolve', exposeFields, applyFields)
   let dirty = false
-  const frame = timer(0, scheduler).pipe(
-    tap(() => {
-      dirty = false
+  let immediate = false
+  const frame = defer(() => immediate ? of(true) : timer(0, scheduler)).pipe(
+    mergeMap((tick) => {
+      dirty = immediate = false
+      return measure(before, tick === true)
     }),
-    mergeMap(() => measure(before)),
     ...measured,
     mergeMap(solve),
     ...solved,
@@ -86,7 +87,6 @@ export function frameLoop({
       for (const plugin of after) plugin.afterRender(result.presentation)
       report(result.diagnostics)
     }),
-    takeUntil(cancel),
     catchError((error) => {
       failed(error)
       return EMPTY
@@ -97,11 +97,17 @@ export function frameLoop({
       tap(() => {
         dirty = true
       }),
-      exhaustMap(() => frame.pipe(repeat({ delay: () => (dirty || moving() ? of(0) : EMPTY) }))),
+      exhaustMap(() => frame.pipe(repeat({ delay: () => (dirty || moving() ? of(0) : EMPTY) }), takeUntil(cancel))),
     )
     .subscribe()
   return {
     invalidate: () => requests.next(),
+    // A structural commit invalidates the old geometry, including any pending solve.
+    remeasure() {
+      cancel.next()
+      immediate = true
+      requests.next()
+    },
     cancel() {
       dirty = false
       cancel.next()

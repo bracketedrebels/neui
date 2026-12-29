@@ -11,7 +11,7 @@ const write = (name, body) => writeFile(join(root, name), body)
 try {
   await mkdir(dest, { recursive: true })
   execFileSync('tar', ['-xzf', resolve(process.argv[2]), '--strip-components=1', '-C', dest])
-  for (const name of ['vite', 'tailwindcss', '@tailwindcss', 'postcss', 'harfbuzzjs', 'rxjs'])
+  for (const name of ['vite', 'tailwindcss', '@tailwindcss', 'postcss', 'harfbuzzjs', 'rxjs', 'svgpath'])
     await symlink(join(deps, name), join(root, 'node_modules', name))
   await write('package.json', '{"type":"module","private":true}')
   await write('accent.css', `
@@ -39,11 +39,11 @@ try {
   )
   await write(
     'index.html',
-    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:accent tw:ls-sticky tw:ls-sticky-top-[12px] tw:ls-gap tw:ls-gap-mode-cut tw:ls-gap-at-[15%] tw:ls-gap-len-[20%] tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4 tw:ls-lamp-1-span-full tw:ls-lamp-2-span-[25%_50%] tw:ls-lamp-1-r-[118px] tw:ls-lamp-2-offset-(--shift)">Example</div>',
+    '<link rel="stylesheet" href="./style.css"><div class="tw:ls tw:accent tw:ls-sticky tw:ls-sticky-top-[12px] tw:ls-sticky-block-[16px] tw:ls-sticky-inline-end-auto tw:ls-sticky-strength-[1.5] tw:ls-attachment-viewport tw:ls-lamp-1-attachment-block-[0.5] tw:ls-gap tw:ls-gap-mode-cut tw:ls-gap-at-[15%] tw:ls-gap-len-[20%] tw:ls-end-scope-path tw:ls-end-scope-stroke tw:ls-elevation-vm4 tw:ls-lamp-1-span-full tw:ls-lamp-2-span-[25%_50%] tw:ls-lamp-1-r-[118px] tw:ls-lamp-2-offset-(--shift)">Example</div>',
   )
   await write(
     'types.mts',
-    "import {mountLandscape} from '@neui-tools/landscape';import {gap,stickyGeometry,neuiLandscape} from '@neui-tools/landscape/vite';neuiLandscape({auto:false,plugins:[gap(),stickyGeometry()],stylesheet:'generated.css'});mountLandscape(document.body,{onFrame:f=>console.log(f.renderer)}).dispose()",
+    "import {mountLandscape} from '@neui-tools/landscape';import {gap,stickyGeometry,neuiLandscape} from '@neui-tools/landscape/vite';neuiLandscape({auto:false,plugins:[gap(),stickyGeometry()],stylesheet:'generated.css'});mountLandscape(document.body,{scrollTimeline:true,onFrame:f=>console.log(f.renderer)}).dispose()",
   )
   execFileSync(
     join(deps, '.bin/tsc'),
@@ -73,6 +73,12 @@ try {
     assert.match(await readFile(join(root,'generated.css'),'utf8'), /@utility accent/)
     assert.match(css, /--ls-gap-mode:\s*cut/)
     assert.match(css, /--ls-sticky-top:\s*12px/)
+    assert.match(css, /--ls-sticky-block-start:\s*16px/)
+    assert.match(css, /--ls-sticky-block-end:\s*16px/)
+    assert.match(css, /--ls-sticky-inline-end:\s*auto/)
+    assert.match(css, /--ls-sticky-strength:\s*1\.5/)
+    assert.match(css, /--ls-attachment:\s*1/)
+    assert.match(css, /--ls-lamp-1-attachment-block:\s*0?\.5/)
     assert.match(css, /--ls-gap-at:\s*15%/)
     assert.match(css, /--ls-gap-len:\s*20%/)
     const scripts = await Promise.all(files.filter(f => f.endsWith('.js')).map(f => readFile(join(assets, f), 'utf8')))

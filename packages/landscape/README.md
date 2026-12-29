@@ -1,12 +1,14 @@
-# @neui-tools/landscape
+# Contour relief and lighting
+
+[Explore the interactive guide](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs).
 
 Run in your Vite application directory with Tailwind CSS 4 configured.
 
 ```sh
-npx neuicli add landscape
+npm install @neui-tools/landscape@^4
 ```
 
-The CLI installs the dependency, registers `neuiLandscape()` and imports `@neui-tools/landscape/tailwind.css` in your Tailwind stylesheet. Add the markup and CSS yourself. [Explore the interactive guide](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs).
+Register `neuiLandscape()` from `@neui-tools/landscape/vite` in the Vite plugins array. Import `@neui-tools/landscape/tailwind.css` after Tailwind in the application stylesheet. For Sticky or Gap, configure the same Vite instance as shown under **CSS and runtime modules**. The first example uses a transparent border as a guide.
 
 ```html
 <button class="ls action">Continue</button>
@@ -64,7 +66,9 @@ Import the mount function and the `LandscapePlugin` type from the public entry p
 
 In the pipeline example, move **Geometry inset** to shorten the rectangle without resizing the DOM element. Only `afterMeasure` and `afterSolve` may emit asynchronously. Each receives one scene and completion. The first result wins. Empty completion or an error drops that attempt and reports a console error. An operator that never emits blocks subsequent frames until cancellation. Use a timeout for external work. Disposal and canvas replacement unsubscribe pending work. A promise already started may still finish.
 
-During translation, local segment lengths and gap boundaries stay reusable. Resizing a border reuses sampled corners with unchanged radii. Editing one SVG subpath preserves samples for unchanged subpaths with the same starting coordinates. The GPU can reuse a distance atlas when every tile keeps its size, clipping, packing and subpixel alignment. Moving lights and changes in overlap still use current screen coordinates.
+Measurement keeps lines, quadratic and cubic Béziers, elliptical arcs and CSS corner profiles in analytic form. Each span retains its origin, such as a side, quadrant, SVG command or glyph. `afterMeasure` receives the original path length in CSS pixels before masks and cuts. Curved lengths use numerical integration where needed and can differ slightly from the old chord sums.
+
+The solver requests an adaptive polyline only when needed. Its distance field, masks and lamps use the same chord distances. Translating a shape reuses its local mesh. Resizing a border reuses unchanged corners. Editing a path reuses unchanged local commands with the same starting points and controls. Scaling or shearing a path remeasures the transformed curves. The GPU can reuse a distance atlas when every tile keeps its size, clipping, packing and subpixel alignment. Moving lights and changes in overlap still use current screen coordinates.
 
 WebGPU and WebGL 2 can also index small scenes by screen region. For two to eight atlas-backed contours, the renderer uses the index when it can skip at least half the contour checks across the grid. Dense small scenes keep the direct loop. This works automatically without extra markup or configuration.
 
@@ -97,7 +101,7 @@ Test after the service worker takes control. Load a scene online, switch to offl
 
 [Open the motion benchmark](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--motion-benchmark&viewMode=story) in a separate view to isolate it from the other scenes. Choose 32 to 1,024 moving contours. Each carries two dim lamps spanning 20–70% of its path. Five switches isolate different workloads.
 
-- **Travel** moves the figures. A translation changes the field and the positions in the distance atlas. SVG contours reuse local samples across transforms until the effective path data changes.
+- **Travel** moves the figures. A translation changes the field and the positions in the distance atlas. SVG contours reuse their local curves and only translations can reuse the same projected mesh without remeasurement.
 - **Shape** stretches and compresses the contours around their centres.
 - **Elevation** changes the height or depth of each figure.
 - **Orbit** moves the lamps along the contours.
@@ -154,12 +158,6 @@ neuiLandscape({
 @import "@neui-tools/landscape/tailwind.css";
 ```
 
-`ls-sticky` clamps a rectangle in viewport CSS pixels. Top and bottom default to zero. Set `--ls-sticky-strength` from 0 to 1 to interpolate, or use `ls-sticky-off`. The plugin only adjusts relief. The application owns the sticky controls and their layout.
-
-```html
-<section class="ls ls-sticky ls-sticky-top-[40px] ls-sticky-bottom-[12px]"></section>
-```
-
 ```html
 <div class="ls ls-gap ls-gap-at-[10%] ls-gap-len-[10%]
                ls-gap-2 ls-gap-2-at-[40%] ls-gap-2-len-[10%]
@@ -169,6 +167,69 @@ neuiLandscape({
 With plain CSS, keep the marker classes and set `--ls-gap-at` and `--ls-gap-len` on the support. Both default to `0%`, accept percentages from 0 to 100 and support native transitions such as `transition: --ls-gap-len 200ms ease`. A zero length leaves the support intact.
 
 **Interval** uses the default `mask` mode. A point light disappears inside the masked part. **Cut** (`ls-gap-mode-cut` or `--ls-gap-mode: cut`) removes that distance from the lamp timeline. Three disjoint 10% cuts leave a 70% route. All inputs refer to the original length. Overlaps merge, closed loops wrap and open paths clip. Use `--ls-end-scope: stroke` for exposed tips.
+
+### Sticky geometry
+
+[Open Sticky geometry and reference frames](https://bracketedrebels.github.io/neui/iframe.html?id=utilities-landscape--sticky-geometry&viewMode=story). Select **Sticky**, expand all 144 rows, then reverse direction as each edge pins and releases. **Control** disables timeline compensation. **Mixed** uses independent canvases for three groups.
+
+The package includes `stickyGeometry()`. Register it once in the Vite plugin list above. The `ls-sticky` marker constrains the relief of a rectangle before contour sampling. The application owns the header, footer, content clipping and native sticky layout. Keep the section in normal document flow.
+
+For a dedicated viewport overlay, set `auto: false` in `neuiLandscape({ ... })` and mount after the markup exists.
+
+```html
+<section id="projects" class="ls ls-sticky ls-sticky-block-[12px] ls-width-[4px]">
+  <header>Projects</header>
+  <!-- Insert enough rows here to scroll the document. -->
+  <footer>Selection</footer>
+</section>
+<canvas id="relief" aria-hidden="true"></canvas>
+```
+
+```css
+#projects { border-radius: 24px; padding-inline: 24px; }
+#projects header, #projects footer { position: sticky; background: Canvas; padding-block: 16px; }
+#projects header { top: 12px; box-shadow: 0 -12px Canvas; }
+#projects footer { bottom: 12px; box-shadow: 0 12px Canvas; }
+#relief { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+```
+
+```ts
+import { mountLandscape } from '@neui-tools/landscape'
+
+const scene = mountLandscape(document.getElementById('projects')!, {
+  canvas: document.querySelector<HTMLCanvasElement>('#relief')!,
+  scrollTimeline: true,
+})
+// Call scene.dispose() when the section unmounts.
+```
+
+| Utilities on the marked rectangle | Effect |
+| --- | --- |
+| `ls-sticky` | Clamp top and bottom at zero. Physical insets accept lengths, e.g. `ls-sticky-top-[40px]` and `ls-sticky-bottom-[12px]`. |
+| `ls-sticky-block-[12px]` | Constrain both block ends. Use `ls-sticky-inline-[8px]` for the inline axis or `ls-sticky-inset-[16px]` for all sides. |
+| `ls-sticky-block-start-[12px]` | Constrain only block start. Logical sides follow writing mode and direction. Any logical setting replaces the physical defaults. Unspecified or auto sides remain free. |
+| `ls-sticky-inline-start-[8px] ls-sticky-inline-end-auto` | Pin the leading inline edge and leave the trailing one free. |
+| `ls-sticky-strength-[0.5]` | Apply half the correction. A 20 px overrun leaves 10 px beyond the limit. The default is 1, `ls-sticky-off` gives zero and 1.5 overshoots by 10 px. |
+
+For plain CSS use the same markers with `--ls-sticky-block-start`, `--ls-sticky-block-end`, `--ls-sticky-inline-start`, `--ls-sticky-inline-end` and `--ls-sticky-strength`. With one rectangle, one scrolling axis, strength 1 and lamps following the contour, both ends track the same browser timeline. Resize reprojects the submitted image until the next exact draw. Corners and lighting can stretch briefly. Changes to mobile browser controls can precede a resize notification.
+
+### Reference frames and attachment
+
+`scrollTimeline` defaults to false. Enable it on a fixed viewport canvas to sample signed document scroll in `frame.reference.measured` before plugins run. Geometry plugins receive viewport bounds after attachment. Use normal document-flow hosts to avoid applying native sticky or fixed offsets twice. Reserve transform, transform-origin, translate and scale on the canvas for presentation.
+
+| Class | Motion for 100 px of positive scroll on the selected axis |
+| --- | --- |
+| `ls-attachment-world` | −100 px, the default |
+| `ls-attachment-block-[0.5]` | −50 px |
+| `ls-attachment-viewport` | 0 px |
+| `ls-attachment-inline-[-1]` | −200 px |
+| `ls-attachment-[1.5]` | +50 px |
+
+Use numeric `--ls-attachment` with optional `-block` and `-inline` overrides. Both lamps inherit contour motion unless overridden, e.g. `ls-lamp-1-attachment-viewport` or `ls-lamp-2-attachment-block-[0.5]`. Detached lamps shift emission samples by the difference in weights times the measured scroll offset and omit the original filament.
+
+A plugin can declare `shape.spans.x` or `shape.spans.y`. Subtract `speed` times the signed scroll delta from each measured endpoint (`start`, `end`) and clamp to `min` and `max`. The upper limit follows the viewport end on resize. Use negative or positive infinity for a free side. Replace or remove the span if a later plugin changes that geometry.
+
+The browser compensates a shared translation per axis. Different motion on one canvas requires redraws and may lag scrolling. Separate fixed canvases support independent groups at the cost of separate lighting and buffers. Structural changes to direct children of tracked hosts trigger remeasurement. Pending solves, new pixels outside the buffer and unsupported timelines still depend on redraws. Nested scroll containers are outside this mode.
 
 ### Writing a module
 
@@ -211,7 +272,7 @@ Rectangles expose clockwise corners starting at top left, each with X and Y radi
 
 ## Build policy
 
-Use Vite 7.2+ or 8. The plugin also works without Tailwind when using plain CSS properties. For a prefixed or restricted build, replace the CLI stylesheet import with the block below and point Vite at the file containing that block.
+Use Vite 7.2+ or 8. The plugin also works without Tailwind when using plain CSS properties. For a prefixed or restricted build, replace the default stylesheet import with the block below and point Vite at the file containing that block.
 
 ```js
 import { neuiLandscape } from '@neui-tools/landscape/vite'
@@ -286,4 +347,4 @@ For inward light, raise `out` on lamp 1 and `in` on lamp 2 while the filaments s
 
 ## Limits
 
-Text uses one line of direct text, the bundled Ubuntu Sans Thin face and HarfBuzz, loaded on demand. Set the element to `font: 100 48px/1.2 'Ubuntu Sans'` and `color: transparent` for alignment and native selection. Arbitrary system fonts, nested rich text and complex DOM transforms are unsupported. SVG contours are sampled, with a limit of 18,000 local length units per subpath. WebGL 2 with floating-point render targets provides the full effect. The Canvas 2D fallback has simpler lighting. Zone workers use inline workers with a synchronous fallback. See NOTICE.txt for third-party licences.
+Text uses one line of direct text, the bundled Ubuntu Sans Thin face and HarfBuzz, loaded on demand. Set the element to `font: 100 48px/1.2 'Ubuntu Sans'` and `color: transparent` for alignment and native selection. Arbitrary system fonts, nested rich text and complex DOM transforms are unsupported. SVG subpaths longer than 18,000 local units are skipped before scaling. WebGL 2 with floating-point render targets provides the full effect. The Canvas 2D fallback has simpler lighting. Zone workers use inline workers with a synchronous fallback. See NOTICE.txt for third-party licences.

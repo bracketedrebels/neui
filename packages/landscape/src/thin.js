@@ -1,3 +1,20 @@
+/** Trace each glyph independently and preserve isolated dots. */
+export function centerline(groups) {
+  document.body.append(helper)
+  try {
+    return groups.map(({ path, glyph }) => {
+      const dots = new Set()
+      const lines = traceGlyph(path).map((line, i) => {
+        if (line.isolated) dots.add(i)
+        return describeLine(line)
+      })
+      return { glyph, path: lines.join(' '), dots }
+    })
+  } finally {
+    helper.remove()
+  }
+}
+
 const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path')
 const helper = document.createElementNS(probe.namespaceURI, 'svg')
 helper.setAttribute('width', '0')
@@ -28,7 +45,7 @@ function traceGlyph(d) {
     }
   const dirs = [-w, 1 - w, 1, 1 + w, w, w - 1, -1, -1 - w]
   // Zhang-Suen parallel thinning. Two complementary passes preserve connectivity.
-  for (let change = true; change;) {
+  for (let change = true; change; ) {
     change = false
     for (let pass = 0; pass < 2; pass++) {
       const remove = []
@@ -125,23 +142,10 @@ function traceGlyph(d) {
   }
   return lines.sort((a, b) => b.length - a.length)
 }
-export function centerline(groups, dots) {
-  document.body.append(helper)
-  let strokes
-  try {
-    strokes = groups.flatMap(traceGlyph)
-  } finally {
-    helper.remove()
-  }
+function describeLine(line) {
   const pair = (p) => p.map((x) => +x.toFixed(3)).join(' ')
-  let d = ''
-  for (const line of strokes) {
-    let q = 'M' + pair(line[0])
-    for (let i = 1; i < line.length - 1; i++)
-      q += ' Q' + pair(line[i]) + ' ' + pair(line[i].map((x, j) => (x + line[i + 1][j]) / 2))
-    q += ' L' + pair(line.at(-1))
-    if (line.isolated) dots?.add(q)
-    d += q + ' '
-  }
-  return d.trim()
+  let q = 'M' + pair(line[0])
+  for (let i = 1; i < line.length - 1; i++)
+    q += ' Q' + pair(line[i]) + ' ' + pair(line[i].map((x, j) => (x + line[i + 1][j]) / 2))
+  return q + ' L' + pair(line.at(-1))
 }

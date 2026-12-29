@@ -11,7 +11,7 @@ npx neuicli add icons icons-iconify
 npx neuicli add icon-transition-dissolve icon-transition-shift
 ```
 
-Use these commands from any directory with Node.js 24+ and npm.
+All commands require Node.js 24 or later. Check `node -v` in the same shell as npx. With nvm, run `nvm install 24` once or `nvm use 24` if installed. Run these commands from any directory.
 
 ```sh
 npx neuicli list

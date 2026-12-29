@@ -10,7 +10,7 @@ export function describe(element, read, modules = []) {
     markers.push(mod.marker)
     for (const key of mod.properties) properties[key] = style.getPropertyValue(key).trim()
   }
-  const base = { element, bounds, properties, markers }
+  const base = { element, bounds, properties, markers, writingMode: style.writingMode, direction: style.direction }
   const source = read('source')
   if (source === 'path' || (source === 'auto' && element instanceof SVGPathElement)) {
     const d = style.d?.match(/^path\("(.*)"\)$/)?.[1] || element.getAttribute('d') || ''
