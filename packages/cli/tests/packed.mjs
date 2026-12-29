@@ -41,7 +41,7 @@ try {
   deps.typescript = lock['packages/json-schema-import'].devDependencies.typescript
   write('apps/web/package.json', JSON.stringify({ name: 'web', private: true, type: 'module', devDependencies: deps }))
   write('apps/web/tsconfig.json', '{"files":[],"references":[{"path":"./tsconfig.app.json"}]}')
-  write('apps/web/tsconfig.app.json', '{"compilerOptions":{"module":"ESNext","moduleResolution":"Bundler","skipLibCheck":true},"include":["src"]}')
+  write('apps/web/tsconfig.app.json', '{"compilerOptions":{"module":"ESNext","moduleResolution":"Bundler","types":["vite/client"],"skipLibCheck":true},"include":["src"]}')
   write('apps/web/vite.config.ts', "import {defineConfig} from 'vite'\nimport tw from '@tailwindcss/vite'\nexport default defineConfig({plugins:[tw(),]})")
   write('apps/web/src/app.css', '@import "tailwindcss";\n')
   write('apps/web/src/status.schema.yml', 'oneOf: [{const: draft}, {const: published}]')
