@@ -4,7 +4,7 @@ Import a schema as a normalized literal in TypeScript and as the same object in 
 
 ## Installation
 
-From the Vite application directory, use Node.js 24+, npm, TypeScript 7.1+ and Vite 7.2+ or 8.
+Use Node.js 24+, npm, TypeScript 7.1–7.x and Vite 7.2–7.x or 8.x. Run the command in the application directory containing `package.json`, including when the application belongs to an npm workspace.
 
 ```sh
 npx neuicli add json-schema-import json-schema

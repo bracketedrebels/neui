@@ -9,7 +9,7 @@ Animate a React element as it unmounts using ordinary conditional JSX and Tailwi
 Use React 17–19, Vite 7.2–7.x or 8.x, and Tailwind CSS 4 with the Tailwind Vite integration. Run this command with Node.js 24+ and npm in the Vite application directory containing `package.json`.
 
 ```sh
-npx @neui-tools/cli add leaving
+npx neuicli add leaving
 ```
 
 The CLI adds `@neui-tools/leaving` to `dependencies`, registers `neuiLeaving()` in Vite and imports `@neui-tools/leaving/tailwind.css` after Tailwind in your Tailwind v4 stylesheet. For shared or ambiguous configurations, follow the manual steps printed by the CLI.

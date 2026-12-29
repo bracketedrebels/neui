@@ -1,6 +1,6 @@
 # Install and configure utilities
 
-From a Vite application with a local package.json, using Node.js 24+ and npm:
+Use Node.js 24+ and npm. From the directory containing the application’s `package.json`, choose the command for the utilities you need. No global installation is required.
 
 ```sh
 npx neuicli add i18n
@@ -19,7 +19,7 @@ npx neuicli list
 npx neuicli readme morph
 ```
 
-`list` discovers @neui-tools packages and checks their latest installation metadata. The legacy `@neui-tools/cli` installer is excluded from discovery, completion, `add` and `readme`. Run `add morph` directly to skip the organization lookup. Use `add morph@latest` to update an installed version.
+`list` discovers @neui-tools packages and checks their latest installation metadata. Run `add morph` directly to skip the organization lookup. Use `add morph@latest` to update an installed version.
 
 In a terminal, `readme` formats the npm README at the current width, including headings, code and tables. It prints once without opening a pager or loading images. Set `NO_COLOR=1` for monochrome output. Pipes and files receive the original Markdown.
 

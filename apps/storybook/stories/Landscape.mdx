@@ -7,7 +7,7 @@ import { LandscapeExample, LandscapeShowcase } from './landscape/LandscapeExampl
 
 <h1 className="guide-title">Landscape</h1>
 
-A border, a word or an SVG path can push a surface up or carve a groove into it. Landscape 3 draws light and shadow on a transparent canvas over your DOM. The page supplies the colour underneath.
+A border, a word or an SVG path can push a surface up or carve a groove into it. Landscape 4 draws light and shadow on a transparent canvas over your DOM. The page supplies the colour underneath.
 
 <LandscapeShowcase />
 
@@ -15,13 +15,15 @@ The label below the lettering shows which renderer drew the first frame on this 
 
 ## Installation
 
-Run this command in the application directory.
+Run this command from the application directory with Node.js 24+, npm, Vite 7.2–7.x or 8.x and Tailwind CSS 4.1–4.x.
 
 ```sh
-npm install @neui-tools/landscape@^4
+npx neuicli add landscape
 ```
 
-Register `neuiLandscape()` from `@neui-tools/landscape/vite` in the Vite plugins array. Import `@neui-tools/landscape/tailwind.css` after Tailwind in the application stylesheet. For Sticky or Gap, configure the same Vite instance as shown under **CSS and runtime modules**. The first example uses a transparent border as a guide.
+The CLI adds the dependency, registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind. For shared or ambiguous configurations, follow the printed instructions. If you already have an earlier major version, review the migration notes before running `npx neuicli add landscape@latest`.
+
+For Sticky or Gap, configure the same Vite instance as shown under **CSS and runtime modules**. The first example uses a transparent border as a guide.
 
 ```html
 <button class="ls" style="border: 4px solid transparent; border-radius: 20px; --ls-elevation: 5">

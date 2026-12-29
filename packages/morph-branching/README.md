@@ -1,8 +1,14 @@
 # Schema alternatives and draft snapshots
 
-From the application directory, run `npx @neui-tools/cli add morph morph-branching json-schema`. This adds runtime dependencies without editing configuration files.
+Run from the application directory containing `package.json` with Node.js 24+ and npm.
 
-Install this optional ESM package alongside `@neui-tools/morph`, `@neui-tools/json-schema`, matching versions of React and React DOM (19.x or 18.x from 18.0.1). Import the named exports `branching` and `drafts` from the extension.
+```sh
+npx neuicli add morph morph-branching json-schema
+```
+
+The CLI adds the requested packages to `dependencies` and leaves configuration files unchanged.
+
+Use matching versions of React and React DOM (19.x or 18.x from 18.0.1). Import the named exports `branching` and `drafts` from the extension.
 
 ```tsx
 import create, { module as field } from '@neui-tools/morph'

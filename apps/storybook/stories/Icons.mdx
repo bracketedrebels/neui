@@ -11,11 +11,11 @@ Keep the meaning of a state change in the component. Choose how it moves in the 
 
 <div className="guide-pair">
 
-Run the first command in the application folder. The CLI installs the package, registers the Vite plugin and imports a generated file into the Tailwind v4 stylesheet. The second command adds two optional, independently versioned transitions.
+Run the first command in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4. The CLI installs the package, registers the Vite plugin and imports a generated file into the Tailwind v4 stylesheet. The second command adds two optional, independently versioned transitions.
 
 ```sh
-npx @neui-tools/cli add icons
-npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
+npx neuicli add icons
+npx neuicli add icon-transition-dissolve icon-transition-shift
 ```
 
 </div>
@@ -149,10 +149,10 @@ Host the generated neui-icons directory alongside the application. Allow same-or
 
 ## Local collections and custom SVG
 
-Run these commands in the application folder. Choose only the collections you need.
+Run these commands in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4. The CLI sets up Icons and adds the adapter. Install only the collections you need and register them in Vite.
 
 ```sh
-npx @neui-tools/cli add icons icons-iconify
+npx neuicli add icons icons-iconify
 npm install -D @iconify-json/heroicons @iconify-json/lucide
 ```
 

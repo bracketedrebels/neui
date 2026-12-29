@@ -2,13 +2,15 @@
 
 [Explore the interactive guide](https://bracketedrebels.github.io/neui/?path=/docs/utilities-landscape--docs).
 
-Run in your Vite application directory with Tailwind CSS 4 configured.
+Run this command from the application directory with Node.js 24+, npm, Vite 7.2–7.x or 8.x and Tailwind CSS 4.1–4.x.
 
 ```sh
-npm install @neui-tools/landscape@^4
+npx neuicli add landscape
 ```
 
-Register `neuiLandscape()` from `@neui-tools/landscape/vite` in the Vite plugins array. Import `@neui-tools/landscape/tailwind.css` after Tailwind in the application stylesheet. For Sticky or Gap, configure the same Vite instance as shown under **CSS and runtime modules**. The first example uses a transparent border as a guide.
+The CLI adds the dependency, registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind. For shared or ambiguous configurations, follow the printed instructions. If you already have an earlier major version, review the migration notes before running `npx neuicli add landscape@latest`.
+
+For Sticky or Gap, configure the same Vite instance as shown under **CSS and runtime modules**. The first example uses a transparent border as a guide.
 
 ```html
 <button class="ls action">Continue</button>

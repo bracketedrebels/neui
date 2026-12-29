@@ -1,10 +1,10 @@
 # SVG masks with motion presets
 
 ```sh
-npx @neui-tools/cli add icons
+npx neuicli add icons
 ```
 
-Run in the Vite application directory with Tailwind CSS v4 configured. The installer adds the dependency, registers the plugin, seeds `neui-icons.generated.css` beside package.json and imports it from the Tailwind entry. Follow the printed steps for ambiguous or shared configs. The starter includes menu, close and a default crossfade.
+Run in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4 configured. The installer adds the dependency, registers the plugin, seeds `neui-icons.generated.css` beside package.json and imports it from the Tailwind entry. Follow the printed steps for ambiguous or shared configs. The starter includes menu, close and a default crossfade.
 
 ```html
 <button class="group" aria-label="Toggle menu">
@@ -17,7 +17,7 @@ Run in the Vite application directory with Tailwind CSS v4 configured. The insta
 Keep the existing Tailwind plugin. Replace the starter call in the Vite plugins array. The installer already imports `neuiIcons`. Import `defineIcons`, `definePreset`, `defineTransition` and `crossfade` from the root entry. Install the optional effects separately:
 
 ```sh
-npx @neui-tools/cli add icon-transition-dissolve icon-transition-shift
+npx neuicli add icon-transition-dissolve icon-transition-shift
 ```
 
 ```ts
@@ -76,10 +76,10 @@ Serve the emitted neui-icons directory alongside the application. Revalidate sta
 
 ## Local collections and custom SVG
 
-Run these commands in the application folder. Choose only the collections you need.
+Run these commands in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4. The CLI sets up Icons and adds the adapter. Install only the collections you need and register them in Vite.
 
 ```sh
-npx @neui-tools/cli add icons icons-iconify
+npx neuicli add icons icons-iconify
 npm install -D @iconify-json/heroicons @iconify-json/lucide
 ```
 

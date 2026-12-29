@@ -4,6 +4,9 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 
 | Пакет | Для чего нужен |
 | --- | --- |
+| [neuicli](./packages/cli) | Установка пакетов и просмотр документации из терминала. |
+| [@neui-tools/json-schema](./packages/json-schema) | Типы и обработка схем Draft-07. |
+| [@neui-tools/json-schema-import](./packages/json-schema-import) | Импорт YAML-схем в Vite и TypeScript. |
 | [@neui-tools/morph](./packages/morph) | Управляемые React-формы по JSON Schema. [Пример в Storybook](https://bracketedrebels.github.io/neui/?path=/docs/utilities-morph--docs) |
 | [@neui-tools/morph-branching](./packages/morph-branching) | Опциональные модули для выбора веток схемы и восстановления черновиков. |
 | [@neui-tools/icons](./packages/icons) | SVG-маски, пресеты переходов и автодополнение Tailwind. [Примеры Icons](https://bracketedrebels.github.io/neui/?path=/docs/utilities-icons--docs) |
@@ -19,10 +22,12 @@ NEUI — набор небольших UI-утилит. Каждая устан�
 
 ## Установка в приложение
 
-В каталоге Vite-приложения с `package.json` запустите [NeUI CLI](https://bracketedrebels.github.io/neui/?path=/docs/utilities-cli--docs) с Node.js 24+ и npm. Оставьте в команде только нужные утилиты.
+В каталоге Vite-приложения с `package.json` запустите [NeUI CLI](https://bracketedrebels.github.io/neui/?path=/docs/utilities-cli--docs) с Node.js 24+ и npm. Команда `list` покажет доступные пакеты, `readme` откроет описание выбранного пакета в терминале, а `add` установит перечисленные утилиты.
 
 ```sh
-npx neuicli add i18n leaving landscape focus-tracker icons
+npx neuicli list
+npx neuicli readme morph
+npx neuicli add morph json-schema
 ```
 
 В npm workspaces запускайте команду из каталога приложения. CLI обновит его зависимости и настройки, а для неоднозначных конфигураций выведет инструкции.

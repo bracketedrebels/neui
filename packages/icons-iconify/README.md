@@ -1,9 +1,9 @@
 # Local collections and custom SVG
 
-Run these commands in the application folder. Choose only the collections you need.
+Run these commands in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4. The CLI sets up Icons and adds the adapter. Install only the collections you need and register them in Vite.
 
 ```sh
-npx @neui-tools/cli add icons icons-iconify
+npx neuicli add icons icons-iconify
 npm install -D @iconify-json/heroicons @iconify-json/lucide
 ```
 
