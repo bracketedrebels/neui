@@ -10,6 +10,8 @@ Add `manifest.json` with a display title and, for an extension, the parent packa
 
 Omit `extends` for a root library. There is no separate kind or central list. Missing parents, duplicate identities or routes and cyclic relationships fail discovery.
 
+Bundled extensions can also live in nested guide directories under their owning workspace, each with its own manifest and overview. They must explicitly declare `extends`; their graph identity is derived from the package name and relative path (e.g. `@example/core#plugin`). This keeps bundled and separately published modules in the same graph.
+
 Add `overview.mdx` using Storybook's MDX blocks. Use the title `Utilities/<title>` in its Meta block or the attached CSF metadata, so existing direct URLs remain stable. Level-two headings are the page's section navigation. Shared interactive examples remain under `stories/`. The guide graph automatically adds extension links to the parent, including nested extensions. The mobile navigation uses the same graph as the desktop tree.
 
 Guide changes stay in this private application and do not change the npm archives.

@@ -72,7 +72,7 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
       <aside className="guide-sidebar">
         <h2>Packages</h2>
         <nav className="guide-packages" aria-label="Package guides">
-          {roots.map(guide => <GuideBranch key={guide.packageName} guide={guide} current={current} />)}
+          {roots.map(guide => <GuideBranch key={guide.key} guide={guide} current={current} />)}
         </nav>
         {sections.length > 0 && <>
           <h2>On this page</h2>
@@ -82,7 +82,7 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
       <main className="guide-article" ref={article}><DocsContainer {...props} />
         {current && childrenOf(current).length > 0 && <section className="guide-related" aria-label="Extensions">
           <h2>Extensions</h2>
-          {childrenOf(current).map(guide => <GuideLink key={guide.packageName} guide={guide} />)}
+          {childrenOf(current).map(guide => <GuideLink key={guide.key} guide={guide} />)}
         </section>}
       </main>
     </div>
@@ -93,11 +93,11 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
         {sectionLinks}
         {current && childrenOf(current).length > 0 && <>
           <span className="guide-nav-separator" aria-hidden="true">·</span>
-          {childrenOf(current).map(guide => <GuideLink key={guide.packageName} guide={guide} />)}
+          {childrenOf(current).map(guide => <GuideLink key={guide.key} guide={guide} />)}
         </>}
       </nav>
       <nav className="guide-mobile-packages" aria-label="Package guides">
-        {roots.map(guide => <GuideLink key={guide.packageName} guide={guide}
+        {roots.map(guide => <GuideLink key={guide.key} guide={guide}
           current={guide === current} ancestor={guide === root && guide !== current} />)}
       </nav>
     </aside>
@@ -109,8 +109,8 @@ declare const __NEUI_GUIDES__: Guide[]
 
 const guides = __NEUI_GUIDES__
 const roots = guides.filter(guide => !guide.extends)
-const parentOf = (guide: Guide) => guides.find(candidate => candidate.packageName === guide.extends)
-const childrenOf = (guide: Guide) => guides.filter(candidate => candidate.extends === guide.packageName)
+const parentOf = (guide: Guide) => guides.find(candidate => candidate.key === guide.extends)
+const childrenOf = (guide: Guide) => guides.filter(candidate => candidate.extends === guide.key)
 
 function rootOf(guide: Guide): Guide {
   const parent = parentOf(guide)
@@ -123,7 +123,7 @@ function GuideBranch({ guide, current }: { guide: Guide; current?: Guide }) {
     <GuideLink guide={guide} current={guide === current} ancestor={current !== undefined && guide !== current && rootOf(current) === guide} />
     {children.length > 0 && <div className="guide-extensions">
       <div className="guide-extension-label">Extensions</div>
-      {children.map(child => <GuideBranch key={child.packageName} guide={child} current={current} />)}
+      {children.map(child => <GuideBranch key={child.key} guide={child} current={current} />)}
     </div>}
   </div>
 }

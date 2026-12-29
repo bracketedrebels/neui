@@ -2,6 +2,8 @@
 export interface Guide {
   folder: string
   packageName: string
+  /** Package name or package-qualified bundled guide key. */
+  key: string
   title: string
   id: string
   extends?: string

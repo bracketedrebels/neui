@@ -52,6 +52,10 @@ test('extensions have their own guides and keep the parent selected on touch', a
   await expect(page).toHaveTitle('Branching · NEUI')
   await expect(desktop.getByRole('link', { name: 'Branching', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(desktop.getByRole('link', { name: 'Morph', exact: true })).toHaveAttribute('aria-current', 'location')
+  await desktop.getByRole('link', { name: 'Sticky', exact: true }).click()
+  await expect(page).toHaveTitle('Sticky · NEUI')
+  await expect(desktop.getByRole('link', { name: 'Landscape', exact: true })).toHaveAttribute('aria-current', 'location')
+  await expect(page.getByRole('link', { name: 'Open Sticky geometry and reference frames' })).toBeVisible()
 })
 
 test('the reference layout pairs code with prose and exposes working section links', async ({ page }) => {

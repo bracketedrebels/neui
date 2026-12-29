@@ -1,0 +1,58 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { GapDemo } from '../../../stories/landscape/GapDemo'
+
+<Meta title="Utilities/Gap" name="Docs" />
+
+<h1 className="guide-title">Gap</h1>
+
+Mask or cut a contour interval without rewriting its geometry.
+
+## Installation
+
+This module is currently bundled with the Landscape package. Install it in the application directory with Node.js 24+, npm, Vite and Tailwind CSS.
+
+```sh
+npx neuicli add landscape
+```
+
+## Try moving a gap
+
+Choose **Interval** to move a cut without changing the SVG. Try **Three gaps** and slide the lamp along the original arc. **Rewrite SVG** provides a comparison by splitting the cubic in JavaScript and measuring the lamp along the remaining strokes.
+
+<GapDemo />
+
+## Configure the module
+
+Enable modules in the existing Vite configuration. Each one owns its native CSS and client factory. The optional physical stylesheet makes the enabled utilities visible to Tailwind v4 tooling. Commit it for editor support before starting Vite. With plain CSS omit `stylesheet` to load the native declarations through Vite.
+
+```ts
+import { gap, neuiLandscape } from '@neui-tools/landscape/vite'
+
+neuiLandscape({
+  entry: 'src/style.css',
+  stylesheet: 'src/landscape.generated.css',
+  plugins: [gap(), gap('gap-2'), gap('gap-3')],
+})
+```
+
+```css
+@import "tailwindcss";
+@import "./landscape.generated.css";
+@import "@neui-tools/landscape/tailwind.css";
+```
+
+```html
+<div class="ls ls-gap ls-gap-at-[10%] ls-gap-len-[10%]
+               ls-gap-2 ls-gap-2-at-[40%] ls-gap-2-len-[10%]
+               ls-gap-3 ls-gap-3-at-[70%] ls-gap-3-len-[10%]"></div>
+```
+
+With plain CSS, keep the marker classes and set `--ls-gap-at` and `--ls-gap-len` on the support. Both default to `0%`, accept percentages from 0 to 100 and support native transitions such as `transition: --ls-gap-len 200ms ease`. A zero length leaves the support intact.
+
+**Interval** uses the default `mask` mode. A point light disappears inside the masked part. **Cut** (`ls-gap-mode-cut` or `--ls-gap-mode: cut`) removes that distance from the lamp timeline. Three disjoint 10% cuts leave a 70% route. All inputs refer to the original length. Overlaps merge, closed loops wrap and open paths clip. Use `--ls-end-scope: stroke` for exposed tips.
+
+
+## Benchmark
+
+**Run** sweeps the gap along each curve, opening it up to the selected length and closing it again. The starting positions are staggered. After a one-second warmup, the next six seconds measure page animation callbacks and completed Landscape updates with fresh geometry. Start with two active paths, then compare 32 and 64 paths on the same device. At 60 Hz, look for both rates near 60 FPS. The scene restores your manual cut after the run.
+

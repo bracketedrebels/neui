@@ -14,18 +14,9 @@ export function discoverGuides(appDirectory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
     const folder = entry.name
-    const location = join(directory, folder)
-    const manifest = readJson(join(location, 'manifest.json'))
     const pkg = readJson(join(packages, folder, 'package.json'))
     if (typeof pkg.name !== 'string' || !pkg.name) throw Error('Missing package name: ' + folder)
-    if (!manifest || typeof manifest !== 'object' || Object.keys(manifest).some(key => !['title', 'extends'].includes(key))
-      || typeof manifest.title !== 'string' || !manifest.title.trim()
-      || (Object.hasOwn(manifest, 'extends') && (typeof manifest.extends !== 'string' || !manifest.extends.trim())))
-      throw Error('Invalid guide manifest: ' + folder)
-    if (!existsSync(join(location, 'overview.mdx'))) throw Error('Missing overview.mdx: ' + folder)
-    guides.push({ folder, packageName: pkg.name, title: manifest.title,
-      id: 'utilities-' + slug(manifest.title) + '--docs',
-      ...(manifest.extends ? { extends: manifest.extends } : {}) })
+    readGuideTree(directory, folder, pkg.name, guides)
   }
   return validateGuides(guides)
 }
@@ -38,24 +29,44 @@ export function validateGuides(guides) {
   const byName = new Map()
   const byId = new Set()
   for (const guide of guides) {
-    if (byName.has(guide.packageName)) throw Error('Duplicate guide package: ' + guide.packageName)
+    if (byName.has(guide.key)) throw Error('Duplicate guide package: ' + guide.key)
     if (byId.has(guide.id)) throw Error('Duplicate guide route: ' + guide.id)
-    byName.set(guide.packageName, guide)
+    byName.set(guide.key, guide)
     byId.add(guide.id)
   }
   for (const guide of guides) {
     const seen = new Set()
     let node = guide
     while (node) {
-      if (seen.has(node.packageName)) throw Error('Cyclic guide extends: ' + node.packageName)
-      seen.add(node.packageName)
+      if (seen.has(node.key)) throw Error('Cyclic guide extends: ' + node.key)
+      seen.add(node.key)
       if (!node.extends) break
       const parent = byName.get(node.extends)
-      if (!parent) throw Error('Unknown guide parent: ' + node.extends + ' for ' + node.packageName)
+      if (!parent) throw Error('Unknown guide parent: ' + node.extends + ' for ' + node.key)
       node = parent
     }
   }
-  return [...guides].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.packageName.localeCompare(b.packageName, 'en'))
+  return [...guides].sort((a, b) => a.title.localeCompare(b.title, 'en') || a.key.localeCompare(b.key, 'en'))
+}
+
+function readGuideTree(directory, folder, packageName, guides, child = '') {
+  const relative = child ? folder + '/' + child : folder
+  const location = join(directory, relative)
+  const manifest = readJson(join(location, 'manifest.json'))
+  if (!manifest || typeof manifest !== 'object' || Object.keys(manifest).some(key => !['title', 'extends'].includes(key))
+    || typeof manifest.title !== 'string' || !manifest.title.trim()
+    || (Object.hasOwn(manifest, 'extends') && (typeof manifest.extends !== 'string' || !manifest.extends.trim())))
+    throw Error('Invalid guide manifest: ' + relative)
+  if (!existsSync(join(location, 'overview.mdx'))) throw Error('Missing overview.mdx: ' + relative)
+  if (child && !manifest.extends) throw Error('Bundled guide must declare extends: ' + relative)
+  guides.push({ folder: relative, packageName, key: child ? packageName + '#' + child : packageName, title: manifest.title,
+    id: 'utilities-' + slug(manifest.title) + '--docs',
+    ...(manifest.extends ? { extends: manifest.extends } : {}) })
+  for (const entry of readdirSync(location, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const nested = child ? child + '/' + entry.name : entry.name
+    if (existsSync(join(location, entry.name, 'manifest.json'))) readGuideTree(directory, folder, packageName, guides, nested)
+  }
 }
 
 function readJson(path) {

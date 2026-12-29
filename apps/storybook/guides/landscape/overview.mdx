@@ -1,4 +1,3 @@
-import { GapDemo } from '../../stories/landscape/GapDemo'
 import { Meta } from '@storybook/addon-docs/blocks'
 import * as Stories from '../../stories/Landscape.stories'
 import { LandscapeExample, LandscapeShowcase } from '../../stories/landscape/LandscapeExample'
@@ -23,7 +22,7 @@ npx neuicli add landscape
 
 The CLI adds the dependency, registers `neuiLandscape()` in Vite and imports `@neui-tools/landscape/tailwind.css` after Tailwind. For shared or ambiguous configurations, follow the printed instructions. If you already have an earlier major version, review the migration notes before running `npx neuicli add landscape@latest`.
 
-For Sticky or Gap, configure the same Vite instance as shown under **CSS and runtime modules**. The first example uses a transparent border as a guide.
+The first example uses a transparent border as a guide. Optional modules can register CSS and runtime hooks through the Vite plugin.
 
 ```html
 <button class="ls" style="border: 4px solid transparent; border-radius: 20px; --ls-elevation: 5">
@@ -35,7 +34,7 @@ The default canvas follows the viewport. Supply a canvas with id `neui-landscape
 
 ## Frame pipeline in 4.0
 
-Replace Vite `modifiers` with `plugins` and remove the separate Gap Tailwind plugin. Replace `support.gaps` with `support.masks` to preserve the original lamp timeline. Vite modules run in registration order before the per-mount plugins of the same phase. Use RxJS operators on a single scene per frame.
+Replace Vite `modifiers` with `plugins`. Replace `support.gaps` with `support.masks` to preserve the original lamp timeline. Vite modules run in registration order before the per-mount plugins of the same phase. Use RxJS operators on a single scene per frame.
 
 [Try the frame pipeline](./iframe.html?id=utilities-landscape--frame-pipeline&viewMode=story)
 
@@ -155,86 +154,7 @@ An SVG move can leave a gap. The default `path` mode uses the first and last end
 
 <LandscapeExample example="gaps" />
 
-## Moving a gap
-
-Choose **Interval** to move a cut without changing the SVG. Try **Three gaps** and slide the lamp along the original arc. **Rewrite SVG** provides a comparison by splitting the cubic in JavaScript and measuring the lamp along the remaining strokes.
-
-<GapDemo />
-
-### CSS and runtime modules
-
-Enable modules in the existing Vite configuration. Each one owns its native CSS and client factory. The optional physical stylesheet makes the enabled utilities visible to Tailwind v4 tooling. Commit it for editor support before starting Vite. With plain CSS omit `stylesheet` to load the native declarations through Vite.
-
-```ts
-import { gap, neuiLandscape, stickyGeometry } from '@neui-tools/landscape/vite'
-
-neuiLandscape({
-  entry: 'src/style.css',
-  stylesheet: 'src/landscape.generated.css',
-  plugins: [gap(), gap('gap-2'), gap('gap-3'), stickyGeometry()],
-})
-```
-
-```css
-@import "tailwindcss";
-@import "./landscape.generated.css";
-@import "@neui-tools/landscape/tailwind.css";
-```
-
-```html
-<div class="ls ls-gap ls-gap-at-[10%] ls-gap-len-[10%]
-               ls-gap-2 ls-gap-2-at-[40%] ls-gap-2-len-[10%]
-               ls-gap-3 ls-gap-3-at-[70%] ls-gap-3-len-[10%]"></div>
-```
-
-With plain CSS, keep the marker classes and set `--ls-gap-at` and `--ls-gap-len` on the support. Both default to `0%`, accept percentages from 0 to 100 and support native transitions such as `transition: --ls-gap-len 200ms ease`. A zero length leaves the support intact.
-
-**Interval** uses the default `mask` mode. A point light disappears inside the masked part. **Cut** (`ls-gap-mode-cut` or `--ls-gap-mode: cut`) removes that distance from the lamp timeline. Three disjoint 10% cuts leave a 70% route. All inputs refer to the original length. Overlaps merge, closed loops wrap and open paths clip. Use `--ls-end-scope: stroke` for exposed tips.
-
-### Sticky geometry
-
-[Open Sticky geometry and reference frames](./iframe.html?id=utilities-landscape--sticky-geometry&viewMode=story). Select **Sticky**, expand all 144 rows, then reverse direction as each edge pins and releases. **Control** disables timeline compensation. **Mixed** uses independent canvases for three groups.
-
-The package includes `stickyGeometry()`. Register it once in the Vite plugin list above. The `ls-sticky` marker constrains the relief of a rectangle before contour sampling. The application owns the header, footer, content clipping and native sticky layout. Keep the section in normal document flow.
-
-For a dedicated viewport overlay, set `auto: false` in `neuiLandscape({ ... })` and mount after the markup exists.
-
-```html
-<section id="projects" class="ls ls-sticky ls-sticky-block-[12px] ls-width-[4px]">
-  <header>Projects</header>
-  <!-- Insert enough rows here to scroll the document. -->
-  <footer>Selection</footer>
-</section>
-<canvas id="relief" aria-hidden="true"></canvas>
-```
-
-```css
-#projects { border-radius: 24px; padding-inline: 24px; }
-#projects header, #projects footer { position: sticky; background: Canvas; padding-block: 16px; }
-#projects header { top: 12px; box-shadow: 0 -12px Canvas; }
-#projects footer { bottom: 12px; box-shadow: 0 12px Canvas; }
-#relief { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-```
-
-```ts
-import { mountLandscape } from '@neui-tools/landscape'
-
-const scene = mountLandscape(document.getElementById('projects')!, {
-  canvas: document.querySelector<HTMLCanvasElement>('#relief')!,
-  scrollTimeline: true,
-})
-// Call scene.dispose() when the section unmounts.
-```
-
-- `ls-sticky` — Clamp top and bottom at zero. Physical insets accept lengths, e.g. `ls-sticky-top-[40px]` and `ls-sticky-bottom-[12px]`.
-- `ls-sticky-block-[12px]` — Constrain both block ends. Use `ls-sticky-inline-[8px]` for the inline axis or `ls-sticky-inset-[16px]` for all sides.
-- `ls-sticky-block-start-[12px]` — Constrain only block start. Logical sides follow writing mode and direction. Any logical setting replaces the physical defaults. Unspecified or auto sides remain free.
-- `ls-sticky-inline-start-[8px]` `ls-sticky-inline-end-auto` — Pin the leading inline edge and leave the trailing one free.
-- `ls-sticky-strength-[0.5]` — Apply half the correction. A 20 px overrun leaves 10 px beyond the limit. The default is 1, `ls-sticky-off` gives zero and 1.5 overshoots by 10 px.
-
-For plain CSS use the same markers with `--ls-sticky-block-start`, `--ls-sticky-block-end`, `--ls-sticky-inline-start`, `--ls-sticky-inline-end` and `--ls-sticky-strength`. With one rectangle, one scrolling axis, strength 1 and lamps following the contour, both ends track the same browser timeline. Resize reprojects the submitted image until the next exact draw. Corners and lighting can stretch briefly. Changes to mobile browser controls can precede a resize notification.
-
-### Reference frames and attachment
+## Reference frames and attachment
 
 `scrollTimeline` defaults to false. Enable it on a fixed viewport canvas to sample signed document scroll in `frame.reference.measured` before plugins run. Geometry plugins receive viewport bounds after attachment. Use normal document-flow hosts to avoid applying native sticky or fixed offsets twice. Reserve transform, transform-origin, translate and scale on the canvas for presentation.
 
@@ -252,9 +172,9 @@ A plugin can declare `shape.spans.x` or `shape.spans.y`. Subtract `speed` times 
 
 The browser compensates a shared translation per axis. Different motion on one canvas requires redraws and may lag scrolling. Separate fixed canvases support independent groups at the cost of separate lighting and buffers. Structural changes to direct children of tracked hosts trigger remeasurement. Pending solves, new pixels outside the buffer and unsupported timelines still depend on redraws. Nested scroll containers are outside this mode.
 
-### Writing a module
+## Writing a module
 
-Pass this descriptor in the Vite `plugins` array. The marker is the module name with the configured Tailwind prefix. Put all static declarations in the stylesheet.
+Pass this descriptor in the Vite `plugins` array. The marker is the module name with the configured Tailwind prefix. Put all static declarations in the stylesheet. If a module exposes CSS utilities, pass `stylesheet` to generate a physical stylesheet for Tailwind v4 tooling; with plain CSS, omit it to load native declarations through Vite.
 
 ```ts
 import { definePlugin } from '@neui-tools/landscape/vite'
@@ -290,8 +210,6 @@ export default create
 ```
 
 Rectangles expose clockwise corners starting at top left, each with X and Y radii and a corner shape. Widths start at the top. SVG circles and ellipses use viewport bounds. SVG paths retain command groups and the screen matrix. Text exposes content, method, size and spacing. Replace values immutably. A path moves through its matrix. Editing its bounds alone does not rewrite commands.
-
-**Run** sweeps the gap along each curve, opening it up to the selected length and closing it again. The starting positions are staggered. After a one-second warmup, the next six seconds measure page animation callbacks and completed Landscape updates with fresh geometry. Start with two active paths, then compare 32 and 64 paths on the same device. At 60 Hz, look for both rates near 60 FPS. The scene restores your manual cut after the run.
 
 ## Positioning a filament
 
