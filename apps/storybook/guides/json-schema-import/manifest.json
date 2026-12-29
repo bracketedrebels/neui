@@ -1,0 +1,4 @@
+{
+  "title": "JSON Schema Import",
+  "extends": "@neui-tools/json-schema"
+}

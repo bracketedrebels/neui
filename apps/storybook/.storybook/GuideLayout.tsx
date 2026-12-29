@@ -1,37 +1,67 @@
 import { DocsContainer } from '@storybook/addon-docs/blocks'
 import type { ComponentProps } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import type { Guide } from './guide-graph.mjs'
 
-type Entry = { id: string; type: string; title: string; name: string }
-
-async function loadGuides(): Promise<Entry[]> {
-  const response = await fetch('./index.json')
-  if (!response.ok) throw Error('Could not load package guides')
-  const index: { entries: Record<string, Entry> } = await response.json()
-  return Object.values(index.entries)
-    .filter(entry => entry.type === 'docs' && entry.title.startsWith('Utilities/') && entry.name === 'Docs')
-    .sort((a, b) => a.title.localeCompare(b.title))
-}
-
+/** Renders the documentation graph as a desktop tree or two touch navigation rows. */
 export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
-  const [guides, setGuides] = useState<Entry[]>([])
   const article = useRef<HTMLElement>(null)
-  const [sections, setSections] = useState<{ id: string; label: string }[]>([])
-  const [failed, setFailed] = useState(false)
+  const mobile = useRef<HTMLElement>(null)
+  const [sections, setSections] = useState<Section[]>([])
+  const [activeSection, setActiveSection] = useState('')
   const params = new URLSearchParams(location.search)
   const currentId = params.get('id') ?? params.get('path')?.split('/').pop()
-  useEffect(() => {
-    let mounted = true
-    loadGuides().then(entries => { if (mounted) setGuides(entries) }, () => { if (mounted) setFailed(true) })
-    return () => { mounted = false }
-  }, [])
-  const current = guides.find(entry => entry.id === currentId)
+  const current = guides.find(guide => guide.id === currentId)
+  const root = current && rootOf(current)
+  const parent = current && parentOf(current)
+
   useEffect(() => {
     if (!current) return
-    document.title = current.title.slice('Utilities/'.length) + ' · NEUI'
-    const headings = article.current?.querySelectorAll<HTMLHeadingElement>('h2[id]')
-    setSections(Array.from(headings ?? [], node => ({ id: node.id, label: node.innerText.trim() })))
+    document.title = current.title + ' · NEUI'
+    const node = article.current
+    if (!node) return
+    let frame = 0
+    const updateActive = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const headings = Array.from(node.querySelectorAll<HTMLHeadingElement>('h2[id]'))
+        const top = document.querySelector('.guide-bar')?.getBoundingClientRect().bottom ?? 0
+        setActiveSection(headings.filter(heading => heading.getBoundingClientRect().top <= top + 32).at(-1)?.id ?? '')
+      })
+    }
+    const update = () => {
+      const next = Array.from(node.querySelectorAll<HTMLHeadingElement>('h2[id]'), heading => ({
+        id: heading.id, label: heading.innerText.trim(),
+      }))
+      setSections(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
+      updateActive()
+    }
+    update()
+    const observer = new MutationObserver(update)
+    observer.observe(node, { childList: true, subtree: true })
+    window.addEventListener('scroll', updateActive, { passive: true })
+    window.addEventListener('resize', updateActive)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', updateActive)
+      window.removeEventListener('resize', updateActive)
+      cancelAnimationFrame(frame)
+    }
   }, [current])
+
+  useEffect(() => {
+    const row = mobile.current?.querySelector<HTMLElement>('.guide-mobile-packages')
+    const selected = row?.querySelector<HTMLElement>('[aria-current]')
+    if (row && selected) {
+      const bounds = row.getBoundingClientRect()
+      const item = selected.getBoundingClientRect()
+      if (item.left < bounds.left || item.right > bounds.right)
+        row.scrollLeft += item.left - bounds.left - (bounds.width - item.width) / 2
+    }
+  }, [current])
+
+  const sectionLinks = sections.map(section => <a key={section.id} href={'#' + section.id}
+    aria-current={activeSection === section.id ? 'location' : undefined}>{section.label}</a>)
 
   return <div className="neui-guides">
     <header className="guide-bar">
@@ -42,18 +72,67 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
       <aside className="guide-sidebar">
         <h2>Packages</h2>
         <nav className="guide-packages" aria-label="Package guides">
-          {failed && <span>Package navigation unavailable.</span>}
-          {guides.map(entry => <a key={entry.id} href={'./?path=/docs/' + entry.id} target="_top"
-            aria-current={currentId === entry.id ? 'page' : undefined}>{entry.title.slice('Utilities/'.length)}</a>)}
+          {roots.map(guide => <GuideBranch key={guide.key} guide={guide} current={current} />)}
         </nav>
         {sections.length > 0 && <>
           <h2>On this page</h2>
-          <nav className="guide-sections" aria-label="On this page">
-            {sections.map(section => <a key={section.id} href={'#' + section.id}>{section.label}</a>)}
-          </nav>
+          <nav className="guide-sections" aria-label="On this page">{sectionLinks}</nav>
         </>}
       </aside>
-      <main className="guide-article" ref={article}><DocsContainer {...props} /></main>
+      <main className="guide-article" ref={article}><DocsContainer {...props} />
+        {current && childrenOf(current).length > 0 && <section className="guide-related" aria-label="Extensions">
+          <h2>Extensions</h2>
+          {childrenOf(current).map(guide => <GuideLink key={guide.key} guide={guide} />)}
+        </section>}
+      </main>
     </div>
+    <aside className="guide-mobile" ref={mobile} aria-label="Documentation navigation">
+      <nav className="guide-mobile-details" aria-label="On this page">
+        {parent && <GuideLink guide={parent} label={'← ' + parent.title} />}
+        {parent && current && <GuideLink guide={current} current />}
+        {sectionLinks}
+        {current && childrenOf(current).length > 0 && <>
+          <span className="guide-nav-separator" aria-hidden="true">·</span>
+          {childrenOf(current).map(guide => <GuideLink key={guide.key} guide={guide} />)}
+        </>}
+      </nav>
+      <nav className="guide-mobile-packages" aria-label="Package guides">
+        {roots.map(guide => <GuideLink key={guide.key} guide={guide}
+          current={guide === current} ancestor={guide === root && guide !== current} />)}
+      </nav>
+    </aside>
   </div>
+}
+
+type Section = { id: string; label: string }
+declare const __NEUI_GUIDES__: Guide[]
+
+const guides = __NEUI_GUIDES__
+const roots = guides.filter(guide => !guide.extends)
+const parentOf = (guide: Guide) => guides.find(candidate => candidate.key === guide.extends)
+const childrenOf = (guide: Guide) => guides.filter(candidate => candidate.extends === guide.key)
+
+function rootOf(guide: Guide): Guide {
+  const parent = parentOf(guide)
+  return parent ? rootOf(parent) : guide
+}
+
+function GuideBranch({ guide, current }: { guide: Guide; current?: Guide }) {
+  const children = childrenOf(guide)
+  return <div className="guide-branch">
+    <GuideLink guide={guide} current={guide === current} ancestor={current !== undefined && guide !== current && rootOf(current) === guide} />
+    {children.length > 0 && <div className="guide-extensions">
+      <div className="guide-extension-label">Extensions</div>
+      {children.map(child => <GuideBranch key={child.key} guide={child} current={current} />)}
+    </div>}
+  </div>
+}
+
+function GuideLink({ guide, current, ancestor, label }: { guide: Guide; current?: boolean; ancestor?: boolean; label?: string }) {
+  return <a href={'./?path=/docs/' + guide.id} target="_top"
+    aria-current={current ? 'page' : ancestor ? 'location' : undefined}
+    className={guide.extends && !label ? 'guide-extension-link' : undefined}>
+    {guide.extends && !label && <span className="guide-extension-icon" aria-hidden="true">◇</span>}
+    {label ?? guide.title}
+  </a>
 }

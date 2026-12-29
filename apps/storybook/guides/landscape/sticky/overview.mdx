@@ -1,0 +1,73 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Utilities/Sticky" name="Docs" />
+
+<h1 className="guide-title">Sticky</h1>
+
+Keep a contour aligned with a sticky header and footer as the host scrolls.
+
+## Installation
+
+The module is currently bundled with Landscape. Run this command in the application directory.
+
+```sh
+npx neuicli add landscape
+```
+
+Register the module in the existing Vite plugin.
+
+```ts
+import { neuiLandscape, stickyGeometry } from '@neui-tools/landscape/vite'
+
+neuiLandscape({
+  entry: 'src/style.css',
+  stylesheet: 'src/landscape.generated.css',
+  plugins: [stickyGeometry()],
+})
+```
+
+Include the generated file after Tailwind. With plain CSS omit `stylesheet` to use the native declarations.
+
+## Try sticky geometry
+
+[Open Sticky geometry and reference frames](./iframe.html?id=utilities-landscape--sticky-geometry&viewMode=story). Select **Sticky**, expand all 144 rows, then reverse direction as each edge pins and releases. **Control** disables timeline compensation. **Mixed** uses independent canvases for three groups.
+
+The `ls-sticky` marker constrains the relief of a rectangle before contour sampling. The application owns the header, footer, content clipping and native sticky layout. Keep the section in normal document flow.
+
+For a dedicated viewport overlay, set `auto: false` in `neuiLandscape({ ... })` and mount after the markup exists.
+
+```html
+<section id="projects" class="ls ls-sticky ls-sticky-block-[12px] ls-width-[4px]">
+  <header>Projects</header>
+  <!-- Insert enough rows here to scroll the document. -->
+  <footer>Selection</footer>
+</section>
+<canvas id="relief" aria-hidden="true"></canvas>
+```
+
+```css
+#projects { border-radius: 24px; padding-inline: 24px; }
+#projects header, #projects footer { position: sticky; background: Canvas; padding-block: 16px; }
+#projects header { top: 12px; box-shadow: 0 -12px Canvas; }
+#projects footer { bottom: 12px; box-shadow: 0 12px Canvas; }
+#relief { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+```
+
+```ts
+import { mountLandscape } from '@neui-tools/landscape'
+
+const scene = mountLandscape(document.getElementById('projects')!, {
+  canvas: document.querySelector<HTMLCanvasElement>('#relief')!,
+  scrollTimeline: true,
+})
+// Call scene.dispose() when the section unmounts.
+```
+
+- `ls-sticky` — Clamp top and bottom at zero. Physical insets accept lengths, e.g. `ls-sticky-top-[40px]` and `ls-sticky-bottom-[12px]`.
+- `ls-sticky-block-[12px]` — Constrain both block ends. Use `ls-sticky-inline-[8px]` for the inline axis or `ls-sticky-inset-[16px]` for all sides.
+- `ls-sticky-block-start-[12px]` — Constrain only block start. Logical sides follow writing mode and direction. Any logical setting replaces the physical defaults. Unspecified or auto sides remain free.
+- `ls-sticky-inline-start-[8px]` `ls-sticky-inline-end-auto` — Pin the leading inline edge and leave the trailing one free.
+- `ls-sticky-strength-[0.5]` — Apply half the correction. A 20 px overrun leaves 10 px beyond the limit. The default is 1, `ls-sticky-off` gives zero and 1.5 overshoots by 10 px.
+
+For plain CSS use the same markers with `--ls-sticky-block-start`, `--ls-sticky-block-end`, `--ls-sticky-inline-start`, `--ls-sticky-inline-end` and `--ls-sticky-strength`. With one rectangle, one scrolling axis, strength 1 and lamps following the contour, both ends track the same browser timeline. Resize reprojects the submitted image until the next exact draw. Corners and lighting can stretch briefly. Changes to mobile browser controls can precede a resize notification.
+

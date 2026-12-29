@@ -24,11 +24,11 @@
 .guide-bar a:first-child { font-size: 1.18rem; font-weight: 720; letter-spacing: -.045em; }
 .guide-bar a:last-child { color: #355248; font-size: .9rem; }
 .guide-layout { max-width: 88rem; margin-inline: auto; }
-.guide-sidebar { padding: .65rem 1rem; border-bottom: 1px solid var(--guide-line); }
+.guide-sidebar { display: none; }
 .guide-packages { display: flex; flex-wrap: wrap; gap: .25rem; }
 .guide-packages a, .guide-sections a { display: block; padding: .4rem .65rem; border-radius: .35rem; font-size: .88rem; }
 .guide-sidebar a:hover { background: #edf4ef; }
-.guide-packages a[aria-current] { color: var(--guide-accent); background: #e4f3e9; font-weight: 650; }
+.guide-packages a[aria-current], .guide-mobile a[aria-current] { color: var(--guide-accent); background: #e4f3e9; font-weight: 650; }
 .guide-article, .guide-pair > * { min-width: 0; }
 .guide-article .sbdocs.sbdocs-wrapper { padding: clamp(1.25rem, 3vw, 3rem); }
 .guide-article .sbdocs.sbdocs-content { width: 100%; max-width: 67rem; min-width: 0; }
@@ -40,11 +40,49 @@
 .guide-article .guide-pair > pre { overflow-x: auto; margin: 0; }
 .guide-pair .docblock-source { margin-block: 0; }
 .neui-guides a:focus-visible { outline: 2px solid #147350; outline-offset: 3px; }
-.guide-sections, .guide-sidebar h2 { display: none; }
+.guide-extensions { margin: .15rem 0 .4rem .8rem; padding-left: .4rem; border-left: 1px solid var(--guide-line); }
+.guide-extension-label { font-size: .73rem; color: #52665c; padding: .35rem .65rem .1rem; }
+.guide-extension-icon { display: inline-block; font-size: 1.1em; margin-right: .4em; color: var(--guide-accent); }
+.guide-sections a[aria-current] { color: var(--guide-accent); font-weight: 650; }
+.guide-related { padding: 0 clamp(1.25rem, 3vw, 3rem) 2rem; }
+.guide-related h2 { font-size: 1.25rem; font-weight: 650; margin-bottom: .75rem; }
+.guide-related a { display: inline-flex; align-items: center; padding: .5rem .85rem; border: 1px solid var(--guide-line); border-radius: .4rem; margin: 0 .5rem .5rem 0; }
+.guide-mobile {
+  position: fixed; inset: auto 0 0; z-index: 30; background: white;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--guide-line); box-shadow: 0 -4px 18px #172e2609;
+}
+.guide-mobile nav {
+  display: flex; align-items: center; gap: .25rem; padding: .25rem .65rem;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  min-height: 3.25rem; white-space: nowrap;
+}
+.guide-mobile nav::-webkit-scrollbar { display: none; }
+.guide-mobile-details { border-bottom: 1px solid var(--guide-line); }
+.guide-mobile a {
+  display: inline-flex; flex: 0 0 auto; align-items: center; min-height: 44px;
+  padding: .3rem .75rem; border-radius: .35rem; font-size: .87rem;
+}
+.guide-mobile-packages a { font-weight: 600; }
+.guide-nav-separator { flex: 0 0 auto; padding: 0 .3rem; color: #65796c; }
+@media (max-width: 63.999rem) {
+  .guide-layout { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+  .guide-article .sbdocs.sbdocs-wrapper,
+  .guide-article .sbdocs.sbdocs-content { min-inline-size: 0; max-inline-size: 100%; }
+  .guide-article .sbdocs-content { overflow-wrap: anywhere; }
+  .guide-article .sbdocs-content :is(p, li, td, th, summary) code { white-space: normal; overflow-wrap: anywhere; }
+  .guide-article .sbdocs-content pre { max-inline-size: 100%; overflow-x: auto; }
+  .guide-article .sbdocs-content :is(.docblock-source, .sbdocs-preview, fieldset) { min-inline-size: 0; max-inline-size: 100%; }
+  .guide-pair { grid-template-columns: minmax(0, 1fr); }
+  /* Wide reference tables scroll in their own focusable region. */
+  .guide-article .neui-reference-table { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
+}
+
 @media (min-width: 64rem) {
   .guide-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); }
+  .guide-mobile { display: none; }
   .guide-sidebar {
-    position: sticky; top: 3.5rem; align-self: start; max-height: calc(100vh - 3.5rem); overflow: auto;
+    display: block; position: sticky; top: 3.5rem; align-self: start; max-height: calc(100vh - 3.5rem); overflow: auto;
     margin-top: 1.1rem; padding: 1.25rem 1rem; border-bottom: 0; border-right: 1px solid var(--guide-line);
   }
   .guide-sidebar h2 { display: block; margin: .15rem .65rem .6rem; font-size: .8rem; font-weight: 650; }

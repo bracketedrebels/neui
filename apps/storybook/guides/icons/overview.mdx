@@ -1,7 +1,7 @@
 import { Meta, Story } from '@storybook/addon-docs/blocks'
-import * as Stories from './Icons.stories'
+import * as Stories from '../../stories/Icons.stories'
 
-<Meta of={Stories} />
+<Meta of={Stories} name="Docs" />
 
 <h1 className="guide-title">Icons</h1>
 
@@ -11,11 +11,10 @@ Keep the meaning of a state change in the component. Choose how it moves in the 
 
 <div className="guide-pair">
 
-Run the first command in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4. The CLI installs the package, registers the Vite plugin and imports a generated file into the Tailwind v4 stylesheet. The second command adds two optional, independently versioned transitions.
+Run this command in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4. The CLI installs the package, registers the Vite plugin and imports a generated file into the Tailwind v4 stylesheet.
 
 ```sh
 npx neuicli add icons
-npx neuicli add icon-transition-dissolve icon-transition-shift
 ```
 
 </div>
@@ -24,9 +23,9 @@ Start Vite to refresh the generated definitions. The starter includes menu, clos
 
 ## Try a preset
 
-Change the inherited preset, then press Toggle icons twice. Navigation draws the menu lines in reverse for Close → Menu. Play → Pause falls back to dissolve. Local shift keeps its own motion and Instant switches without animation. The first example draws a pseudo-element.
+Change the inherited preset, then press Toggle icons twice. The custom navigation pair draws the menu lines in reverse for Close → Menu. Play → Pause falls back to crossfade. A local preset overrides inheritance and Instant switches without animation. The first example draws a pseudo-element.
 
-<Story of={Stories.Presets} />
+<Story of={Stories.CorePresets} />
 
 ## Geometry and state
 
@@ -54,8 +53,7 @@ Use a path string for filled 24-unit geometry or specify path, size, strokeWidth
 Export a policy from your design system. A portable draw function uses its arguments and standard JavaScript globals. It runs synchronously on a 24 × 24 mask. The two callbacks paint the registered shapes in the current transform. Keep helper functions inside draw because captured bindings, DOM APIs and imports are unavailable inside the worklet.
 
 ```ts
-import { definePreset, defineTransition } from '@neui-tools/icons'
-import { dissolve } from '@neui-tools/icon-transition-dissolve'
+import { crossfade, definePreset, defineTransition } from '@neui-tools/icons'
 
 const morph = defineTransition(({ ctx, progress: p }) => {
   ctx.lineWidth = 2
@@ -74,7 +72,7 @@ const morph = defineTransition(({ ctx, progress: p }) => {
 })
 
 export const navigation = definePreset({
-  fallback: dissolve,
+  fallback: crossfade,
   pairs: [{ from: 'menu', to: 'close', draw: morph }]
 })
 ```
@@ -88,7 +86,6 @@ Replace the existing plugin call in vite.config.ts. Import as many preset module
 ```ts
 import { defineIcons, crossfade } from '@neui-tools/icons'
 import { neuiIcons } from '@neui-tools/icons/vite'
-import { shift } from '@neui-tools/icon-transition-shift'
 import { navigation } from './navigation'
 
 const icons = defineIcons({
@@ -101,7 +98,7 @@ const icons = defineIcons({
 export default {
   plugins: [neuiIcons({
     icons,
-    presets: { default: { fallback: crossfade }, navigation, quiet: { fallback: shift } }
+    presets: { default: { fallback: crossfade }, navigation, quiet: { fallback: crossfade } }
   })]
 }
 ```
@@ -126,6 +123,8 @@ A parent sets the policy without starting transitions. Descendants opt in indepe
 
 </div>
 
+<div className="neui-reference-table" role="region" aria-label="Icon utility reference" tabIndex={0}>
+
 | Utility | Purpose |
 | --- | --- |
 | icon-menu / icon-to-close | Select the two shapes. |
@@ -134,6 +133,8 @@ A parent sets the policy without starting transitions. Descendants opt in indepe
 | icon-transition-quiet | Animate using the local quiet preset. |
 | icon-preset-navigation | Set the inherited policy. |
 | icon-transition-none | Switch instantly. |
+
+</div>
 
 ## Editor completion and scale
 
@@ -147,34 +148,9 @@ A small module loads the native painter when supported. If registration fails or
 
 Host the generated neui-icons directory alongside the application. Allow same-origin modules and data images under your content policy. Revalidate these stable filenames on deploy. The fallback runs on the main thread and encodes each active mask at the device pixel ratio.
 
-## Local collections and custom SVG
 
-Run these commands in the Vite application directory with Node.js 24+, npm and Tailwind CSS v4. The CLI sets up Icons and adds the adapter. Install only the collections you need and register them in Vite.
+## Custom SVG and build policy
 
-```sh
-npx neuicli add icons icons-iconify
-npm install -D @iconify-json/heroicons @iconify-json/lucide
-```
+Use `svg('./src/logo.svg')` from `@neui-tools/icons/svg` to register a local monochrome SVG. Files resolve from the Vite root. Inline markup also works. Monochrome masks support paths, basic shapes and transformed groups. Flatten styles, gradients, filters, clipping and external references before importing.
 
-Pass the registry to the existing Vite plugin.
-
-```ts
-import { icons as heroicons } from '@iconify-json/heroicons'
-import { icons as lucide } from '@iconify-json/lucide'
-import { iconify } from '@neui-tools/icons-iconify'
-import { svg } from '@neui-tools/icons/svg'
-import { neuiIcons } from '@neui-tools/icons/vite'
-
-const icons = {
-  ...iconify(heroicons),
-  ...iconify(lucide, { prefix: 'line', names: ['pause', 'play'] }),
-  logo: svg('./src/logo.svg'),
-}
-const plugin = neuiIcons({ icons })
-```
-
-Use `icon-heroicons-play-solid icon-to-line-pause icon-transition` and toggle `icon-progress-100`. The same presets and reversible pairs work across collections. Prefixes default to the collection ID. Use distinct prefixes to avoid overwriting keys. Omit `names` for the whole collection including aliases. Narrow the list to reduce build time or exclude unsupported SVGs.
-
-Files resolve from Vite root. Inline markup also works with `svg('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>')`. Monochrome masks support paths, basic shapes and transformed groups. Color and opacity detail is lost. Flatten styles, gradients, filters, clipping and external references before importing. Check each collection's license, including [Heroicons](https://github.com/tailwindlabs/heroicons/blob/master/LICENSE) and [Lucide](https://lucide.dev/license).
-
-Vite generates the full utility sheet for Tailwind IntelliSense and development. Production reads literal source, target and preset declarations across emitted CSS chunks. Both renderers keep the referenced geometry, the default preset and eligible pairs. No collection API calls run in the browser. For dynamic classes, list complete candidates with `@source inline("icon-logo icon-to-line-play");`. Use `treeShake: false` when CSS is built separately. This preserves the JS registry only, so the stylesheet must still contain the utilities.
+Vite generates the full utility sheet for editor completion and development. Production reads literal source, target and preset declarations across emitted CSS chunks. Both renderers keep referenced geometry, default preset and eligible pairs. For dynamic classes list complete candidates with `@source inline("icon-logo icon-to-menu");`. Use `treeShake: false` when CSS is built separately; this preserves the JS registry only, so the stylesheet must still contain the utilities.

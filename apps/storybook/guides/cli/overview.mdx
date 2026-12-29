@@ -1,5 +1,5 @@
 import { Meta, Source } from '@storybook/addon-docs/blocks'
-import landscape from '../../../packages/landscape/package.json'
+import landscape from '../../../../packages/landscape/package.json'
 
 <Meta title="Utilities/CLI" name="Docs" />
 
@@ -60,6 +60,8 @@ npx neuicli add i18n leaving landscape focus-tracker
 <details>
 <summary>What changes in my application?</summary>
 
+<div className="neui-reference-table" role="region" aria-label="Package installation strategies" tabIndex={0}>
+
 | Package | npm saves it in | Application configuration |
 | --- | --- | --- |
 | json-schema-import | devDependencies | Registers the Vite plugin and TypeScript 7.1 content mapper. Run the compiler with `--runExternalCode`. |
@@ -71,6 +73,8 @@ npx neuicli add i18n leaving landscape focus-tracker
 | icon-transition-dissolve, icon-transition-shift | dependencies | Add optional drawing functions. Choose their presets in Vite. |
 | morph, morph-branching, json-schema | dependencies | No configuration edits. Use matching React and React DOM versions for Morph and its extension (18.0.1+ within 18.x, or 19.x). |
 | landscape | dependencies | Registers the Landscape Vite plugin and imports its Tailwind stylesheet. |
+
+</div>
 
 Inside an npm workspace, run the command in the target application. npm updates that application's manifest and the shared lockfile. The CLI adds missing configuration entries. When a config is shared or ambiguous, the command prints the edits to apply manually.
 
