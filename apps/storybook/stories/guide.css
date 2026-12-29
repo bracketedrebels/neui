@@ -40,7 +40,7 @@
 .guide-article .guide-pair > pre { overflow-x: auto; margin: 0; }
 .guide-pair .docblock-source { margin-block: 0; }
 .neui-guides a:focus-visible { outline: 2px solid #147350; outline-offset: 3px; }
- .guide-extensions { margin: .15rem 0 .4rem .8rem; padding-left: .4rem; border-left: 1px solid var(--guide-line); }
+.guide-extensions { margin: .15rem 0 .4rem .8rem; padding-left: .4rem; border-left: 1px solid var(--guide-line); }
 .guide-extension-label { font-size: .73rem; color: #52665c; padding: .35rem .65rem .1rem; }
 .guide-extension-icon { display: inline-block; font-size: 1.1em; margin-right: .4em; color: var(--guide-accent); }
 .guide-sections a[aria-current] { color: var(--guide-accent); font-weight: 650; }
@@ -67,6 +67,15 @@
 .guide-nav-separator { flex: 0 0 auto; padding: 0 .3rem; color: #65796c; }
 @media (max-width: 63.999rem) {
   .guide-layout { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+  .guide-article .sbdocs.sbdocs-wrapper,
+  .guide-article .sbdocs.sbdocs-content { min-inline-size: 0; max-inline-size: 100%; }
+  .guide-article .sbdocs-content { overflow-wrap: anywhere; }
+  .guide-article .sbdocs-content :is(p, li, td, th, summary) code { white-space: normal; overflow-wrap: anywhere; }
+  .guide-article .sbdocs-content pre { max-inline-size: 100%; overflow-x: auto; }
+  .guide-article .sbdocs-content :is(.docblock-source, .sbdocs-preview, fieldset) { min-inline-size: 0; max-inline-size: 100%; }
+  .guide-pair { grid-template-columns: minmax(0, 1fr); }
+  /* Wide reference tables scroll in their own focusable region. */
+  .guide-article .neui-reference-table { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
 }
 
 @media (min-width: 64rem) {

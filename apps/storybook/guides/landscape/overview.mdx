@@ -38,6 +38,8 @@ Replace Vite `modifiers` with `plugins`. Replace `support.gaps` with `support.ma
 
 [Try the frame pipeline](./iframe.html?id=utilities-landscape--frame-pipeline&viewMode=story)
 
+<div className="neui-reference-table" role="region" aria-label="Frame pipeline phases" tabIndex={0}>
+
 | Phase | Contract |
 | --- | --- |
 | `beforeMeasure` | Read the frame context synchronously. Return an origin in viewport CSS pixels or keep the current one by returning undefined. |
@@ -45,6 +47,8 @@ Replace Vite `modifiers` with `plugins`. Replace `support.gaps` with `support.ma
 | `afterMeasure` | Transform the scene before solving. Preserve the frame, support order and elements. Adjust elevations or normalized `masks` and `cuts` on the original arc. Split a wrapping cut at 1. |
 | `afterSolve` | Transform a working copy of the CPU height tiles before lighting. Keep tile order and dimensions. Samples are row-major. Grid coordinates times step give CSS pixels. A groove-only scene can have no tiles. |
 | `afterRender` | Run synchronously after submission and before the frame observer. GPU work may still be in flight. |
+
+</div>
 
 ```ts
 import { map, tap } from 'rxjs'
@@ -158,6 +162,8 @@ An SVG move can leave a gap. The default `path` mode uses the first and last end
 
 `scrollTimeline` defaults to false. Enable it on a fixed viewport canvas to sample signed document scroll in `frame.reference.measured` before plugins run. Geometry plugins receive viewport bounds after attachment. Use normal document-flow hosts to avoid applying native sticky or fixed offsets twice. Reserve transform, transform-origin, translate and scale on the canvas for presentation.
 
+<div className="neui-reference-table" role="region" aria-label="Scroll attachment reference" tabIndex={0}>
+
 | Class | Motion for 100 px of positive scroll on the selected axis |
 | --- | --- |
 | `ls-attachment-world` | −100 px, the default |
@@ -165,6 +171,8 @@ An SVG move can leave a gap. The default `path` mode uses the first and last end
 | `ls-attachment-viewport` | 0 px |
 | `ls-attachment-inline-[-1]` | −200 px |
 | `ls-attachment-[1.5]` | +50 px |
+
+</div>
 
 Use numeric `--ls-attachment` with optional `-block` and `-inline` overrides. Both lamps inherit contour motion unless overridden, e.g. `ls-lamp-1-attachment-viewport` or `ls-lamp-2-attachment-block-[0.5]`. Detached lamps shift emission samples by the difference in weights times the measured scroll offset and omit the original filament.
 

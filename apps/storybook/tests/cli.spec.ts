@@ -8,6 +8,10 @@ test('opens the CLI guide and discloses the package installation strategy', asyn
   await expect(page.getByRole('link', { name: 'CLI', exact: true })).toHaveAttribute('aria-current', 'page')
   await page.getByText('Where do the installation steps come from?', { exact: true }).click()
   await expect(page.locator('details[open]')).toContainText('@neui-tools/landscape/tailwind.css')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByText('What changes in my application?', { exact: true }).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
 test('all indexed guides expose installation and bottom navigation on mobile', async ({ page }) => {
@@ -25,7 +29,21 @@ test('all indexed guides expose installation and bottom navigation on mobile', a
     await expect(page).toHaveTitle(entry.title.slice(10) + ' · NEUI')
     const bounds = await nav.boundingBox()
     expect(bounds!.y + bounds!.height).toBeCloseTo(844, 0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    const layout = await page.evaluate(() => {
+      const width = document.documentElement.scrollWidth
+      if (width <= innerWidth) return { width, overflowing: [] }
+      const overflowing = Array.from(document.querySelectorAll('body *')).flatMap(element => {
+        const rect = element.getBoundingClientRect()
+        if (rect.right <= innerWidth + 1 || rect.width === 0) return []
+        for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+          if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(parent).overflowX)
+            && parent.getBoundingClientRect().right <= innerWidth + 1) return []
+        }
+        return [{ tag: element.tagName, className: element.getAttribute('class'), right: Math.round(rect.right) }]
+      }).slice(0, 10)
+      return { width, overflowing }
+    })
+    expect(layout.width, entry.id + ': ' + JSON.stringify(layout.overflowing)).toBeLessThanOrEqual(390)
   }
 })
 
