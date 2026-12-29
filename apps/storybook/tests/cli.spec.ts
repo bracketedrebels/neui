@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { discoverGuides } from '../.storybook/guide-graph.mjs'
-import { guideMetadata } from '../.storybook/guide-seo.mjs'
+import { guideMetadata, markdownPath, markdownUrl } from '../.storybook/guide-seo.mjs'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -26,6 +26,13 @@ test('all indexed guides expose installation and bottom navigation on mobile', a
   const guides = discoverGuides(fileURLToPath(new URL('../', import.meta.url)))
   expect(entries.length).toBe(guides.length)
   const site = JSON.parse(readFileSync(new URL('../.storybook/site.json', import.meta.url), 'utf8'))
+  const agentIndex = await page.request.get('./llms.txt')
+  expect(agentIndex.ok()).toBe(true)
+  const llms = await agentIndex.text()
+  expect(llms).toContain('## Core libraries')
+  expect(llms).toContain('## Extensions')
+  expect(Array.from(llms.matchAll(/^\- \[.*?\]\((.*?)\):/gm), match => match[1]).sort())
+    .toEqual(guides.map(markdownUrl(site)).sort())
   const sitemap = await page.request.get('./sitemap.xml')
   expect(sitemap.ok()).toBe(true)
   const urls = Array.from((await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g), match => match[1])
@@ -41,9 +48,19 @@ test('all indexed guides expose installation and bottom navigation on mobile', a
     await expect(page.getByRole('link', { name: 'NEUI on GitHub' })).toBeVisible()
     const guide = guides.find(guide => guide.id === entry.id)!
     const metadata = guideMetadata(site)(guide)
+    const markdown = await page.request.get('./' + markdownPath(guide))
+    expect(markdown.ok()).toBe(true)
+    const body = await markdown.text()
+    expect(body).toContain('## Installation')
+    expect(body).toContain('Package: `' + guide.packageName + '`')
+    expect(body).toContain(metadata.canonical)
+    if (guide.folder === 'cli') expect(body).toContain('"export": "neuiLandscape"')
+    if (guide.folder === 'i18n') expect(body).toContain('export const fileCount = tr')
     await expect(page).toHaveTitle(metadata.title)
     await expect(page.locator('head meta[name="description"]')).toHaveAttribute('content', metadata.description)
     await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', metadata.canonical)
+    await expect(page.locator('head link[rel="alternate"][type="text/markdown"]')).toHaveAttribute('href', markdownUrl(site)(guide))
+    await expect(page.locator('head link[rel="describedby"]')).toHaveAttribute('href', './llms.txt')
     const bounds = await nav.boundingBox()
     expect(bounds!.y + bounds!.height).toBeCloseTo(844, 0)
     const layout = await page.evaluate(() => {

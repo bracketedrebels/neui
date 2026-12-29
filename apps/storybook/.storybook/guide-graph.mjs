@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { parse } from 'yaml'
 
 /**
  * Discover package guides and validate the extension graph before Storybook starts.
@@ -71,7 +72,7 @@ export function validateGuideIndex(guides, index) {
 function readGuideTree(directory, folder, packageName, guides, child = '') {
   const relative = child ? folder + '/' + child : folder
   const location = join(directory, relative)
-  const manifest = readJson(join(location, 'manifest.json'))
+  const manifest = readManifest(location)
   if (!manifest || typeof manifest !== 'object' || Object.keys(manifest).some(key => !['title', 'headline', 'description', 'extends'].includes(key))
     || typeof manifest.title !== 'string' || !manifest.title.trim()
     || typeof manifest.headline !== 'string' || !manifest.headline.trim()
@@ -87,8 +88,18 @@ function readGuideTree(directory, folder, packageName, guides, child = '') {
   for (const entry of readdirSync(location, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
     const nested = child ? child + '/' + entry.name : entry.name
-    if (existsSync(join(location, entry.name, 'manifest.json'))) readGuideTree(directory, folder, packageName, guides, nested)
+    if (manifestFiles(join(location, entry.name)).length) readGuideTree(directory, folder, packageName, guides, nested)
   }
+}
+
+function manifestFiles(directory) {
+  return ['manifest.json', 'manifest.yaml', 'manifest.yml'].map(name => join(directory, name)).filter(existsSync)
+}
+
+function readManifest(directory) {
+  const files = manifestFiles(directory)
+  if (files.length !== 1) throw Error('Expected exactly one guide manifest: ' + directory)
+  return files[0].endsWith('.json') ? readJson(files[0]) : parse(readFileSync(files[0], 'utf8'), { maxAliasCount: 0 })
 }
 
 function readJson(path) {

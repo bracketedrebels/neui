@@ -1,4 +1,6 @@
 {
   "url": "https://bracketedrebels.github.io/neui/",
-  "name": "NEUI"
+  "name": "NEUI",
+  "description": "Composable frontend utilities for TypeScript, React, CSS, Tailwind and Vite.",
+  "repository": "https://github.com/bracketedrebels/neui"
 }
