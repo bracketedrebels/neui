@@ -93,3 +93,40 @@ test('the reference layout pairs code with prose and exposes working section lin
   expect(await beside()).toBe(false)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+  test(`scrolling after an anchor jump stays in the new section at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./?path=/docs/utilities-icons--docs')
+    const nav = page.getByRole('navigation', { name: 'On this page' })
+    const geometry = nav.getByRole('link', { name: 'Geometry and state', exact: true })
+    const policies = nav.getByRole('link', { name: 'Modular policies', exact: true })
+    await geometry.click()
+    await expect(page).toHaveURL(/#geometry-and-state$/)
+    await expect(geometry).toHaveAttribute('aria-current', 'location')
+
+    const scrollToSection = async (id: string) => {
+      const target = await page.locator('#' + id).evaluate(heading => {
+        const top = document.querySelector('.guide-bar')!.getBoundingClientRect().bottom
+        return Math.round(window.scrollY + heading.getBoundingClientRect().top - top - 8)
+      })
+      await page.evaluate(y => window.scrollTo(0, y), target)
+      return target
+    }
+
+    const target = await scrollToSection('modular-policies')
+    await expect(policies).toHaveAttribute('aria-current', 'location')
+    // Allow Storybook's deferred hash scroll (200ms plus smooth scrolling) to run
+    // if the scrollspy has accidentally caused the document to re-render.
+    await page.waitForTimeout(800)
+    expect(Math.abs(await page.evaluate(() => window.scrollY) - target)).toBeLessThan(3)
+    await expect(policies).toHaveAttribute('aria-current', 'location')
+    await expect(page).toHaveURL(/#geometry-and-state$/)
+
+    // Explicit navigation must still work, even after manual scrolling.
+    const installation = nav.getByRole('link', { name: 'Installation', exact: true })
+    await installation.click()
+    await expect(page).toHaveURL(/#installation$/)
+    await expect(installation).toHaveAttribute('aria-current', 'location')
+  })
+}
