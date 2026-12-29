@@ -7,7 +7,7 @@ import { checkForms } from './check-form-packages.mjs'
 const folder = await mkdtemp(join(tmpdir(), 'neui-pack-'))
 try {
   const forms = new Map()
-  for (const name of ['i18n', 'leaving', 'landscape', 'focus-tracker', 'cli', 'json-schema', 'morph', 'morph-branching']) {
+  for (const name of ['i18n', 'leaving', 'landscape', 'focus-tracker', 'cli', 'json-schema', 'json-schema-import', 'morph', 'morph-branching']) {
     const output = execFileSync('npm', [
       'pack', '--workspace', './packages/' + name, '--pack-destination', folder, '--json', '--silent',
     ], { encoding: 'utf8' })

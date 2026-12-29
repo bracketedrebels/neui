@@ -14,10 +14,16 @@ export async function testVersions(cli) {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url)
     if (path === '/-/org/neui-tools/package') {
-      const names = ['@other/unsafe', '@neui-tools/cli', '@neui-tools/new-one', '@neui-tools/unsupported', name]
+      const names = ['@other/unsafe', '@neui-tools/cli', '@neui-tools/new-one', '@neui-tools/schema-import', '@neui-tools/unsupported', name]
       res.end(JSON.stringify(Object.fromEntries(names.map(name => [name, 'read-write']))))
     } else if (['/@neui-tools/new-one/latest', '/@neui-tools/cli/latest', '/' + name + '/latest'].includes(path)) {
       res.end(JSON.stringify({ ...manifests['2.0.0'], name: path.slice(1, -7) }))
+    } else if (path === '/@neui-tools/schema-import/latest') {
+      res.end(JSON.stringify({
+        name: '@neui-tools/schema-import', version: '1.0.0',
+        neui: { install: { version: 1, dependency: 'devDependencies', typescript: { contentMapper: true } } },
+        typescript: { contentMapper: { exec: ['node', 'mapper.js'], extensions: ['.schema.yaml'] } },
+      }))
     } else if (path === '/@neui-tools/unsupported/latest') {
       res.end(JSON.stringify({ name: '@neui-tools/unsupported', version: '1.0.0' }))
     } else if (path === '/a=b/@neui-tools/new-one') {
@@ -52,7 +58,7 @@ export async function testVersions(cli) {
     const config = join(app, '.npmrc')
     writeFileSync(config, 'python=/unused/python\n')
     const listed = await run('list')
-    assert.equal(listed.stdout, 'leaving\nnew-one\n')
+    assert.equal(listed.stdout, 'leaving\nnew-one\nschema-import\n')
     assert.equal(listed.stderr, '')
     writeFileSync(config, 'python=/unused/python\n@neui-tools:registry=' + registry + '/a=b/\n')
     const docs = await run('readme', 'new-one')
