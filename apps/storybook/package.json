@@ -40,6 +40,9 @@
     "vite": "^7.2.0",
     "@iconify-json/heroicons": "1.2.3",
     "@iconify-json/lucide": "1.2.169",
-    "@neui-tools/icons-iconify": "*"
+    "@neui-tools/icons-iconify": "*",
+    "mdast-util-to-markdown": "2.2.5",
+    "mdast-util-gfm": "3.1.0",
+    "yaml": "2.9.1"
   }
 }

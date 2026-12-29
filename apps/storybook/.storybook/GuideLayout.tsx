@@ -2,7 +2,7 @@ import { DocsContainer } from '@storybook/addon-docs/blocks'
 import type { ComponentProps } from 'react'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Guide } from './guide-graph.mjs'
-import { guideMetadata } from './guide-seo.mjs'
+import { guideMetadata, markdownUrl } from './guide-seo.mjs'
 import site from './site.json'
 
 /** Renders the documentation graph as a desktop tree or two touch navigation rows. */
@@ -129,10 +129,15 @@ function applyMetadata(guide: Guide) {
   const link = document.createElement('link')
   link.rel = 'canonical'
   link.href = canonical
-  document.head.append(meta, link)
+  const markdown = document.createElement('link')
+  markdown.rel = 'alternate'
+  markdown.type = 'text/markdown'
+  markdown.href = markdownUrl(site)(guide)
+  document.head.append(meta, link, markdown)
   return () => {
     meta.remove()
     link.remove()
+    markdown.remove()
     if (document.title === title) document.title = previousTitle
   }
 }

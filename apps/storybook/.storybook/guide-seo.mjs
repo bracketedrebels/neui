@@ -25,5 +25,11 @@ export const renderSitemap = site => guides => {
     + '</urlset>\n'
 }
 
+/** Return the static file path of a guide's Markdown representation. */
+export const markdownPath = guide => 'docs/' + guide.folder + '.md'
+
+/** Return the public URL of a guide's Markdown representation. */
+export const markdownUrl = site => guide => new URL(markdownPath(guide).split('/').map(encodeURIComponent).join('/'), site.url).href
+
 const escapeXml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&apos;')
