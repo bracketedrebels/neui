@@ -1,10 +1,12 @@
 # shift
 
+Run from the application directory with Node.js 24+ and npm. If Icons is already configured, add just the transition.
+
 ```sh
-npx @neui-tools/cli add icons icon-transition-shift
+npx neuicli add icon-transition-shift
 ```
 
-Run from the application directory. The optional module adds only a dependency. Import the named export from its root and attach it to the motion policy in the Vite configuration.
+For a new setup with Vite and Tailwind CSS 4, run `npx neuicli add icons icon-transition-shift` instead. The CLI configures Icons. The transition adds only a dependency. Import the named export from its root and attach it to the motion policy in the Vite configuration.
 
 ```ts
 const navigation = definePreset({ fallback: shift })

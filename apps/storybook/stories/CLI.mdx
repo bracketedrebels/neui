@@ -11,7 +11,7 @@ Configure NeUI packages in a Vite application from one command.
 
 <div className="guide-pair">
 
-Run the installer from the application directory containing `package.json`, with Node.js 24 or later and npm.
+Use Node.js 24+ and npm. Choose a command and run it from the application directory containing `package.json`. No global installation is required.
 
 ```sh
 npx neuicli add i18n
@@ -28,7 +28,7 @@ npx neuicli list
 npx neuicli readme morph
 ```
 
-`list` discovers @neui-tools packages and checks their latest installation metadata. The legacy `@neui-tools/cli` installer is excluded from discovery, completion, `add` and `readme`. Run `add morph` directly to skip the organization lookup. Use `add morph@latest` to update an installed version.
+`list` discovers @neui-tools packages and checks their latest installation metadata. Run `add morph` directly to skip the organization lookup. Use `add morph@latest` to update an installed version.
 
 In a terminal, `readme` formats the npm README at the current width, including headings, code and tables. It prints once without opening a pager or loading images. Set `NO_COLOR=1` for monochrome output. Pipes and files receive the original Markdown.
 
@@ -69,7 +69,7 @@ npx neuicli add i18n leaving landscape focus-tracker
 | icons | dependencies | Registers the Vite plugin, seeds a local generated CSS file and imports it into Tailwind v4. |
 | icons-iconify | dependencies | Adds a local collection adapter. Install the desired JSON sets separately. |
 | icon-transition-dissolve, icon-transition-shift | dependencies | Add optional drawing functions. Choose their presets in Vite. |
-| morph, morph-branching, json-schema | dependencies | No configuration edits. Morph and its extension require React 18 and React DOM 18. |
+| morph, morph-branching, json-schema | dependencies | No configuration edits. Use matching React and React DOM versions for Morph and its extension (18.0.1+ within 18.x, or 19.x). |
 | landscape | dependencies | Registers the Landscape Vite plugin and imports its Tailwind stylesheet. |
 
 Inside an npm workspace, run the command in the target application. npm updates that application's manifest and the shared lockfile. The CLI adds missing configuration entries. When a config is shared or ambiguous, the command prints the edits to apply manually.

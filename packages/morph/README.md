@@ -4,9 +4,15 @@ A Draft-07 schema describes the data. A pipeline of React components decides whi
 
 ## Installation
 
-From the application directory, run `npx @neui-tools/cli add morph`. This adds runtime dependencies without editing configuration files.
+Run from the application directory containing `package.json` with Node.js 24+ and npm.
 
-Install the ESM package with matching versions of React and React DOM (19.x or 18.x from 18.0.1). TypeScript declarations are included. No Vite plugin or stylesheet is required. In the examples, `create` is the default export and `field` is the named export `module`.
+```sh
+npx neuicli add morph
+```
+
+The CLI adds the requested packages to `dependencies` and leaves configuration files unchanged.
+
+Use matching versions of React and React DOM (19.x or 18.x from 18.0.1). TypeScript declarations are included. No Vite plugin or stylesheet is required. In the examples, `create` is the default export and `field` is the named export `module`.
 
 ## A controlled quantity
 

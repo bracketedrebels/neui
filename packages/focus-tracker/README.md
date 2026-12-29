@@ -7,7 +7,7 @@
 В каталоге Vite-приложения с `package.json` выполните команду с Node.js 24+ и npm.
 
 ```sh
-npx @neui-tools/cli add focus-tracker
+npx neuicli add focus-tracker
 ```
 
 CLI добавит пакет в `dependencies` и зарегистрирует `neuiFocusTracker()` в Vite. Если конфигурация общая для нескольких приложений или CLI не смог выбрать файл, примените правки из вывода команды вручную.

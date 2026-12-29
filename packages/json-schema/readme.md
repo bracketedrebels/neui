@@ -1,6 +1,12 @@
 # Draft-07 schemas and data inference
 
-From the application directory, run `npx neuicli add json-schema`. This adds runtime dependencies without editing configuration files.
+Run from the application directory containing `package.json` with Node.js 24+ and npm.
+
+```sh
+npx neuicli add json-schema
+```
+
+The CLI adds the requested packages to `dependencies` and leaves configuration files unchanged.
 
 Describe a schema with `Draft7Schema` and infer its data type with `Satisfies`. Type-only imports add no runtime code. The same entry point exports `traversal` for selecting branches and generating initial values.
 

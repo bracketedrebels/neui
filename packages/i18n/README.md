@@ -24,7 +24,7 @@ export function SaveButton() {
 В каталоге Vite-приложения с `package.json` выполните команду с Node.js 24+ и npm.
 
 ```sh
-npx @neui-tools/cli add i18n
+npx neuicli add i18n
 ```
 
 CLI добавит пакет в `devDependencies`, зарегистрирует `neuiI18n()` в Vite, подключит глобальный тип `tr` и плагин редактора TypeScript. Если проект разделён на несколько конфигураций TypeScript, CLI укажет экстрактору `tsconfig` приложения. Если конфигурация общая или выбор файла неоднозначен, CLI выведет инструкции для ручной настройки.
