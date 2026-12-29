@@ -9,7 +9,7 @@ import { neuiIcons } from '@neui-tools/icons/vite'
 
 /** Configure the preview using only public package entry points. */
 export function previewIcons() {
-  return neuiIcons({ icons, presets: { default: { fallback: crossfade }, navigation, quiet: { fallback: shift } } })
+  return neuiIcons({ icons, presets: { default: { fallback: crossfade }, navigation, 'core-navigation': { fallback: crossfade, pairs: navigation.pairs }, dissolve: { fallback: dissolve }, quiet: { fallback: shift } } })
 }
 
 const icons = defineIcons({

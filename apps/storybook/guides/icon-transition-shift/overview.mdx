@@ -1,0 +1,34 @@
+import { Meta, Story } from '@storybook/addon-docs/blocks'
+import * as Stories from '../../stories/Icons.stories'
+
+<Meta title="Utilities/Shift" name="Docs" />
+
+<h1 className="guide-title">Shift</h1>
+
+## Installation
+
+Run from the application directory with Node.js 24+ and npm. If Icons is already configured, add just the transition.
+
+```sh
+npx neuicli add icon-transition-shift
+```
+
+For a new setup with Vite and Tailwind CSS 4, run `npx neuicli add icons icon-transition-shift` instead. The CLI configures Icons. The transition adds only a dependency. ## Configure a preset
+
+Import the named export from its root and attach it to the motion policy in the Vite configuration.
+
+```ts
+import { definePreset } from '@neui-tools/icons'
+import { shift } from '@neui-tools/icon-transition-shift'
+
+const navigation = definePreset({ fallback: shift })
+```
+
+Move both endpoints to the right, one 24-unit viewport apart. The incoming shape enters from the left. The synchronous draw callback accepts ctx, from, to and progress in [0, 1]. It can also be the draw function for one pair. Use icon-preset-navigation on an ancestor and icon-transition on each icon after registering navigation. Both Canvas and Paint Worklet use the same function.
+
+
+## Try the transition
+
+Toggle the icons to compare both directions.
+
+<Story of={Stories.Shift} />

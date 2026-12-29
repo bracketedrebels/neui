@@ -1,4 +1,5 @@
 import { previewIcons } from './icons'
+import { discoverGuides } from './guide-graph.mjs'
 import { neuiFocusTracker } from '@neui-tools/focus-tracker/vite'
 import neuiI18n from '@neui-tools/i18n/vite'
 import type { StorybookConfig } from '@storybook/react-vite'
@@ -8,9 +9,11 @@ import { neuiLeaving } from '@neui-tools/leaving/vite'
 
 import { gap, stickyGeometry, neuiLandscape } from '@neui-tools/landscape/vite'
 
+const guides = discoverGuides(process.cwd())
+
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
-  stories: ['../stories/**/*.mdx', '../stories/**/*.stories.tsx'],
+  stories: [...guides.map(guide => '../guides/' + guide.folder + '/overview.mdx'), '../stories/**/*.stories.tsx'],
   addons: [
     {
       name: '@storybook/addon-docs',
@@ -20,6 +23,7 @@ const config: StorybookConfig = {
   viteFinal: async config => ({
     ...config,
     base: './',
+    define: { ...config.define, __NEUI_GUIDES__: JSON.stringify(guides) },
     // Linked CommonJS workspaces live outside node_modules after Vite resolves symlinks.
     optimizeDeps: { ...config.optimizeDeps, include: [...(config.optimizeDeps?.include ?? []), '@neui-tools/json-schema'] },
     build: {

@@ -1,0 +1,31 @@
+import { Meta, Source, Story } from '@storybook/addon-docs/blocks'
+import * as Stories from '../../stories/Morph.stories'
+import branchSource from '../../stories/MorphBranchExample.tsx?raw'
+
+<Meta title="Utilities/Branching" name="Docs" />
+
+<h1 className="guide-title">Branching</h1>
+
+Select an active schema and preserve drafts across branch changes.
+
+## Installation
+
+Install the extension alongside the form builder.
+
+```sh
+npx neuicli add morph morph-branching json-schema
+```
+
+## Configure the pipeline
+
+The selector proposes a complete object with a new `kind` and an empty name. The `const` constraint on `kind` selects exactly one `oneOf` alternative. Put `branching(resolve)` first so later modules receive the active schema. Add `drafts()` before the controls to restore the last valid recipient on return. Remove just that module to start with a blank name on every switch. Unmounting the form clears its drafts.
+
+The parent only needs valid recipients. With `match(constVoid, setValue)`, errors leave the current recipient untouched.
+
+## Try branch switching
+
+Change the full name, switch **Bill to** to **Company** and enter a company name. Switch back to **Person**. Both alternatives use the same `name` property, but each remembers its own text.
+
+<Story of={Stories.Branches} />
+
+<Source code={branchSource} language="tsx" />

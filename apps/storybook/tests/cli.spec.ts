@@ -10,18 +10,48 @@ test('opens the CLI guide and discloses the package installation strategy', asyn
   await expect(page.locator('details[open]')).toContainText('@neui-tools/landscape/tailwind.css')
 })
 
-test('all indexed package guides share navigation and put installation before the example on mobile', async ({ page }) => {
+test('all indexed guides expose installation and bottom navigation on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const index = await (await page.request.get('./index.json')).json()
   const entries = Object.values(index.entries).filter((entry: any) => entry.type === 'docs' && entry.title.startsWith('Utilities/')) as { id: string; title: string }[]
+  expect(entries.length).toBeGreaterThan(9)
   for (const entry of entries) {
     await page.goto('./?path=/docs/' + entry.id)
     const nav = page.getByRole('navigation', { name: 'Package guides' })
-    await expect(nav.getByRole('link')).toHaveCount(entries.length)
-    await expect(nav.getByRole('link', { name: entry.title.slice(10), exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.locator('a[aria-current]')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(/Installation/)
     await expect(page.getByRole('link', { name: 'NEUI on GitHub' })).toBeVisible()
+    await expect(page).toHaveTitle(entry.title.slice(10) + ' · NEUI')
+    const bounds = await nav.boundingBox()
+    expect(bounds!.y + bounds!.height).toBeCloseTo(844, 0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   }
+})
+
+test('extensions have their own guides and keep the parent selected on touch', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./?path=/docs/utilities-icons--docs')
+  const root = page.getByRole('navigation', { name: 'Package guides' })
+  const details = page.getByRole('navigation', { name: 'On this page' })
+  await expect(root.getByRole('link', { name: 'Icons', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(root.getByRole('link', { name: 'Shift', exact: true })).toHaveCount(0)
+  await details.getByRole('link', { name: 'Shift', exact: true }).click()
+  await expect(page).toHaveTitle('Shift · NEUI')
+  await expect(root.getByRole('link', { name: 'Icons', exact: true })).toHaveAttribute('aria-current', 'location')
+  await expect(details.getByRole('link', { name: 'Shift', exact: true })).toHaveAttribute('aria-current', 'page')
+  await details.getByRole('link', { name: 'Try the transition' }).click()
+  await expect(page).toHaveURL(/#try-the-transition$/)
+  await page.getByRole('button', { name: 'Toggle icons' }).click()
+  await expect(page.getByRole('button', { name: 'Toggle icons' })).toHaveAttribute('aria-pressed', 'true')
+  await details.getByRole('link', { name: '← Icons' }).click()
+  await expect(page).toHaveTitle('Icons · NEUI')
+  await expect(page.getByText('Local shift', { exact: true })).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const desktop = page.getByRole('navigation', { name: 'Package guides' })
+  await desktop.getByRole('link', { name: 'Branching', exact: true }).click()
+  await expect(page).toHaveTitle('Branching · NEUI')
+  await expect(desktop.getByRole('link', { name: 'Branching', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(desktop.getByRole('link', { name: 'Morph', exact: true })).toHaveAttribute('aria-current', 'location')
 })
 
 test('the reference layout pairs code with prose and exposes working section links', async ({ page }) => {
