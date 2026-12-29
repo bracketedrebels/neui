@@ -13,6 +13,7 @@ const guides = discoverGuides(process.cwd())
 
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
+  staticDirs: ['../public'],
   stories: [...guides.map(guide => '../guides/' + guide.folder + '/overview.mdx'), '../stories/**/*.stories.tsx'],
   addons: [
     {

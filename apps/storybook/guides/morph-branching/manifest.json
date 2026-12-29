@@ -1,4 +1,6 @@
 {
   "title": "Branching",
+  "headline": "Branching forms and draft restoration",
+  "description": "Add schema branch selection and draft restoration to forms built with Morph.",
   "extends": "@neui-tools/morph"
 }

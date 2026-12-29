@@ -1,3 +1,5 @@
 {
-  "title": "Leaving"
+  "title": "Leaving",
+  "headline": "React unmount animations with CSS",
+  "description": "Animate React elements leaving the tree with native CSS transitions, including keyed lists, cancellation and reduced motion."
 }

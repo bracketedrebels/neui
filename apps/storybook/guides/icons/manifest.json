@@ -1,3 +1,5 @@
 {
-  "title": "Icons"
+  "title": "Icons",
+  "headline": "Tailwind CSS animated SVG icons",
+  "description": "Animate SVG mask icon transitions with reusable presets, Tailwind utilities and native or Canvas rendering."
 }

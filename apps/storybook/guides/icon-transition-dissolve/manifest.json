@@ -1,4 +1,6 @@
 {
   "title": "Dissolve",
+  "headline": "Dissolving icon transitions",
+  "description": "Add an optional mosaic dissolve drawing transition to SVG mask icons using a reusable transition preset.",
   "extends": "@neui-tools/icons"
 }

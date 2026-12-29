@@ -7,7 +7,7 @@ for (const [label, url] of [
   test(`the ${label} opens the standalone guide`, async ({ page }) => {
     await page.goto(url)
     await expect(page.getByRole('heading', { level: 1, name: 'Leaving' })).toBeVisible()
-    await expect(page).toHaveTitle('Leaving · NEUI')
+    await expect(page).toHaveTitle('Leaving · React unmount animations with CSS · NEUI')
     const github = page.getByRole('link', { name: 'NEUI on GitHub' })
     await expect(github).toBeInViewport()
     await expect(github).toHaveAttribute('href', 'https://github.com/bracketedrebels/neui')

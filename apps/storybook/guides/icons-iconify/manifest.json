@@ -1,4 +1,6 @@
 {
   "title": "Iconify",
+  "headline": "Iconify collection adapter",
+  "description": "Convert local Iconify JSON collections into SVG mask icon definitions for Vite and Tailwind CSS.",
   "extends": "@neui-tools/icons"
 }

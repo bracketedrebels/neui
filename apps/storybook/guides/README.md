@@ -2,10 +2,10 @@
 
 Each guide lives in a directory matching the workspace directory under `packages/`. The generator reads that workspace's package name; it is not duplicated in the guide metadata.
 
-Add `manifest.json` with a display title and, for an extension, the parent package name:
+Add `manifest.json` with a display title, concise descriptive headline, plain-text description and, for an extension, the parent package name:
 
 ```json
-{ "title": "Example", "extends": "@example/core" }
+{ "title": "Example", "headline": "Accessible form controls", "description": "Compose keyboard-accessible controls.", "extends": "@example/core" }
 ```
 
 Omit `extends` for a root library. There is no separate kind or central list. Missing parents, duplicate identities or routes and cyclic relationships fail discovery.
@@ -17,3 +17,5 @@ Add `overview.mdx` using Storybook's MDX blocks. Use the title `Utilities/<title
 Wrap wide Markdown reference tables in a focusable `neui-reference-table` region with an accessible label, so the table can scroll independently of the page on narrow screens.
 
 Guide changes stay in this private application and do not change the npm archives.
+
+The build generates `sitemap.xml` from the verified guide graph using the deployment URL in `.storybook/site.json`. The guide layout uses the same canonical URLs, headlines and descriptions in the rendered document head. Keep Search Console verification files in `public/`; Storybook copies them unchanged to each deployment. Only documentation routes are submitted, not individual story canvases. No separate SEO catalog is maintained.

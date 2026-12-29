@@ -72,13 +72,16 @@ function readGuideTree(directory, folder, packageName, guides, child = '') {
   const relative = child ? folder + '/' + child : folder
   const location = join(directory, relative)
   const manifest = readJson(join(location, 'manifest.json'))
-  if (!manifest || typeof manifest !== 'object' || Object.keys(manifest).some(key => !['title', 'extends'].includes(key))
+  if (!manifest || typeof manifest !== 'object' || Object.keys(manifest).some(key => !['title', 'headline', 'description', 'extends'].includes(key))
     || typeof manifest.title !== 'string' || !manifest.title.trim()
+    || typeof manifest.headline !== 'string' || !manifest.headline.trim()
+    || typeof manifest.description !== 'string' || !manifest.description.trim()
     || (Object.hasOwn(manifest, 'extends') && (typeof manifest.extends !== 'string' || !manifest.extends.trim())))
     throw Error('Invalid guide manifest: ' + relative)
   if (!existsSync(join(location, 'overview.mdx'))) throw Error('Missing overview.mdx: ' + relative)
   if (child && !manifest.extends) throw Error('Bundled guide must declare extends: ' + relative)
   guides.push({ folder: relative, packageName, key: child ? packageName + '#' + child : packageName, title: manifest.title,
+    headline: manifest.headline, description: manifest.description,
     id: 'utilities-' + slug(manifest.title) + '--docs',
     ...(manifest.extends ? { extends: manifest.extends } : {}) })
   for (const entry of readdirSync(location, { withFileTypes: true })) {

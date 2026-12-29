@@ -1,3 +1,5 @@
 {
-  "title": "Focus Tracker"
+  "title": "Focus Tracker",
+  "headline": "CSS focus position tracking",
+  "description": "Track the focused element and its geometry inside a container, exposing position and dimensions through CSS custom properties."
 }

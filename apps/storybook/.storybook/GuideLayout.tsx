@@ -2,6 +2,8 @@ import { DocsContainer } from '@storybook/addon-docs/blocks'
 import type { ComponentProps } from 'react'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Guide } from './guide-graph.mjs'
+import { guideMetadata } from './guide-seo.mjs'
+import site from './site.json'
 
 /** Renders the documentation graph as a desktop tree or two touch navigation rows. */
 export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
@@ -17,9 +19,9 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
 
   useEffect(() => {
     if (!current) return
-    document.title = current.title + ' · NEUI'
     const node = article.current
     if (!node) return
+    const clearMetadata = applyMetadata(current)
     let frame = 0
     const updateActive = () => {
       cancelAnimationFrame(frame)
@@ -46,6 +48,7 @@ export function GuideLayout(props: ComponentProps<typeof DocsContainer>) {
       window.removeEventListener('scroll', updateActive)
       window.removeEventListener('resize', updateActive)
       cancelAnimationFrame(frame)
+      clearMetadata()
     }
   }, [current])
 
@@ -115,6 +118,24 @@ const guides = __NEUI_GUIDES__
 const roots = guides.filter(guide => !guide.extends)
 const parentOf = (guide: Guide) => guides.find(candidate => candidate.key === guide.extends)
 const childrenOf = (guide: Guide) => guides.filter(candidate => candidate.extends === guide.key)
+
+function applyMetadata(guide: Guide) {
+  const { title, description, canonical } = guideMetadata(site)(guide)
+  const previousTitle = document.title
+  document.title = title
+  const meta = document.createElement('meta')
+  meta.name = 'description'
+  meta.content = description
+  const link = document.createElement('link')
+  link.rel = 'canonical'
+  link.href = canonical
+  document.head.append(meta, link)
+  return () => {
+    meta.remove()
+    link.remove()
+    if (document.title === title) document.title = previousTitle
+  }
+}
 
 function rootOf(guide: Guide): Guide {
   const parent = parentOf(guide)

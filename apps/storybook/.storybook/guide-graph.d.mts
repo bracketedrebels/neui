@@ -5,6 +5,8 @@ export interface Guide {
   /** Package name or package-qualified bundled guide key. */
   key: string
   title: string
+  headline: string
+  description: string
   id: string
   extends?: string
 }

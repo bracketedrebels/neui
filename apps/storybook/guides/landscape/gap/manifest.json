@@ -1,4 +1,6 @@
 {
   "title": "Gap",
+  "headline": "Cut gaps in SVG relief paths",
+  "description": "Exclude intervals from Landscape relief geometry without changing the original curve or shifting light positions.",
   "extends": "@neui-tools/landscape"
 }

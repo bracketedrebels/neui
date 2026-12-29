@@ -1,4 +1,6 @@
 {
   "title": "Shift",
+  "headline": "Sliding icon transitions",
+  "description": "Add an optional directional shift drawing transition to SVG mask icons using a reusable transition preset.",
   "extends": "@neui-tools/icons"
 }

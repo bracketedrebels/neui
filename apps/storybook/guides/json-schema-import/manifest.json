@@ -1,4 +1,6 @@
 {
   "title": "JSON Schema Import",
+  "headline": "Import JSON Schema into TypeScript",
+  "description": "Import YAML and JSON schemas in Vite and TypeScript with generated types for Draft-07 schemas.",
   "extends": "@neui-tools/json-schema"
 }
