@@ -1,0 +1,89 @@
+{
+  "name": "@neui-tools/json-schema-import",
+  "version": "0.1.0",
+  "description": "Import normalized Draft-07 YAML schemas in TypeScript and Vite.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bracketedrebels/neui.git",
+    "directory": "packages/json-schema-import"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "neui": {
+    "manualFirstPublish": true,
+    "install": {
+      "version": 1,
+      "dependency": "devDependencies",
+      "vite": {
+        "from": "@neui-tools/json-schema-import/vite",
+        "export": "default",
+        "local": "schemaImports"
+      },
+      "typescript": {
+        "contentMapper": true
+      }
+    }
+  },
+  "typescript": {
+    "contentMapper": {
+      "exec": [
+        "node",
+        "dist/mapper.js"
+      ],
+      "compilerOptions": [],
+      "extensions": [
+        ".schema.yaml",
+        ".schema.yml"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node src/index.test.mjs",
+    "typecheck": "npm run build && tsc -p tsconfig.tests.json",
+    "test:pack": "node tests/packed.mjs"
+  },
+  "dependencies": {
+    "@neui-tools/json-schema": "^0.6.0",
+    "ajv": "^8.20.0",
+    "yaml": "^2.9.1"
+  },
+  "peerDependencies": {
+    "vite": "^7.2.0 || ^8.0.0",
+    "typescript": "^7.1.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    },
+    "typescript": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "7.1.2",
+    "vite": "^7.3.8"
+  }
+}

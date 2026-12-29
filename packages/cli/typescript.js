@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { append, owned, property, read } from './config.js'
 
 export function setupTypes(operation, shared, edits, manual) {
-  const { plugin: service, reference: marker, settings: config } = operation
+  const { contentMapper, plugin: service, reference: marker, settings: config } = operation
   const reference = marker && '/// <reference types="' + marker + '" />'
   const plugin = JSON.stringify({ name: service })
   const settings = config && existsSync(config.file) ? JSON.parse(edits.get(config.file) ?? read(config.file)) : {}
@@ -14,6 +14,7 @@ export function setupTypes(operation, shared, edits, manual) {
   const condition = config?.referenceWhen
   const custom = condition && settings[condition.key] !== undefined && settings[condition.key] !== condition.equals
   const instructions = () => {
+    if (contentMapper) manual.push(path + ': add ' + JSON.stringify({ package: contentMapper }) + ' to contentMappers.')
     if (service) manual.push(path + ': add ' + plugin + ' to compilerOptions.plugins.')
     if (marker) manual.push(path + ': ' + (custom ? condition.otherwise : 'include a declaration file containing ' + reference))
   }
@@ -26,6 +27,16 @@ export function setupTypes(operation, shared, edits, manual) {
   const file = ts.parseJsonText(path, source)
   const object = file.statements[0]?.expression
   if (file.parseDiagnostics.length || !object || !ts.isObjectLiteralExpression(object)) return instructions()
+  if (contentMapper) {
+    const entry = JSON.stringify({ package: contentMapper })
+    const mappers = property(object, 'contentMappers')
+    if (mappers && !ts.isArrayLiteralExpression(mappers)) return instructions()
+    if (mappers?.elements.some(item => ts.isObjectLiteralExpression(item) &&
+        property(item, 'package')?.text === contentMapper)) return
+    if (!mappers && property(object, 'extends')) return instructions()
+    edits.set(path, mappers ? append(source, mappers, [entry]) : append(source, object, ['"contentMappers": [' + entry + ']']))
+    return
+  }
   const parsed = ts.getParsedCommandLineOfConfigFile(resolve(path), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic() {} })
   if (!parsed || parsed.errors.length) return instructions()
   if (service && !parsed.options.plugins?.some(p => p.name === service)) {

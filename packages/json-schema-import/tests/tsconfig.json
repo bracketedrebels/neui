@@ -1,0 +1,5 @@
+{
+  "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "noEmit": true },
+  "contentMappers": [{ "package": "@neui-tools/json-schema-import" }],
+  "files": ["consumer.ts"]
+}

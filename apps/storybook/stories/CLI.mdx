@@ -16,6 +16,7 @@ Run the installer from the application directory containing `package.json`, with
 ```sh
 npx neuicli add i18n
 npx neuicli add morph morph-branching json-schema
+npx neuicli add json-schema-import json-schema
 ```
 
 </div>
@@ -53,6 +54,7 @@ npx neuicli add i18n leaving landscape focus-tracker
 
 | Package | npm saves it in | Application configuration |
 | --- | --- | --- |
+| json-schema-import | devDependencies | Registers the Vite plugin and TypeScript 7.1 content mapper. Run the compiler with `--runExternalCode`. |
 | i18n | devDependencies | Registers the Vite transform, the TypeScript marker declaration and the editor plugin. |
 | leaving | dependencies | Registers the Leaving Vite plugin and imports its Tailwind stylesheet. |
 | focus-tracker | dependencies | Registers the Focus Tracker Vite plugin. |

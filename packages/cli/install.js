@@ -136,7 +136,13 @@ function strategy(manifest, name) {
   }
   if ('typescript' in spec) {
     const t = spec.typescript
-    fields(t, ['plugin', 'reference', 'settings'])
+    fields(t, ['plugin', 'reference', 'settings', 'contentMapper'])
+    if ('contentMapper' in t) {
+      const mapper = manifest.typescript?.contentMapper
+      if (t.contentMapper !== true || t.plugin || t.reference || t.settings ||
+          !Array.isArray(mapper?.exec) || !mapper.exec.length || !mapper.exec.every(value => typeof value === 'string' && value)) fail()
+      return { ...spec, typescript: { contentMapper: name } }
+    }
     if ((!t.plugin && !t.reference) || ('plugin' in t && !entry(t.plugin)) || ('reference' in t && !entry(t.reference))) fail()
     if ('settings' in t) {
       const s = t.settings
