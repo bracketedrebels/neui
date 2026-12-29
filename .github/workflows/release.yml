@@ -1,33 +1,82 @@
-name: Deploy release to npm
-on: workflow_dispatch
-
+name: Publish and verify guide release packages independently
+on:
+  push:
+    branches: [codex/verify-guides-68]
 permissions:
   contents: read
 concurrency:
   group: npm-release
   queue: max
-
 jobs:
   publish:
-    if: startsWith(github.ref, 'refs/tags/neui-release-')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+    env:
+      SOURCE: 24d942b7ab81af85cc6ef45d60db6e2622a71cce
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 24d942b7ab81af85cc6ef45d60db6e2622a71cce
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
-      - run: npm ci --ignore-scripts
-      - name: Publish the tarballs attached to the GitHub Release
+      - name: Download verified release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$GITHUB_REF_NAME" = "neui-release-$GITHUB_SHA"
-          gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft | grep -Fx false
-          gh release download "$GITHUB_REF_NAME" -p '*.tgz' -p release.json -D "$RUNNER_TEMP/release"
-          node scripts/release/publish.mjs "$RUNNER_TEMP/release"
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          tag="neui-release-$SOURCE"
+          gh release view "$tag" --json isDraft --jq .isDraft | grep -Fx false
+          gh release download "$tag" -p '*.tgz' -p release.json -D "$RUNNER_TEMP/release"
+      - name: Check integrity and publish missing packages
+        run: |
+          cd "$RUNNER_TEMP/release"
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process'
+          import {createHash} from 'node:crypto'
+          import {readFileSync} from 'node:fs'
+          import {setTimeout as wait} from 'node:timers/promises'
+          const {commit, assets} = JSON.parse(readFileSync('release.json'))
+          const allowed = new Set(["neuicli","@neui-tools/focus-tracker","@neui-tools/i18n","@neui-tools/icon-transition-dissolve","@neui-tools/icon-transition-shift","@neui-tools/icons","@neui-tools/icons-iconify","@neui-tools/json-schema","@neui-tools/json-schema-import","@neui-tools/landscape","@neui-tools/leaving","@neui-tools/morph","@neui-tools/morph-branching"])
+          if(commit !== process.env.SOURCE || assets.length !== allowed.size) throw Error('Unexpected release')
+          for(const {name,version,integrity,filename,manual} of assets) {
+            if(!allowed.delete(name) || manual || !/^[a-z0-9.-]+\.tgz$/.test(filename)) throw Error('Unexpected asset '+name)
+            if('sha512-'+createHash('sha512').update(readFileSync(filename)).digest('base64') !== integrity) throw Error('Integrity mismatch')
+            const m=JSON.parse(execFileSync('tar',['-xOf',filename,'package/package.json']))
+            if(m.name!==name || m.version!==version || m.private) throw Error('Manifest mismatch')
+          }
+          async function check({name,version,integrity}) {
+            const res=await fetch('https://registry.npmjs.org/'+name.replace('/','%2f')+'?check='+Date.now(),{headers:{'Cache-Control':'no-cache'}})
+            if(!res.ok) throw Error('Registry HTTP '+res.status)
+            const m=await res.json()
+            const latest=m['dist-tags']?.latest
+            console.log('Registry',name,version,'latest',latest)
+            if(!m.versions?.[version]) {
+              if(!latest || latest.localeCompare(version,'en',{numeric:true})>=0) throw Error('Check latest')
+              return false
+            }
+            if(m.versions[version].dist.integrity!==integrity) throw Error('Published bytes differ')
+            if(latest!==version) throw Error('Check dist-tag')
+            console.log('Verified',name,version,'README',m.readme?.includes('npx neuicli add'),!m.readme?.includes('@neui-tools/cli'))
+            return true
+          }
+          const retry=[]
+          for(const a of assets) {
+            try {
+              if(await check(a)) continue
+              retry.push(a)
+              if(['neuicli','@neui-tools/focus-tracker','@neui-tools/i18n'].includes(a.name)) continue
+              execFileSync('npm',['publish','./'+a.filename,'--access','public','--ignore-scripts','--provenance','--tag','latest'],{stdio:'inherit'})
+            } catch(e) {console.log('Attempt',a.name,a.version,e.message); if(!retry.includes(a)) retry.push(a)}
+          }
+          if(retry.length) await wait(30000)
+          for(const a of retry) {
+            try { if(await check(a)) continue } catch(e) {console.log(e.message)}
+            console.log('FAILED',a.name,a.version)
+            process.exitCode=1
+          }
+          JS
