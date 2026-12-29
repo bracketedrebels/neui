@@ -20,7 +20,7 @@ export async function testVersions(cli) {
       res.end(JSON.stringify({ ...manifests['2.0.0'], name: path.slice(1, -7) }))
     } else if (path === '/@neui-tools/unsupported/latest') {
       res.end(JSON.stringify({ name: '@neui-tools/unsupported', version: '1.0.0' }))
-    } else if (path === '/@neui-tools/new-one') {
+    } else if (path === '/a=b/@neui-tools/new-one') {
       res.end(JSON.stringify({ name: '@neui-tools/new-one', readme: '# New utility\n' }))
     } else if (path === '/' + name) {
       res.setHeader('content-type', 'application/json')
@@ -49,8 +49,16 @@ export async function testVersions(cli) {
       cwd: app, env: { ...process.env, npm_config_registry: registry, npm_config_audit: 'false', npm_config_cache: join(root, 'cache') },
     })
     const add = (...args) => run('add', ...args)
-    assert.equal((await run('list')).stdout, 'leaving\nnew-one\n')
-    assert.equal((await run('readme', 'new-one')).stdout, '# New utility\n')
+    const config = join(app, '.npmrc')
+    writeFileSync(config, 'python=/unused/python\n')
+    const listed = await run('list')
+    assert.equal(listed.stdout, 'leaving\nnew-one\n')
+    assert.equal(listed.stderr, '')
+    writeFileSync(config, 'python=/unused/python\n@neui-tools:registry=' + registry + '/a=b/\n')
+    const docs = await run('readme', 'new-one')
+    assert.equal(docs.stdout, '# New utility\n')
+    assert.equal(docs.stderr, '')
+    rmSync(config)
     await assert.rejects(run('readme', '../other'), /Expected a utility name/)
     for (const spec of ['cli', 'cli@latest', 'cli@0.4.1', '@neui-tools/cli']) {
       await assert.rejects(add(spec), /Expected name/)

@@ -20,6 +20,8 @@ npx neuicli readme morph
 
 `list` discovers @neui-tools packages and checks their latest installation metadata. The legacy `@neui-tools/cli` installer is excluded from discovery, completion, `add` and `readme`. Use `readme` for raw Markdown from npm. Run `add morph` directly to skip the organization lookup. Use `add morph@latest` to update an installed version.
 
+If npx reports an unknown npm configuration key before startup, check the indicated npm configuration. For quiet output in scripts, use `npx --loglevel=error neuicli list`.
+
 For Bash, load the names once per shell. Repeat the second line to refresh completion.
 
 ```bash
