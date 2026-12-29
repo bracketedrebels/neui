@@ -463,6 +463,43 @@ test('hoistEnum projects a required shared tag and keeps branch-specific constra
   assert.deepEqual(input, { oneOf })
 })
 
+test('hoistEnum preserves tag schemas referenced by other fields', () => {
+  for (const [key, pointer] of [['kind', 'kind'], ['kind/~', 'kind~1~0']]) {
+    const input = {
+      type: 'object',
+      properties: { [key]: { type: 'string' }, note: { $ref: '#/properties/' + pointer } },
+      oneOf: ['a', 'b'].map(kind => ({
+        type: 'object', required: [key], properties: { [key]: { const: kind } },
+      })),
+    }
+    const original = ajv.compile(input)
+    const samples = [
+      { [key]: 'a', note: 'other' }, { [key]: 'b', note: 'a' }, { [key]: 'other', note: 'a' },
+      { [key]: 'a', note: 42 }, { [key]: 'b' }, { note: 'other' },
+    ]
+    assert.equal(original(samples[0]), true)
+    for (const step of [hoistEnum, everything]) {
+      const result = normalize(step)(input)
+      const converted = ajv.compile(result)
+      for (const data of samples) assert.equal(converted(data), original(data), JSON.stringify(data))
+      assert.deepEqual(result.properties[key], input.properties[key])
+    }
+  }
+})
+
+test('hoistEnum still projects a tag when only an unrelated field is referenced', () => {
+  const input = {
+    type: 'object',
+    properties: { kind: { type: 'string' }, label: { type: 'string' }, note: { $ref: '#/properties/label' } },
+    oneOf: ['a', 'b'].map(kind => ({
+      type: 'object', required: ['kind'], properties: { kind: { const: kind } },
+    })),
+  }
+  const result = normalize(hoistEnum)(input)
+  assert.deepEqual(result.properties.kind, { type: 'string', enum: ['a', 'b'] })
+  assert.equal(ajv.compile(result)({ kind: 'a', note: 'other' }), true)
+})
+
 test('mergeAllOf combines independent constraints and keeps implicit types conditional', () => {
   const input = {
     type: 'object', required: ['a'], properties: { a: { type: 'number' } },

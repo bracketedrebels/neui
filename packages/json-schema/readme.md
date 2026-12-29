@@ -64,7 +64,7 @@ Import each step from its own `normalizers/<name>` entry or use the named export
 
 - `singletonEnumToConst` turns `enum: ['card']` into `const: 'card'`. Run it before `hoistEnum` to recognize singleton enums as tags.
 - `hoistCommonProperties` promotes identical properties and common required names from object alternatives. Closed branches keep local property declarations so they continue to accept those names.
-- `hoistEnum` adds an enum to the shared required tag of object alternatives in `oneOf`. Each branch keeps its constant and other constraints. A closed parent must already declare the tag.
+- `hoistEnum` adds an enum to the shared required tag of object alternatives in `oneOf`. Each branch keeps its constant and other constraints. A closed parent must already declare the tag. Tags whose parent property is a local reference target are left unchanged.
 - `constantsToEnum` turns `oneOf: [{ const: 'red' }, { const: 'blue' }]` into `enum: ['red', 'blue']`. Duplicate values, labeled choices and additional branch constraints keep their original alternatives.
 - `simplifyBooleans` removes neutral operands and evaluates boolean combinations. For instance, `oneOf: [true, { type: 'string' }]` becomes `{ not: { type: 'string' } }`.
 - `mergeAllOf` combines simple constraints such as required keys, disjoint properties and compatible bounds. It keeps complex alternatives and intersections that would change the scope of `additionalProperties` or `additionalItems`.
