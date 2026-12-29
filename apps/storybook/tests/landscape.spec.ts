@@ -475,7 +475,7 @@ test('the Gap guide mounts the extension example separately from Landscape', asy
   const demo = page.locator('[data-example="gap-motion"]')
   await expect(demo).toBeVisible()
   await expect(demo.locator('canvas[data-renderer]')).toBeAttached({ timeout: 15000 })
-  await expect(page).toHaveTitle('Gap · NEUI')
+  await expect(page).toHaveTitle('Gap · Cut gaps in SVG relief paths · NEUI')
 })
 
 test('moving a gap preserves arc length and animates separate paths', async ({ page }) => {
