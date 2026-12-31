@@ -227,6 +227,8 @@ export function mount(root, report, exec = executor(), supplied, plugins = [], s
         g.end = 0
         if (!g.turns) g.shape = 0
       }
+      if (mesh !== g && g.z > 0 && mesh.paths.some((p) => p.loop))
+        g.outline = { segments: mesh.segments, paths: mesh.paths }
       items.push(g)
       snapshot.push({ el: g.el, g })
     }
@@ -237,8 +239,9 @@ export function mount(root, report, exec = executor(), supplied, plugins = [], s
     const cached = key === previousKey ? last : previousLayout?.key === key ? previousLayout.fields : undefined
     state.reused = !!cached
     if (cached) return of({ ...state, fields: cached, raw: cached, fallback: false, elapsed: 0 })
-    const input = items.map(({ segments, width, turns, z, end, shape, L, paths, whole }) => ({
+    const input = items.map(({ segments, outline, width, turns, z, end, shape, L, paths, whole }) => ({
       segments,
+      outline,
       turns,
       width,
       z,

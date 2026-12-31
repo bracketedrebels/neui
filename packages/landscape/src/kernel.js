@@ -84,10 +84,18 @@ export function solve({ x, y, w, h, items, sag }) {
     lo = new Float32Array(n),
     pins = new Float32Array(n),
     load = 0.0135 * sag
+  let span = 0
+  let ceiling = 0
+  let pressure
   const contacts = Array(n).fill(null),
     bias = new Float64Array(n),
     mul = new Float64Array(n)
   for (const g of items) {
+    ceiling = Math.max(ceiling, g.z)
+    if (g.z > 0 && load && (g.outline ?? g).paths?.some((p) => p.loop)) {
+      pressure ??= new Float64Array(n).fill(load)
+      span = Math.max(span, spanLoads(g, x, y, w, h, pressure, H))
+    }
     const { segments, width } = g
     const local = segments.map(([a, b, ...rest]) => [a - x * step, b - y * step, ...rest])
     let left = w,
@@ -138,6 +146,10 @@ export function solve({ x, y, w, h, items, sag }) {
         }
       }
   }
+  // Square-grid SOR estimate for large harmonic interiors. Retain the
+  // original relaxation on small spans and damp the largest updates.
+  const omega = span > 0 ? Math.min(1.96, Math.max(1.79, 2 / (1 + Math.sin(Math.PI / (span + 1))))) : 1.79
+  if (!span) ceiling = Infinity
   let err,
     it = 0
   do {
@@ -146,7 +158,7 @@ export function solve({ x, y, w, h, items, sag }) {
     for (let j = 1; j < h - 1; j++)
       for (let i = j * w + 1; i < (j + 1) * w - 1; i++) {
         const a = H[i],
-          b = H[i - w] + H[i + w] + H[i - 1] + H[i + 1] - load
+          b = H[i - w] + H[i + w] + H[i - 1] + H[i + 1] - (pressure ? pressure[i] : load)
         if (!a && b <= 0 && !mul[i]) continue
         let t = b / (4 + pins[i])
         // Additional contacts only exist where the first support set mul.
@@ -154,7 +166,7 @@ export function solve({ x, y, w, h, items, sag }) {
           t = Math.max(t, (b + bias[i]) * mul[i])
           if (contacts[i]) for (const [q, z] of contacts[i]) t = Math.max(t, (b + q * z) / (4 + q))
         }
-        const next = Math.max(pins[i] ? 0 : lo[i], a + 1.79 * (t - a))
+        const next = Math.max(pins[i] ? 0 : lo[i], Math.min(ceiling, a + omega * (t - a)))
         H[i] = next
         err = Math.max(err, Math.abs(a - next))
       }
@@ -174,7 +186,7 @@ export function zones(items, sag, W, H, full = false) {
       y = Infinity,
       r = -Infinity,
       b = -Infinity
-    for (const [a, c, u, v] of g.segments) {
+    for (const [a, c, u, v] of (g.outline ?? g).segments) {
       x = Math.min(x, a, a + u)
       y = Math.min(y, c, c + v)
       r = Math.max(r, a, a + u)
@@ -205,4 +217,44 @@ export function zones(items, sag, W, H, full = false) {
   return list
     .filter((a) => a.items.some((g) => g.z > 0))
     .map((a) => ({ ...a, w: a.r - a.x + 1, h: a.b - a.y + 1, sag }))
+}
+
+// Scan each original loop independently so overlapping interiors form a union.
+// The outline selects the unloaded span only. Contacts come from visible strokes.
+function spanLoads(g, x, y, w, h, pressure, H) {
+  let span = 0
+  const { segments, paths } = g.outline ?? g
+  for (const p of paths ?? []) {
+    if (!p.loop) continue
+    const rows = new Map()
+    for (let k = p.first; k <= p.last; k++) {
+      // Share vertices exactly. Reconstructing the far end as b + v can
+      // count a grid-aligned crossing twice after a floating point translation.
+      const [a, b] = segments[k]
+      const [c, d] = segments[k === p.last ? p.first : k + 1]
+      const first = Math.max(1, Math.ceil(Math.min(b, d) / step) - y)
+      const stop = Math.min(h - 1, Math.ceil(Math.max(b, d) / step) - y)
+      for (let row = first; row < stop; row++) {
+        let edges = rows.get(row)
+        if (!edges) {
+          edges = []
+          rows.set(row, edges)
+        }
+        edges.push((a + (c - a) * (((row + y) * step - b) / (d - b))) / step - x)
+      }
+    }
+    for (const [row, edges] of rows) {
+      edges.sort((a, b) => a - b)
+      for (let k = 1; k < edges.length; k += 2) {
+        const first = row * w + Math.max(1, Math.ceil(edges[k - 1]))
+        const stop = row * w + Math.min(w - 1, Math.ceil(edges[k]))
+        if (stop <= first) continue
+        pressure.fill(0, first, stop)
+        span = Math.max(span, stop - first)
+        // Warm start only. No fixed interior heights, even on a closed loop.
+        for (let i = first; i < stop; i++) H[i] = Math.max(H[i], g.z)
+      }
+    }
+  }
+  return span
 }
