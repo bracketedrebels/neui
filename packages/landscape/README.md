@@ -168,6 +168,8 @@ neuiLandscape({
 
 With plain CSS, keep the marker classes and set `--ls-gap-at` and `--ls-gap-len` on the support. Both default to `0%`, accept percentages from 0 to 100 and support native transitions such as `transition: --ls-gap-len 200ms ease`. A zero length leaves the support intact.
 
+The membrane inside each raised loop carries no distributed load. A level rim supports a nearly flat centre. Opening a gap releases the rim along that arc, so the centre drops gradually. Both gap modes keep the original loop as the boundary of the unloaded area. Only visible strokes make contact. Interior grooves and other supports still affect the height. The exterior load is controlled by `--ls-sag`. An open SVG arc alone has no enclosed area.
+
 **Interval** uses the default `mask` mode. A point light disappears inside the masked part. **Cut** (`ls-gap-mode-cut` or `--ls-gap-mode: cut`) removes that distance from the lamp timeline. Three disjoint 10% cuts leave a 70% route. All inputs refer to the original length. Overlaps merge, closed loops wrap and open paths clip. Use `--ls-end-scope: stroke` for exposed tips.
 
 ### Sticky geometry
@@ -339,7 +341,7 @@ Use `--ls-lamp-1-*` and `--ls-lamp-2-*`. Percentages follow the accumulated path
 | Scene | Default | Effect |
 | --- | --- | --- |
 | sun / sun-angle / sun-color | 1.35 / 315deg / #ffffff | strength, direction clockwise from top, colour |
-| sag | 10 | membrane load |
+| sag | 10 | downward load on the exterior membrane |
 | direct / bounce | 1 / 1.5 | direct and reflected illumination |
 | blur | 1 | reflection filter |
 | spec / lift | 0.8 / 3px | highlight strength and lamp height relative to the relief (unitless values also denote CSS pixels) |

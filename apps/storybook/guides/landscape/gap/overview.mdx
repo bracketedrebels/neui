@@ -1,4 +1,5 @@
 import { Meta } from '@storybook/addon-docs/blocks'
+import { RingSpan } from '../../../stories/landscape/RingSpan'
 import { GapDemo } from '../../../stories/landscape/GapDemo'
 
 <Meta title="Utilities/Gap" name="Docs" />
@@ -20,6 +21,14 @@ npx neuicli add landscape
 Choose **Interval** to move a cut without changing the SVG. Try **Three gaps** and slide the lamp along the original arc. **Rewrite SVG** provides a comparison by splitting the cubic in JavaScript and measuring the lamp along the remaining strokes.
 
 <GapDemo />
+
+## Tension inside a ring
+
+The membrane inside each raised loop carries no distributed load. A level rim supports a nearly flat centre. Opening a gap releases the rim along that arc, so the centre drops gradually. Both gap modes keep the original loop as the boundary of the unloaded area. Only visible strokes make contact. Interior grooves and other supports still affect the height. The exterior load is controlled by `--ls-sag`. An open SVG arc alone has no enclosed area.
+
+Open the ring from the right. The plot follows a horizontal slice through the centre and reads the solved heights before lighting. The rim is 8 px high.
+
+<RingSpan />
 
 ## Configure the module
 
